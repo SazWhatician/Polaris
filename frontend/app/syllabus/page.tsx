@@ -39,9 +39,11 @@ import {
   getSyllabus,
   uploadSyllabusFile,
   createSyllabus,
+  deleteSyllabus,
   SyllabusResponse,
   Topic,
 } from "@/lib/api/syllabus";
+import { notifySuccess, notifyError } from "@/lib/notifications";
 import {
   getBlockResources,
   quickDiscoverResources,
@@ -206,6 +208,30 @@ export default function SyllabusPage() {
   const [syllabusList, setSyllabusList] = useState<SyllabusResponse[]>([]);
   const [selectedSyllabusId, setSelectedSyllabusId] = useState<string | null>(null);
   const [modules, setModules] = useState<ModuleNode[]>(DEFAULT_SYLLABUS_MODULES);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingSyllabusId, setDeletingSyllabusId] = useState<string | null>(null);
+
+  const handleDeleteSyllabus = async (syllabusId: string) => {
+    setDeletingSyllabusId(syllabusId);
+    try {
+      await deleteSyllabus(syllabusId);
+      const remaining = syllabusList.filter((s) => s.id !== syllabusId);
+      setSyllabusList(remaining);
+      setConfirmDeleteId(null);
+      if (selectedSyllabusId === syllabusId) {
+        const nextId = remaining[0]?.id ?? null;
+        setSelectedSyllabusId(nextId);
+        if (!nextId) {
+          setModules(DEFAULT_SYLLABUS_MODULES);
+        }
+      }
+      notifySuccess("Syllabus deleted");
+    } catch (err) {
+      notifyError("Failed to delete syllabus", err);
+    } finally {
+      setDeletingSyllabusId(null);
+    }
+  };
 
   // Upload Modal State
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -504,7 +530,7 @@ export default function SyllabusPage() {
     setVideoDrawerContext({
       type: "subtopic",
       title: subtopic.title,
-      badge: `SUBTOPIC // ${moduleTitle.toUpperCase()}`,
+      badge: moduleTitle,
       subtopics: [subtopic],
     });
     setBlockResources(null);
@@ -566,7 +592,7 @@ export default function SyllabusPage() {
         {/* Page Header */}
         <div className="gsap-syllabus">
           <PageHeader
-            category="CORE WORKSPACE // SYLLABUS"
+            category="Course Syllabus"
             title="Syllabus Intelligence"
             description="Extract modules and sub-topics from course PDFs and photos. Discover recommended YouTube video lectures for entire modules and exact sub-topics."
             icon={BookOpen}
@@ -601,24 +627,61 @@ export default function SyllabusPage() {
           />
         </div>
 
-        {/* Syllabus Selector Bar (if multiple syllabi exist) */}
         {syllabusList.length > 0 && (
-          <div className="gsap-syllabus bento-card flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card/85 p-3">
+          <div className="gsap-syllabus bento-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card/85 p-3">
             <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
               <BookMarked className="h-4 w-4 text-primary" />
               <span>Select Active Syllabus:</span>
             </div>
-            <select
-              value={selectedSyllabusId || ""}
-              onChange={(e) => setSelectedSyllabusId(e.target.value)}
-              className="rounded-xl border border-border/80 bg-muted/50 px-3 py-1.5 font-sans text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-            >
-              {syllabusList.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({new Date(s.created_at).toLocaleDateString()})
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedSyllabusId || ""}
+                onChange={(e) => {
+                  setConfirmDeleteId(null);
+                  setSelectedSyllabusId(e.target.value);
+                }}
+                className="rounded-xl border border-border/80 bg-muted/50 px-3 py-1.5 font-sans text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              >
+                {syllabusList.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({new Date(s.created_at).toLocaleDateString()})
+                  </option>
+                ))}
+              </select>
+
+              {selectedSyllabusId &&
+                (confirmDeleteId === selectedSyllabusId ? (
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      disabled={deletingSyllabusId === selectedSyllabusId}
+                      onClick={() => void handleDeleteSyllabus(selectedSyllabusId)}
+                      className="h-8 rounded-xl px-3 text-xs font-semibold"
+                    >
+                      {deletingSyllabusId === selectedSyllabusId ? "Deleting..." : "Confirm Delete"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={deletingSyllabusId === selectedSyllabusId}
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="h-8 rounded-xl px-2.5 text-xs"
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setConfirmDeleteId(selectedSyllabusId)}
+                    className="h-8 rounded-xl border-destructive/40 px-3 text-xs font-semibold text-destructive hover:bg-destructive/10"
+                  >
+                    Delete Syllabus
+                  </Button>
+                ))}
+            </div>
           </div>
         )}
 
@@ -783,7 +846,7 @@ export default function SyllabusPage() {
                             {/* Subtopic info */}
                             <div className="flex min-w-0 items-start gap-3 sm:items-center">
                               <span className="w-6 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground sm:pt-0">
-                                {(sIdx + 1).toString().padStart(2, "0")}
+                                {(sIdx + 1).toString()}
                               </span>
 
                               <div className="min-w-0 space-y-0.5">
