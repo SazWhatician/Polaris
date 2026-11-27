@@ -6,8 +6,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from qdrant_client import AsyncQdrantClient
 
 from app.api import (
+    admin,
     agent_llm,
     agents,
+    auth,
     chat,
     documents,
     graph,
@@ -62,8 +64,10 @@ def _init_rag_service(settings: Settings | None = None) -> RagService | None:
             from app.services.gemini_client import GeminiClient
 
             llm = GeminiClient(api_keys=m_keys, model=s.gemini_model)
+        elif s.app_env != "prod":
+            llm = GroqClient(api_key="unconfigured-local-dev", model=s.groq_model)
         else:
-            llm = GroqClient(api_key="gsk_fallback_dev_mode", model=s.groq_model)
+            return None
         from app.services.rerank_service import RerankService
 
         _rag_service_singleton = RagService(
@@ -146,8 +150,10 @@ def _build_app(settings: Settings) -> FastAPI:
                 from app.services.gemini_client import GeminiClient
 
                 groq = GeminiClient(api_keys=gemini_keys, model=settings.gemini_model)
+            elif settings.app_env != "prod":
+                groq = GroqClient(api_key="unconfigured-local-dev", model=settings.groq_model)
             else:
-                groq = GroqClient(api_key="gsk_fallback_dev_mode", model=settings.groq_model)
+                raise RuntimeError("No LLM API keys configured for production RAG")
 
             if gemini_keys:
                 from app.services.gemini_client import GeminiClient
@@ -218,6 +224,8 @@ def _build_app(settings: Settings) -> FastAPI:
     )
 
     app.include_router(health.router)
+    app.include_router(auth.router)
+    app.include_router(admin.router)
     app.include_router(me.router)
     app.include_router(documents.router)
     app.include_router(pages.router)
