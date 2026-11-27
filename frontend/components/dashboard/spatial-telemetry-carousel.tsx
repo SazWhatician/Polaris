@@ -1,259 +1,192 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, Brain, Layers, Cpu, Radio, Network } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-interface SlideData {
+interface ShowcaseSlide {
   id: string;
-  category: string;
+  label: string;
   title: string;
   subtitle: string;
+  imageSrc: string;
   badge: string;
-  imageSrc?: string;
-  type: "neural" | "mesh" | "ocr" | "twin";
-  metrics: {
-    label: string;
-    value: string;
-  }[];
 }
 
-const CAROUSEL_SLIDES: SlideData[] = [
+const SLIDES: ShowcaseSlide[] = [
   {
-    id: "slide-neural-core",
-    category: "SPATIAL TELEMETRY",
-    title: "Quantum Vector Core",
-    subtitle: "Real-time 60 FPS Gyroscopic Mesh",
-    badge: "Live 60 FPS",
+    id: "slide-course-library",
+    label: "Course Library",
+    title: "Grounded Study Search",
+    subtitle: "Query lecture slides, textbooks, and notes with page-level citations.",
     imageSrc: "/telemetry-neural-core.jpg",
-    type: "neural",
-    metrics: [
-      { label: "Latency", value: "18ms" },
-      { label: "Memory", value: "0.2 MB" },
-    ],
+    badge: "Cited Answers",
   },
   {
-    id: "slide-knowledge-mesh",
-    category: "CONCEPT TOPOLOGY",
-    title: "Constellation Graph",
-    subtitle: "3D Louvain Modularity Clusters",
-    badge: "12,456 Nodes",
+    id: "slide-topic-structure",
+    label: "Topic Map",
+    title: "Connected Course Topics",
+    subtitle: "Inspect related concepts and prerequisite chapters across courses.",
     imageSrc: "/telemetry-knowledge-mesh.jpg",
-    type: "mesh",
-    metrics: [
-      { label: "Edges", value: "48.9K" },
-      { label: "Modularity", value: "0.89" },
-    ],
+    badge: "Concept Links",
   },
   {
-    id: "slide-ocr-stream",
-    category: "MULTIMODAL OPTICS",
-    title: "Deep OCR Pipeline",
-    subtitle: "Sub-Second Dense Embeddings",
-    badge: "Qdrant Ready",
+    id: "slide-handwritten-ocr",
+    label: "Document OCR",
+    title: "Handwritten Note Capture",
+    subtitle: "Extract clean equations and diagrams from scanned sheets and photos.",
     imageSrc: "/cascade.png",
-    type: "ocr",
-    metrics: [
-      { label: "Accuracy", value: "99.4%" },
-      { label: "Engine", value: "bge-large" },
-    ],
+    badge: "PDF & Photo OCR",
   },
   {
-    id: "slide-digital-twin",
-    category: "ACADEMIC DIGITAL TWIN",
-    title: "Mastery Radar",
-    subtitle: "Prerequisite Knowledge State",
-    badge: "LangGraph v0.2",
+    id: "slide-syllabus-codex",
+    label: "Syllabus Breakdown",
+    title: "Interactive Module Tree",
+    subtitle: "Break course syllabi into modules with curated lecture playlists.",
+    imageSrc: "/bookoriginal.png",
+    badge: "Module Tracker",
+  },
+  {
+    id: "slide-guided-prep",
+    label: "Exam Prep",
+    title: "Focused Revision Path",
+    subtitle: "Prioritize missing syllabus coverage before midterms and finals.",
     imageSrc: "/ActualHand.png",
-    type: "twin",
-    metrics: [
-      { label: "Readiness", value: "91.4%" },
-      { label: "Velocity", value: "+12%" },
-    ],
+    badge: "Gap Analysis",
   },
 ];
 
-export function SpatialTelemetryCarousel({
-  totalMb = "0.2",
-  className,
-}: {
-  totalMb?: string;
+interface Props {
+  totalMb?: number | string;
   className?: string;
-}) {
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const autoPlayRef = useRef<NodeJS.Timeout | null>(null);
+}
 
-  const totalSlides = CAROUSEL_SLIDES.length;
-
-  const nextSlide = () => {
-    setCurrentIdx((prev) => (prev + 1) % totalSlides);
-  };
-
-  const prevSlide = () => {
-    setCurrentIdx((prev) => (prev - 1 + totalSlides) % totalSlides);
-  };
+export function SpatialTelemetryCarousel({ totalMb = 0, className }: Props) {
+  const numericMb = typeof totalMb === "string" ? Number.parseFloat(totalMb) : totalMb;
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    if (isPaused) return;
-    autoPlayRef.current = setInterval(() => {
-      nextSlide();
+    if (paused) return;
+    const timer = setInterval(() => {
+      setIndex((prev) => (prev + 1) % SLIDES.length);
     }, 4500);
+    return () => clearInterval(timer);
+  }, [paused]);
 
-    return () => {
-      if (autoPlayRef.current) clearInterval(autoPlayRef.current);
-    };
-  }, [isPaused, currentIdx]);
-
-  const slide: SlideData = (CAROUSEL_SLIDES[currentIdx] ?? CAROUSEL_SLIDES[0])!;
+  const activeSlide = SLIDES[index] ?? SLIDES[0]!;
+  const goPrev = () => setIndex((prev) => (prev - 1 + SLIDES.length) % SLIDES.length);
+  const goNext = () => setIndex((prev) => (prev + 1) % SLIDES.length);
 
   return (
     <div
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
       className={cn(
-        "liquid-glass group relative flex min-h-[340px] select-none flex-col justify-between overflow-hidden p-5 transition-all duration-300 sm:p-6",
+        "group relative flex min-h-[260px] flex-col justify-between overflow-hidden rounded-3xl border border-black/10 bg-zinc-950 text-white shadow-lg dark:border-white/15",
         className,
       )}
     >
-      {/* Background Graphic Slide Image with Glass Refraction Overlay */}
-      <div className="pointer-events-none absolute inset-0 z-0">
-        {slide.imageSrc && (
+      {/* Prominent Full-Bleed Slide Image */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeSlide.id}
+          initial={{ opacity: 0.35, scale: 1.03 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0.35 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="absolute inset-0 z-0"
+        >
           <Image
-            src={slide.imageSrc}
-            alt={slide.title}
+            src={activeSlide.imageSrc}
+            alt={activeSlide.title}
             fill
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            className="scale-105 object-cover opacity-25 blur-[1px] transition-transform duration-700 group-hover:scale-110 dark:opacity-20"
             priority
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 35vw"
+            className="object-cover transition-transform duration-700 group-hover:scale-105"
           />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/60 to-transparent" />
-      </div>
+          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/20" />
+        </motion.div>
+      </AnimatePresence>
 
-      {/* Top Telemetry Header Strip */}
-      <div className="relative z-10 flex w-full items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider">
-        <span className="flex items-center gap-1.5 text-foreground">
-          <Radio className="h-3.5 w-3.5 animate-pulse text-primary" />
-          <span>{slide.category}</span>
+      {/* Top Controls & Badge Bar */}
+      <div className="relative z-10 flex items-center justify-between gap-2 p-4">
+        <span className="inline-flex items-center rounded-full border border-white/20 bg-black/50 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md">
+          {activeSlide.badge}
         </span>
 
-        <span className="flex items-center gap-1 text-emerald-500">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-          {slide.badge}
-        </span>
-      </div>
-
-      {/* Center Interactive Hologram Visualization */}
-      <div className="relative z-10 my-auto flex flex-col items-center justify-center py-2 text-center">
-        {slide.type === "neural" && (
-          <div className="relative flex h-28 w-28 items-center justify-center sm:h-32 sm:w-32">
-            <div className="absolute inset-0 animate-[spin_12s_linear_infinite] rounded-full border border-primary/40" />
-            <div className="absolute inset-2.5 animate-[spin_8s_linear_infinite_reverse] rounded-full border border-dashed border-indigo-400/40" />
-            <div className="absolute inset-5 animate-[spin_16s_linear_infinite] rounded-full border border-purple-400/30" />
-            <div className="flex flex-col items-center justify-center gap-1 rounded-3xl border border-white/30 bg-white/10 p-3.5 shadow-xl backdrop-blur-2xl transition-transform group-hover:scale-110 dark:bg-white/5">
-              <Brain className="h-6 w-6 animate-pulse text-primary" />
-              <span className="font-mono text-[8px] font-bold tracking-widest text-foreground">
-                POLARIS
-              </span>
-            </div>
-          </div>
-        )}
-
-        {slide.type === "mesh" && (
-          <div className="relative flex h-28 w-28 items-center justify-center sm:h-32 sm:w-32">
-            <div className="absolute inset-0 animate-pulse rounded-full border border-purple-500/30" />
-            <div className="flex flex-col items-center justify-center gap-1 rounded-3xl border border-purple-500/30 bg-purple-500/10 p-4 shadow-xl backdrop-blur-2xl transition-transform group-hover:scale-110">
-              <Network className="h-7 w-7 animate-bounce text-purple-400" />
-              <span className="font-mono text-[8px] font-bold tracking-wider text-purple-300">
-                GRAPH DAG
-              </span>
-            </div>
-          </div>
-        )}
-
-        {slide.type === "ocr" && (
-          <div className="relative flex h-28 w-28 items-center justify-center sm:h-32 sm:w-32">
-            <div className="absolute inset-1 rotate-6 rounded-2xl border border-indigo-500/40" />
-            <div className="absolute inset-1 -rotate-6 rounded-2xl border border-dashed border-primary/40" />
-            <div className="flex flex-col items-center justify-center gap-1 rounded-3xl border border-indigo-500/30 bg-indigo-500/10 p-4 shadow-xl backdrop-blur-2xl transition-transform group-hover:scale-110">
-              <Layers className="h-7 w-7 text-indigo-400" />
-              <span className="font-mono text-[8px] font-bold tracking-wider text-indigo-300">
-                OCR CHUNKS
-              </span>
-            </div>
-          </div>
-        )}
-
-        {slide.type === "twin" && (
-          <div className="relative flex h-28 w-28 items-center justify-center sm:h-32 sm:w-32">
-            <div className="absolute inset-0 animate-[spin_10s_linear_infinite] rounded-full border border-emerald-500/30" />
-            <div className="flex flex-col items-center justify-center gap-1 rounded-3xl border border-emerald-500/30 bg-emerald-500/10 p-4 shadow-xl backdrop-blur-2xl transition-transform group-hover:scale-110">
-              <Cpu className="h-7 w-7 animate-pulse text-emerald-400" />
-              <span className="font-mono text-[8px] font-bold tracking-wider text-emerald-300">
-                TWIN STATE
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Slide Title & Subtitle */}
-        <div className="mt-2 space-y-0.5">
-          <h4 className="text-sm font-black tracking-tight text-foreground sm:text-base">
-            {slide.title}
-          </h4>
-          <p className="font-mono text-[11px] text-muted-foreground">{slide.subtitle}</p>
-        </div>
-      </div>
-
-      {/* Bottom Metrics Bar & Controls */}
-      <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-2 font-mono text-[11px]">
-        <div className="flex items-center gap-3">
-          {slide.metrics.map((m, i) => (
-            <span key={i} className="text-muted-foreground">
-              {m.label}:{" "}
-              <strong className="font-bold text-foreground">
-                {m.label === "Memory" ? `${totalMb} MB` : m.value}
-              </strong>
-            </span>
-          ))}
-        </div>
-
-        {/* Slide navigation controls */}
         <div className="flex items-center gap-1.5">
+          {Number.isFinite(numericMb) && numericMb > 0 && (
+            <span className="rounded-full border border-white/20 bg-black/50 px-2.5 py-1 text-[11px] font-medium tabular-nums backdrop-blur-md">
+              {numericMb.toFixed(1)} MB
+            </span>
+          )}
           <button
-            onClick={prevSlide}
-            aria-label="Previous Telemetry Slide"
-            className="rounded-lg bg-white/10 p-1 text-foreground transition-all hover:bg-white/20 active:scale-95"
+            type="button"
+            onClick={() => setPaused((p) => !p)}
+            aria-label={paused ? "Resume slideshow" : "Pause slideshow"}
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-white/20"
           >
-            <ChevronLeft className="h-3.5 w-3.5" />
+            {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
           </button>
+        </div>
+      </div>
 
-          {/* Dots */}
-          <div className="flex items-center gap-1 px-1">
-            {CAROUSEL_SLIDES.map((s, idx) => (
+      {/* Bottom Caption + Thumbnail Switcher */}
+      <div className="relative z-10 space-y-3 p-4 pt-10">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-300">
+            {activeSlide.label}
+          </p>
+          <h3 className="mt-0.5 text-lg font-bold tracking-tight text-white">
+            {activeSlide.title}
+          </h3>
+          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-200/90">
+            {activeSlide.subtitle}
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          {/* Interactive Image Strip */}
+          <div className="flex items-center gap-1.5">
+            {SLIDES.map((s, idx) => (
               <button
                 key={s.id}
-                onClick={() => setCurrentIdx(idx)}
-                aria-label={`Slide ${idx + 1}`}
+                type="button"
+                onClick={() => setIndex(idx)}
+                aria-label={`View slide ${s.label}`}
                 className={cn(
-                  "h-1.5 rounded-full transition-all duration-300",
-                  currentIdx === idx
-                    ? "shadow-xs w-4 bg-primary"
-                    : "w-1.5 bg-white/30 hover:bg-white/50",
+                  "relative h-7 w-10 overflow-hidden rounded-lg border transition-all",
+                  idx === index
+                    ? "scale-105 border-white ring-2 ring-white/40"
+                    : "border-white/25 opacity-60 hover:opacity-100",
                 )}
-              />
+              >
+                <Image src={s.imageSrc} alt={s.label} fill sizes="40px" className="object-cover" />
+              </button>
             ))}
           </div>
 
-          <button
-            onClick={nextSlide}
-            aria-label="Next Telemetry Slide"
-            className="rounded-lg bg-white/10 p-1 text-foreground transition-all hover:bg-white/20 active:scale-95"
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label="Previous slide"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-white/20"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="Next slide"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-white/20"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </div>
     </div>
