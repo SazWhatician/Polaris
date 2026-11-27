@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 
 from app.core.config import get_settings
-from app.core.deps import CurrentUser
+from app.core.deps import CurrentUser, enforce_demo_quota
 from app.models.document import (
     DocumentCreateRequest,
     DocumentCreateResponse,
@@ -63,6 +63,7 @@ async def request_upload(
     user: CurrentUser,
     service: DocService,
 ) -> DocumentCreateResponse:
+    enforce_demo_quota(user, "upload")
     try:
         return await service.request_upload(user.uid, body)
     except DocumentValidationError as exc:
