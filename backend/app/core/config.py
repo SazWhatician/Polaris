@@ -1,7 +1,11 @@
+import hashlib
+import secrets
 from functools import lru_cache
 from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_PROCESS_FALLBACK_SECRET = secrets.token_urlsafe(32)
 
 
 class Settings(BaseSettings):
@@ -95,6 +99,40 @@ class Settings(BaseSettings):
 
     # --- External APIs ---
     youtube_api_key: str | None = None
+
+    # --- Auth, OAuth & Admin ---
+    auth_secret: str = ""
+    admin_emails: str = ""
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    demo_duration_seconds: int = 900
+    demo_max_uploads: int = 2
+    demo_max_chats: int = 10
+
+    @property
+    def parsed_admin_emails(self) -> set[str]:
+        return {e.strip().lower() for e in self.admin_emails.split(",") if e.strip()}
+
+    @property
+    def effective_auth_secret(self) -> str:
+        if self.auth_secret:
+            return self.auth_secret
+        if self.app_env in ("dev", "test"):
+            return hashlib.sha256(f"{self.app_name}:{self.app_env}:local".encode()).hexdigest()
+        seed = "|".join(
+            k
+            for k in (
+                self.supabase_jwt_secret,
+                self.supabase_key,
+                self.groq_api_key,
+                self.gemini_api_key,
+                self.nvidia_nim_api_key,
+            )
+            if k
+        )
+        if seed:
+            return hashlib.sha256(f"polaris-auth:{seed}".encode()).hexdigest()
+        return _PROCESS_FALLBACK_SECRET
 
     # --- RAG ---
     rag_top_k: int = 5
