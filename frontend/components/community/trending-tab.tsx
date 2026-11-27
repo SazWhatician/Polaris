@@ -1,17 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Flame, Hash, School, ArrowBigUp, MessageSquare, Send } from "lucide-react";
+import { Flame, Hash, School, ArrowBigUp, MessageSquare } from "lucide-react";
 import { useCommunityStore } from "@/lib/community-store";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-interface Props {
-  onOpenDmWith: (username: string) => void;
-}
-
-export function TrendingTab({ onOpenDmWith }: Props) {
+export function TrendingTab() {
   const { trendingTopics, communities, posts, toggleLikePost, toggleJoinCommunity } =
     useCommunityStore();
 
@@ -168,19 +164,6 @@ export function TrendingTab({ onOpenDmWith }: Props) {
                   <MessageSquare className="h-3.5 w-3.5" />
                   <span>{post.comments.length}</span>
                 </div>
-
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    onOpenDmWith(post.authorUsername);
-                    toast.info(`Chatting with ${post.authorAlias}`);
-                  }}
-                  className="h-7 px-2 text-xs font-bold text-primary hover:bg-[#272729]"
-                >
-                  <Send className="mr-1 h-3 w-3" />
-                  <span>DM</span>
-                </Button>
               </div>
             </div>
           ))}
