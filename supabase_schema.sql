@@ -11,8 +11,12 @@ create table if not exists public.user_profiles (
     id text primary key,
     email text,
     display_name text,
+    username text unique,
     photo_url text,
     role text default 'student',
+    is_banned boolean not null default false,
+    banned_reason text,
+    banned_at timestamptz,
     created_at timestamptz default timezone('utc'::text, now()) not null,
     last_login_at timestamptz default timezone('utc'::text, now()) not null
 );
