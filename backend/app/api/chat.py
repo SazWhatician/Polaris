@@ -3,7 +3,7 @@ import json
 from fastapi import APIRouter, HTTPException, Request, status
 from sse_starlette.sse import EventSourceResponse
 
-from app.core.deps import CurrentUser
+from app.core.deps import CurrentUser, enforce_demo_quota
 from app.models.rag import ChatRequest
 from app.services.rag_service import RagService
 
@@ -38,6 +38,7 @@ async def chat_stream(body: ChatRequest, user: CurrentUser, request: Request):
     If the client disconnects mid-stream, the generator detects it and exits;
     Groq's stream is not explicitly cancelled here (best-effort).
     """
+    enforce_demo_quota(user, "chat")
     rag = _get_rag_service(request)
 
     async def event_gen():
