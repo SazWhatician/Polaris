@@ -96,7 +96,7 @@ export default function PathfinderPage() {
         {/* Standardized Page Header */}
         <div className="gsap-pathfinder">
           <PageHeader
-            category="ACADEMIC INTELLIGENCE // CAREER PATHFINDER"
+            category="Career Pathfinder"
             title="Career Pathfinder & Skill Matrix"
             description="Autonomous multi-agent composer that bridges course syllabus concepts to real-world engineering roles and project roadmaps."
             icon={Compass}
