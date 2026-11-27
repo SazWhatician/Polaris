@@ -129,7 +129,7 @@ export default function RevisionPlanPage() {
         {/* Standardized Page Header */}
         <div className="gsap-plan">
           <PageHeader
-            category="STUDY PLANNING // TIMETABLE"
+            category="Study Timetable"
             title="Autonomous Revision Planner"
             description="Constraint-aware study planner producing day-by-day revision schedules with semantic re-plan diffing and exam countdowns."
             icon={Calendar}
