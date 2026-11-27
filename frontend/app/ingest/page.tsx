@@ -179,7 +179,7 @@ export default function IngestPage() {
         {/* Page Header */}
         <div className="gsap-ingest">
           <PageHeader
-            category="COURSE MATERIALS // DOCUMENT PIPELINE"
+            category="Course Materials"
             title="Course Notes & Document Ingestion Studio"
             description="Upload lecture slides, textbooks, and syllabus PDFs for GPU OCR extraction, vector chunking, and semantic indexation."
             icon={FileText}
