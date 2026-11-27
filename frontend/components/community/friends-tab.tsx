@@ -6,7 +6,6 @@ import {
   UserPlus,
   UserCheck,
   Clock,
-  MessageSquare,
   School,
   Sparkles,
   Users,
@@ -19,11 +18,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-interface Props {
-  onOpenDmWith: (username: string) => void;
-}
-
-export function FriendsTab({ onOpenDmWith }: Props) {
+export function FriendsTab() {
   const {
     profile,
     friends,
@@ -360,19 +355,6 @@ export function FriendsTab({ onOpenDmWith }: Props) {
                           <span>Add Friend</span>
                         </>
                       )}
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        onOpenDmWith(scholar.username);
-                        toast.info(`Opening chat with u/${scholar.username.replace("@", "")}`);
-                      }}
-                      className="h-7 rounded-full border-[#343536] px-3 text-xs font-bold text-[#d7dadc] hover:bg-[#272729]"
-                    >
-                      <MessageSquare className="mr-1 h-3 w-3" />
-                      <span>Chat</span>
                     </Button>
                   </div>
                 </div>
