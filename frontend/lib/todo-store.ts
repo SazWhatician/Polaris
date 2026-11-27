@@ -1,5 +1,4 @@
-import { getFirebaseFirestore, getFirebaseAuth } from "./firebase";
-import { doc, setDoc, getDoc } from "firebase/firestore";
+// Local task storage for academic action items (no client-side Firebase API key required)
 
 export type TodoPriority = "high" | "medium" | "low";
 export type TodoCategory =
@@ -54,23 +53,6 @@ const DEFAULT_TODOS: TodoItem[] = [
   },
 ];
 
-async function syncTodosToCloud(todos: TodoItem[]): Promise<void> {
-  if (typeof window === "undefined") return;
-  try {
-    const auth = getFirebaseAuth();
-    const currentUser = auth.currentUser;
-    const demoUser = localStorage.getItem("polaris_demo_user");
-    const uid = currentUser?.uid || (demoUser ? JSON.parse(demoUser).uid : null);
-    if (!uid) return;
-
-    const db = getFirebaseFirestore();
-    const userRef = doc(db, "users", uid);
-    await setDoc(userRef, { todos, todosUpdatedAt: new Date().toISOString() }, { merge: true });
-  } catch {
-    // Non-blocking sync fallback
-  }
-}
-
 export function getStoredTodos(): TodoItem[] {
   if (typeof window === "undefined") return DEFAULT_TODOS;
   try {
@@ -91,36 +73,13 @@ export function saveStoredTodos(todos: TodoItem[]): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
     window.dispatchEvent(new CustomEvent("polaris:todos-updated", { detail: todos }));
-    syncTodosToCloud(todos).catch(() => {});
   } catch (err) {
     console.error("Failed to save todos to localStorage", err);
   }
 }
 
 export async function fetchUserTodosFromCloud(): Promise<TodoItem[] | null> {
-  if (typeof window === "undefined") return null;
-  try {
-    const auth = getFirebaseAuth();
-    const currentUser = auth.currentUser;
-    const demoUser = localStorage.getItem("polaris_demo_user");
-    const uid = currentUser?.uid || (demoUser ? JSON.parse(demoUser).uid : null);
-    if (!uid) return null;
-
-    const db = getFirebaseFirestore();
-    const userRef = doc(db, "users", uid);
-    const snap = await getDoc(userRef);
-    if (snap.exists()) {
-      const data = snap.data();
-      if (Array.isArray(data?.todos)) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data.todos));
-        window.dispatchEvent(new CustomEvent("polaris:todos-updated", { detail: data.todos }));
-        return data.todos as TodoItem[];
-      }
-    }
-  } catch {
-    // Non-blocking
-  }
-  return null;
+  return getStoredTodos();
 }
 
 export function addTodo(
@@ -180,12 +139,6 @@ export function clearCompletedTodos(): TodoItem[] {
 export function openTodoDrawer(): void {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("polaris:open-todo"));
-  }
-}
-
-export function openSideDrawer(): void {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("polaris:open-drawer"));
   }
 }
 
