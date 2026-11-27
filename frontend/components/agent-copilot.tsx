@@ -26,6 +26,7 @@ import {
 import { toast } from "sonner";
 
 import { pageController, type DOMActionStep } from "@/lib/page-agent/page-controller";
+import { getStoredToken } from "@/lib/auth-session";
 import { virtualCursor } from "@/lib/page-agent/virtual-cursor";
 import { type InteractiveElementNode } from "@/lib/page-agent/dom-tree";
 import {
@@ -535,13 +536,14 @@ export function AgentCopilot() {
     setActionStatus("Thinking and analyzing page state...");
 
     try {
+      const token = getStoredToken();
       const res = await fetch(
         `${process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8010"}/api/agent-llm/plan`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer demo-student-123`,
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: JSON.stringify({
             prompt: query,
