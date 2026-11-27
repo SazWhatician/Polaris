@@ -228,7 +228,7 @@ export function CascadeHandScrollSection() {
           className="flex scale-90 items-center gap-2 rounded-full border border-primary/40 bg-black/90 px-3.5 py-1 font-mono text-[10px] uppercase tracking-widest text-primary opacity-0 shadow-2xl transition-all duration-300"
         >
           <Sparkles className="h-3 w-3 animate-spin text-primary" />
-          <span>[FEED LOCKED // READY TO ADVANCE]</span>
+          <span>Continuous Indexing · Ready to Explore</span>
         </div>
 
         <div className="flex w-full items-center justify-between border-t border-white/[0.08] pt-3 font-mono text-[9px] text-white/40">
