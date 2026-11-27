@@ -17,7 +17,7 @@ export default function NotFound() {
         {/* Sector Tag */}
         <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.08] px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.25em] text-white shadow-lg backdrop-blur-xl">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
-          <span>SECTOR UNMAPPED // 0x404</span>
+          <span>Page Not Found · 404</span>
         </div>
 
         {/* 404 Headline */}
