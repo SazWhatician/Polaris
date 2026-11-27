@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/api/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Users */
+        get: operations["list_users_api_admin_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{uid}/ban": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ban User */
+        post: operations["ban_user_api_admin_users__uid__ban_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{uid}/unban": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unban User */
+        post: operations["unban_user_api_admin_users__uid__unban_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent-llm/plan": {
         parameters: {
             query?: never;
@@ -214,6 +265,108 @@ export interface paths {
         get: operations["get_cached_topic_resources_api_agents_resource_topic__topic_title__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Demo Session */
+        post: operations["create_demo_session_api_auth_demo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exchange Google Oauth */
+        post: operations["exchange_google_oauth_api_auth_google_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login */
+        post: operations["login_api_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Profile */
+        patch: operations["update_profile_api_auth_profile_patch"];
+        trace?: never;
+    };
+    "/api/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register */
+        post: operations["register_api_auth_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/username": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Username */
+        post: operations["set_username_api_auth_username_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -670,6 +823,54 @@ export interface components {
             /** Weak Concepts */
             weak_concepts?: string[];
         };
+        /** AdminUserItem */
+        AdminUserItem: {
+            /** Banned At */
+            banned_at?: string | null;
+            /** Banned Reason */
+            banned_reason?: string | null;
+            /**
+             * Created At
+             * @default
+             */
+            created_at: string;
+            /** Display Name */
+            display_name?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Is Banned
+             * @default false
+             */
+            is_banned: boolean;
+            /**
+             * Last Login At
+             * @default
+             */
+            last_login_at: string;
+            /** Photo Url */
+            photo_url?: string | null;
+            /**
+             * Role
+             * @default student
+             */
+            role: string;
+            /** Uid */
+            uid: string;
+            /** Username */
+            username?: string | null;
+        };
+        /** AdminUsersResponse */
+        AdminUsersResponse: {
+            /** Active Count */
+            active_count: number;
+            /** Banned Count */
+            banned_count: number;
+            /** Items */
+            items: components["schemas"]["AdminUserItem"][];
+            /** Total */
+            total: number;
+        };
         /** AgentDOMStep */
         AgentDOMStep: {
             /**
@@ -820,8 +1021,28 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** AuthTokenResponse */
+        AuthTokenResponse: {
+            /** Access Token */
+            access_token: string;
+            /** Expires At */
+            expires_at: string;
+            /**
+             * Needs Username
+             * @default false
+             */
+            needs_username: boolean;
+            /**
+             * Token Type
+             * @default bearer
+             */
+            token_type: string;
+            user: components["schemas"]["AuthenticatedUser"];
+        };
         /** AuthenticatedUser */
         AuthenticatedUser: {
+            /** Demo Expires At */
+            demo_expires_at?: string | null;
             /** Email */
             email?: string | null;
             /**
@@ -829,15 +1050,37 @@ export interface components {
              * @default false
              */
             email_verified: boolean;
+            /**
+             * Is Banned
+             * @default false
+             */
+            is_banned: boolean;
+            /**
+             * Is Demo
+             * @default false
+             */
+            is_demo: boolean;
             /** Name */
             name?: string | null;
             /** Picture */
             picture?: string | null;
             /**
+             * Role
+             * @default student
+             */
+            role: string;
+            /**
              * Uid
-             * @description Firebase UID; primary key for the user
+             * @description Primary user identifier
              */
             uid: string;
+            /** Username */
+            username?: string | null;
+        };
+        /** BanUserRequest */
+        BanUserRequest: {
+            /** Reason */
+            reason?: string | null;
         };
         /** BlockResourcesRequest */
         BlockResourcesRequest: {
@@ -1019,6 +1262,30 @@ export interface components {
              */
             date: string;
         };
+        /** DemoSessionResponse */
+        DemoSessionResponse: {
+            /** Access Token */
+            access_token: string;
+            /** Duration Seconds */
+            duration_seconds: number;
+            /** Expires At */
+            expires_at: string;
+            /** Max Chats */
+            max_chats: number;
+            /** Max Uploads */
+            max_uploads: number;
+            /**
+             * Needs Username
+             * @default false
+             */
+            needs_username: boolean;
+            /**
+             * Token Type
+             * @default bearer
+             */
+            token_type: string;
+            user: components["schemas"]["AuthenticatedUser"];
+        };
         /**
          * DocumentCreateRequest
          * @description Body of POST /api/documents — asks for a signed upload URL.
@@ -1191,6 +1458,15 @@ export interface components {
              */
             thread_id: string;
         };
+        /** GoogleOAuthExchangeRequest */
+        GoogleOAuthExchangeRequest: {
+            /** Code */
+            code?: string | null;
+            /** Id Token */
+            id_token?: string | null;
+            /** Redirect Uri */
+            redirect_uri?: string | null;
+        };
         /**
          * GraphExtractionRequest
          * @description Payload for triggering concept extraction.
@@ -1255,6 +1531,13 @@ export interface components {
             updated_at?: string;
             /** User Id */
             user_id: string;
+        };
+        /** LoginRequest */
+        LoginRequest: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
         };
         /**
          * Page
@@ -1402,6 +1685,13 @@ export interface components {
             /** Video Count */
             video_count: string;
         };
+        /** ProfileUpdateRequest */
+        ProfileUpdateRequest: {
+            /** Display Name */
+            display_name?: string | null;
+            /** Picture */
+            picture?: string | null;
+        };
         /**
          * ReadinessQuery
          * @description Request: Can I learn concept X?
@@ -1442,6 +1732,17 @@ export interface components {
             description: string;
             /** Title */
             title: string;
+        };
+        /** RegisterRequest */
+        RegisterRequest: {
+            /** Display Name */
+            display_name?: string | null;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /** Username */
+            username?: string | null;
         };
         /** ResourceDiscoveryResponse */
         ResourceDiscoveryResponse: {
@@ -1817,6 +2118,11 @@ export interface components {
              */
             recommendations: components["schemas"]["GapRecommendation"][];
         };
+        /** UsernameUpdateRequest */
+        UsernameUpdateRequest: {
+            /** Username */
+            username: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1852,6 +2158,104 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_users_api_admin_users_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUsersResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ban_user_api_admin_users__uid__ban_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BanUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unban_user_api_admin_users__uid__unban_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     proxy_llm_plan_api_agent_llm_plan_post: {
         parameters: {
             query?: never;
@@ -2248,6 +2652,191 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResourceDiscoveryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_demo_session_api_auth_demo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoSessionResponse"];
+                };
+            };
+        };
+    };
+    exchange_google_oauth_api_auth_google_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleOAuthExchangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthTokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_api_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthTokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_profile_api_auth_profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthenticatedUser"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_api_auth_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthTokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_username_api_auth_username_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsernameUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthenticatedUser"];
                 };
             };
             /** @description Validation Error */
