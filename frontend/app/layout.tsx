@@ -4,9 +4,7 @@ import { Inter, Plus_Jakarta_Sans, Syncopate } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth-context";
-import { AgentCopilot } from "@/components/agent-copilot";
-import { NavDrawer } from "@/components/nav-drawer";
-import { TodoDrawer } from "@/components/todo-drawer";
+import { AppShellOverlays } from "@/components/app-shell-overlays";
 
 import { SmoothScrollProvider } from "@/components/smooth-scroll-provider";
 
@@ -100,9 +98,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <div className="pointer-events-auto relative z-10 flex min-h-screen flex-col">
                 {children}
               </div>
-              <NavDrawer />
-              <TodoDrawer />
-              <AgentCopilot />
+              <AppShellOverlays />
               <Toaster position="bottom-right" />
             </SmoothScrollProvider>
           </AuthProvider>
