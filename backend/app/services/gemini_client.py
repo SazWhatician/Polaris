@@ -63,10 +63,10 @@ class GeminiClient:
             while attempts < max_attempts:
                 attempts += 1
                 key = await self._key_pool.get_next_key()
-                url = f"{GEMINI_BASE_URL}/{self._model}:generateContent?key={key}"
+                url = f"{GEMINI_BASE_URL}/{self._model}:generateContent"
 
                 try:
-                    res = await http_client.post(url, json=payload)
+                    res = await http_client.post(url, json=payload, headers={"x-goog-api-key": key})
                     if res.status_code == 429:
                         log.warning("gemini.rate_limit_exceeded", attempt=attempts, status=429)
                         await self._key_pool.mark_cooldown(key)
@@ -116,10 +116,12 @@ class GeminiClient:
             while attempts < max_attempts:
                 attempts += 1
                 key = await self._key_pool.get_next_key()
-                url = f"{GEMINI_BASE_URL}/{self._model}:streamGenerateContent?alt=sse&key={key}"
+                url = f"{GEMINI_BASE_URL}/{self._model}:streamGenerateContent?alt=sse"
 
                 try:
-                    async with http_client.stream("POST", url, json=payload) as res:
+                    async with http_client.stream(
+                        "POST", url, json=payload, headers={"x-goog-api-key": key}
+                    ) as res:
                         if res.status_code == 429:
                             log.warning("gemini.rate_limit_exceeded_stream", attempt=attempts)
                             await self._key_pool.mark_cooldown(key)
