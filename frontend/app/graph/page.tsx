@@ -72,7 +72,7 @@ export default function GraphPage() {
         {/* Standardized Page Header */}
         <div className="gsap-graph">
           <PageHeader
-            category="ACADEMIC INTELLIGENCE // KNOWLEDGE GRAPH"
+            category="Knowledge Graph"
             title="Interactive Concept Map & Graph"
             description="Extract concept nodes, prerequisite hierarchies, and community clusters directly from indexed course documents."
             icon={Layers}
