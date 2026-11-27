@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import {
   Mail,
-  Calendar,
   HardDrive,
   FileText,
   MessageSquare,
@@ -19,17 +18,15 @@ import {
   RefreshCw,
   Layers,
   ArrowRight,
-  ShieldCheck,
   Copy,
   Check,
-  Database,
-  Cpu,
   Eye,
+  Camera,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { SiteHeader } from "@/components/site-header";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/lib/auth-context";
@@ -54,13 +51,24 @@ import { CommunityOnboardingModal } from "@/components/community/community-onboa
 import { FriendsDrawer } from "@/components/community/friends-drawer";
 import { useCommunityStore } from "@/lib/community-store";
 
+const PRESET_AVATARS = [
+  "/telemetry-neural-core.jpg",
+  "/telemetry-knowledge-mesh.jpg",
+  "/cascade.png",
+  "/ActualHand.png",
+  "/bookoriginal.png",
+  "/handbook123.png",
+];
+
 function UserProfileContent() {
-  const { user, signOut, signInAsDemo } = useAuth();
+  const { user, signOut, signInAsDemo, updateProfileFields } = useAuth();
   const router = useRouter();
 
-  const [activeTab, setActiveTab] = useState<"uploads" | "history" | "community" | "settings">(
-    "uploads",
-  );
+  const [activeTab, setActiveTab] = useState<"uploads" | "history" | "community">("uploads");
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+  const [avatarSaving, setAvatarSaving] = useState(false);
+  const [customAvatarUrl, setCustomAvatarUrl] = useState<string | null>(null);
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
   const [docs, setDocs] = useState<DocumentResponse[]>([]);
   const [docsLoading, setDocsLoading] = useState(true);
   const [docSearch, setDocSearch] = useState("");
@@ -143,11 +151,64 @@ function UserProfileContent() {
   };
 
   const handleClearHistory = () => {
-    if (confirm("Are you sure you want to clear all chat history?")) {
-      clearAllChatSessions();
-      setSessions([]);
-      toast.info("All chat history cleared");
+    clearAllChatSessions();
+    setSessions([]);
+    setConfirmClearHistory(false);
+    toast.success("Chat history deleted");
+  };
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !user?.uid) return;
+    const saved = localStorage.getItem(`polaris_avatar_${user.uid}`);
+    setCustomAvatarUrl(saved || user.photoURL || null);
+  }, [user?.uid, user?.photoURL]);
+
+  const applyAvatar = async (nextUrl: string | null) => {
+    setAvatarSaving(true);
+    try {
+      if (typeof window !== "undefined" && user?.uid) {
+        if (nextUrl) {
+          localStorage.setItem(`polaris_avatar_${user.uid}`, nextUrl);
+        } else {
+          localStorage.removeItem(`polaris_avatar_${user.uid}`);
+        }
+      }
+      setCustomAvatarUrl(nextUrl);
+      if (user && !user.is_demo && nextUrl) {
+        await updateProfileFields({ picture: nextUrl });
+      }
+      setShowAvatarPicker(false);
+      toast.success("Profile picture updated");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save profile picture");
+    } finally {
+      setAvatarSaving(false);
     }
+  };
+
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = document.createElement("img");
+      img.onload = () => {
+        const size = 192;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        void applyAvatar(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
   };
 
   const handleCopyChat = (session: ChatSession) => {
@@ -199,83 +260,123 @@ function UserProfileContent() {
         ref={containerRef}
         className="relative z-10 mx-auto max-w-7xl space-y-5 px-3 py-4 sm:px-6 lg:px-8"
       >
-        {/* ── BENTO HERO: Compact Scholar Hologram ID Banner ────────────── */}
-        <div className="gsap-user liquid-glass relative overflow-hidden rounded-3xl p-6 sm:p-7">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-            {/* Left: Avatar & Identity details */}
-            <div className="flex items-center gap-4">
+        {/* ── HERO: Clean Student Profile Card ────────────── */}
+        <div className="gsap-user rounded-3xl border border-border/80 bg-card/90 p-6 shadow-xl backdrop-blur-xl sm:p-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            {/* Left: Interactive Avatar & Identity details */}
+            <div className="flex items-center gap-4 sm:gap-5">
               <div className="relative shrink-0">
-                <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-2 border-primary/40 bg-gradient-to-tr from-primary/30 via-primary/10 to-indigo-500/20 text-2xl font-black text-primary shadow-md sm:h-16 sm:w-16">
-                  {user?.photoURL ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAvatarPicker((prev) => !prev)}
+                  title="Change profile picture"
+                  className="group relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border-2 border-border bg-muted text-2xl font-bold text-foreground shadow-sm transition-transform hover:scale-[1.02] sm:h-20 sm:w-20"
+                >
+                  {customAvatarUrl || user?.photoURL ? (
                     <Image
-                      src={user.photoURL}
+                      src={customAvatarUrl || user?.photoURL || ""}
                       alt="User Avatar"
-                      width={64}
-                      height={64}
+                      width={80}
+                      height={80}
                       unoptimized
-                      className="h-full w-full rounded-2xl object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = "none";
-                      }}
+                      className="h-full w-full object-cover"
                     />
                   ) : (
                     <span>{userInitial}</span>
                   )}
-                </div>
-                <div
-                  className="shadow-xs absolute -bottom-1 -right-1 rounded-full border-2 border-background bg-emerald-500 p-1 text-white"
-                  title="Verified Active Session"
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+                    <Camera className="h-4 w-4 text-white" />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAvatarPicker((prev) => !prev)}
+                  aria-label="Edit profile picture"
+                  className="absolute -bottom-1 -right-1 rounded-full border-2 border-background bg-foreground p-1.5 text-background shadow-sm transition-transform hover:scale-105"
                 >
-                  <ShieldCheck className="h-3 w-3" />
-                </div>
+                  <Camera className="h-3 w-3" />
+                </button>
               </div>
 
-              <div className="min-w-0 space-y-1">
+              <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-lg font-black tracking-tight text-foreground sm:text-xl">
+                  <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
                     {username}
                   </h1>
-                  <span className="rounded-full border border-primary/30 bg-primary/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-primary">
-                    Scholar Pro
-                  </span>
+                  {user?.username && (
+                    <span className="rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                      @{user.username}
+                    </span>
+                  )}
+                  {user?.is_demo && (
+                    <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-300">
+                      Demo Session
+                    </span>
+                  )}
                 </div>
 
-                <p className="flex items-center gap-1.5 truncate font-mono text-xs text-muted-foreground">
-                  <Mail className="h-3 w-3 shrink-0 text-primary" />
+                <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                  <Mail className="h-3.5 w-3.5 shrink-0 text-primary" />
                   <span>{user?.email || "student@polaris.edu"}</span>
                 </p>
 
-                <div className="flex flex-wrap items-center gap-3 pt-0.5 font-mono text-[10px] text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-3 pt-0.5 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
-                    <Calendar className="h-3 w-3 text-primary/70" />
-                    <span>Fall 2024</span>
+                    <HardDrive className="h-3.5 w-3.5 text-primary/70" />
+                    <span>{totalMB} MB uploaded</span>
                   </span>
                   <span>•</span>
-                  <span className="flex items-center gap-1">
-                    <HardDrive className="h-3 w-3 text-primary/70" />
-                    <span>{totalMB} MB Ingested</span>
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAvatarPicker((prev) => !prev)}
+                    className="font-medium text-primary hover:underline"
+                  >
+                    {showAvatarPicker ? "Close avatar picker" : "Change profile photo"}
+                  </button>
                 </div>
               </div>
             </div>
 
-            {/* Right: Quick Action Buttons */}
+            {/* Right: Profile Actions */}
             <div className="flex flex-wrap items-center gap-2 self-start lg:self-center">
               {user ? (
                 <>
-                  <Button
-                    size="sm"
-                    onClick={() => router.push("/chat")}
-                    className="hover:scale-102 h-9 gap-1.5 rounded-2xl bg-primary px-4 text-xs font-bold text-primary-foreground shadow-sm transition-all active:scale-95"
-                  >
-                    <MessageSquare className="h-3.5 w-3.5" />
-                    <span>Launch RAG</span>
-                  </Button>
+                  {sessions.length > 0 &&
+                    (confirmClearHistory ? (
+                      <div className="flex items-center gap-1.5 rounded-2xl border border-destructive/30 bg-destructive/10 p-1">
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={handleClearHistory}
+                          className="h-8 rounded-xl px-3 text-xs font-semibold"
+                        >
+                          Confirm Delete ({sessions.length})
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setConfirmClearHistory(false)}
+                          className="h-8 rounded-xl px-2.5 text-xs"
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setConfirmClearHistory(true)}
+                        className="h-9 gap-1.5 rounded-2xl border-destructive/30 px-3.5 text-xs font-semibold text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Delete Chat History</span>
+                      </Button>
+                    ))}
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => signOut()}
-                    className="h-9 gap-1.5 rounded-2xl border-white/20 bg-white/5 px-3.5 text-xs font-bold text-destructive hover:bg-destructive/10"
+                    className="h-9 gap-1.5 rounded-2xl px-3.5 text-xs font-semibold"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     <span>Sign Out</span>
@@ -304,9 +405,68 @@ function UserProfileContent() {
               )}
             </div>
           </div>
+
+          {showAvatarPicker && (
+            <div className="mt-5 rounded-2xl border border-border/80 bg-muted/40 p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-foreground">Choose a profile picture</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Pick a curated artwork avatar or upload your own photo.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>{avatarSaving ? "Saving..." : "Upload Image"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={avatarSaving}
+                      onChange={handleAvatarUpload}
+                      className="hidden"
+                    />
+                  </label>
+                  {(customAvatarUrl || user?.photoURL) && (
+                    <button
+                      type="button"
+                      onClick={() => void applyAvatar(null)}
+                      className="rounded-xl px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-background hover:text-foreground"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {PRESET_AVATARS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    disabled={avatarSaving}
+                    onClick={() => void applyAvatar(preset)}
+                    className={cn(
+                      "relative h-12 w-12 overflow-hidden rounded-xl border-2 transition-all hover:scale-105",
+                      customAvatarUrl === preset
+                        ? "border-primary ring-2 ring-primary/30"
+                        : "border-transparent opacity-80 hover:opacity-100",
+                    )}
+                  >
+                    <Image
+                      src={preset}
+                      alt="Preset avatar"
+                      width={48}
+                      height={48}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* ── BENTO TELEMETRY STRIP (4 Liquid Glass Cells) ────────── */}
+        {/* ── STATS GRID ── */}
         <div className="gsap-user grid grid-cols-2 gap-3.5 lg:grid-cols-4">
           {/* Bento Stat 1 */}
           <div className="liquid-glass group flex flex-col justify-between rounded-3xl p-4 sm:p-5">
@@ -340,7 +500,7 @@ function UserProfileContent() {
               <div className="font-mono text-xl font-black text-foreground sm:text-2xl">
                 {totalPages}
               </div>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">OCRv2 Vector Chunks</p>
+              <p className="mt-0.5 text-[10px] text-muted-foreground">Pages indexed</p>
             </div>
           </div>
 
@@ -348,7 +508,7 @@ function UserProfileContent() {
           <div className="liquid-glass group flex flex-col justify-between rounded-3xl p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Chat Turns
+                Saved Chats
               </span>
               <div className="bento-icon-bounce rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-2 text-emerald-500">
                 <MessageSquare className="h-4 w-4" />
@@ -358,7 +518,7 @@ function UserProfileContent() {
               <div className="font-mono text-xl font-black text-foreground sm:text-2xl">
                 {sessions.length}
               </div>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">Grounded Sessions</p>
+              <p className="mt-0.5 text-[10px] text-muted-foreground">Study conversations</p>
             </div>
           </div>
 
@@ -366,7 +526,7 @@ function UserProfileContent() {
           <div className="liquid-glass group flex flex-col justify-between rounded-3xl p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Community Hub
+                Community Posts
               </span>
               <div className="bento-icon-bounce rounded-2xl border border-amber-500/20 bg-amber-500/10 p-2 text-amber-500">
                 <Sparkles className="h-4 w-4" />
@@ -379,7 +539,7 @@ function UserProfileContent() {
               >
                 {communityPosts.length}
               </div>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">Knowledge Packs Shared</p>
+              <p className="mt-0.5 text-[10px] text-muted-foreground">Community discussions</p>
             </div>
           </div>
         </div>
@@ -423,22 +583,6 @@ function UserProfileContent() {
           >
             <Users className="h-3.5 w-3.5" />
             <span>Community Hub</span>
-            <span className="py-0.2 rounded-full border border-emerald-500/30 bg-emerald-500/20 px-1.5 font-mono text-[9px] text-emerald-500">
-              NEW
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("settings")}
-            className={cn(
-              "flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all",
-              activeTab === "settings"
-                ? "shadow-xs bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
-            )}
-          >
-            <Database className="h-3.5 w-3.5" />
-            <span>Preferences & System</span>
           </button>
         </div>
 
@@ -624,17 +768,37 @@ function UserProfileContent() {
                   <RefreshCw className="h-3 w-3" />
                   <span>Refresh</span>
                 </Button>
-                {sessions.length > 0 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleClearHistory}
-                    className="h-8 gap-1 rounded-xl text-xs font-bold text-destructive hover:bg-destructive/10"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                    <span>Clear All</span>
-                  </Button>
-                )}
+                {sessions.length > 0 &&
+                  (confirmClearHistory ? (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={handleClearHistory}
+                        className="h-8 rounded-xl px-2.5 text-xs font-semibold"
+                      >
+                        Confirm Clear
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setConfirmClearHistory(false)}
+                        className="h-8 rounded-xl px-2 text-xs"
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setConfirmClearHistory(true)}
+                      className="h-8 gap-1 rounded-xl text-xs font-bold text-destructive hover:bg-destructive/10"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      <span>Delete History</span>
+                    </Button>
+                  ))}
               </div>
             </div>
 
@@ -741,65 +905,6 @@ function UserProfileContent() {
               onOpenIdentityModal={() => setOnboardingModalOpen(true)}
               onOpenFriendsDrawer={() => setFriendsDrawerOpen(true)}
             />
-          </div>
-        )}
-
-        {/* ── TAB 4: PREFERENCES & SYSTEM ──────────────────────────────── */}
-        {activeTab === "settings" && (
-          <div className="space-y-4 duration-200 animate-in fade-in">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {/* Appearance & Themes */}
-              <div className="shadow-xs bento-card space-y-3 rounded-2xl border border-border/80 bg-card/85 p-5 backdrop-blur-xl">
-                <div className="flex items-center gap-2.5">
-                  <div className="rounded-xl border border-primary/20 bg-primary/10 p-2 text-primary">
-                    <Sparkles className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-foreground">Theme & Visual Engine</h3>
-                    <p className="text-[11px] text-muted-foreground">
-                      Switch between high-contrast Dark and Light Lumina themes
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-border/40 pt-2">
-                  <span className="text-xs font-bold text-foreground">Active Palette Switcher</span>
-                  <ThemeToggle />
-                </div>
-              </div>
-
-              {/* RAG & Vector Engine Diagnostics */}
-              <div className="shadow-xs bento-card space-y-3 rounded-2xl border border-border/80 bg-card/85 p-5 backdrop-blur-xl">
-                <div className="flex items-center gap-2.5">
-                  <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-2 text-emerald-500">
-                    <Cpu className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-foreground">
-                      AI & Vector Store Telemetry
-                    </h3>
-                    <p className="text-[11px] text-muted-foreground">
-                      Connected microservices and vector nodes
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-2 pt-2 font-mono text-xs">
-                  <div className="flex items-center justify-between rounded-xl bg-muted/40 p-2">
-                    <span className="text-muted-foreground">Vector DB:</span>
-                    <span className="font-bold text-emerald-500">Qdrant Active (1536-dim)</span>
-                  </div>
-                  <div className="flex items-center justify-between rounded-xl bg-muted/40 p-2">
-                    <span className="text-muted-foreground">RAG Inference:</span>
-                    <span className="font-bold text-primary">Groq Llama-3.1 70B & NIM</span>
-                  </div>
-                  <div className="flex items-center justify-between rounded-xl bg-muted/40 p-2">
-                    <span className="text-muted-foreground">Auth Provider:</span>
-                    <span className="font-bold text-foreground">Firebase Multi-Tenant</span>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         )}
       </main>
