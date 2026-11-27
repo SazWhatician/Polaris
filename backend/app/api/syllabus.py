@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 
-from app.core.deps import CurrentUser
+from app.core.deps import CurrentUser, enforce_demo_quota
 from app.core.firebase import get_firestore, is_initialized
 from app.models.syllabus import (
     SyllabusCoverage,
@@ -73,6 +73,7 @@ async def upload_syllabus(
     file: UploadFile = File(...),
 ) -> SyllabusResponse:
     """Uploads a syllabus file (PDF, TXT, MD) and extracts structured module blocks."""
+    enforce_demo_quota(user, "upload")
     contents = await file.read()
     if not contents:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty")
