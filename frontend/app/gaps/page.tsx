@@ -465,7 +465,7 @@ export default function GapsPage() {
       <main className="relative z-10 mx-auto max-w-7xl space-y-6 px-3 py-4 sm:px-6 lg:px-8">
         {/* Standardized Page Header */}
         <PageHeader
-          category="ACADEMIC INTELLIGENCE // GAP DETECTOR"
+          category="Gap Detector"
           title="Learning Gaps & Coverage Scoring"
           description="Analyze class notes and vector chunks against your course syllabus to target weak concepts and get recommended YouTube resources."
           icon={Target}
