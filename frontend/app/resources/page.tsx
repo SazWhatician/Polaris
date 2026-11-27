@@ -142,7 +142,7 @@ export default function ResourcesPage() {
       <main ref={containerRef} className="mx-auto max-w-7xl space-y-6 px-3 py-4 sm:px-6 lg:px-8">
         <div className="gsap-resources">
           <PageHeader
-            category="STUDY PLANNING // VIDEO RESOURCES"
+            category="Video Resources"
             title="AI Educational Video Discovery"
             description="Curate top educational YouTube tutorials, prerequisite explainers, and full playlists ranked by educational quality rubrics."
             icon={Sparkles}
