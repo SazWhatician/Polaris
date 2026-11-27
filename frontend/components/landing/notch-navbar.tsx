@@ -288,7 +288,6 @@ export function NotchNavbar() {
                   <Home className="h-4 w-4" />
                   <span>Home</span>
                 </div>
-                <span className="font-mono text-[10px] opacity-60">01</span>
               </button>
 
               <button
@@ -308,7 +307,6 @@ export function NotchNavbar() {
                   <Info className="h-4 w-4" />
                   <span>About & Architecture</span>
                 </div>
-                <span className="font-mono text-[10px] opacity-60">02</span>
               </button>
 
               <button
@@ -323,7 +321,6 @@ export function NotchNavbar() {
                   <Mail className="h-4 w-4" />
                   <span>Contact Team</span>
                 </div>
-                <span className="font-mono text-[10px] opacity-60">03</span>
               </button>
 
               <Link
