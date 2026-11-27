@@ -78,7 +78,7 @@ export function DreamyCloudsParallaxSection() {
           className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.08] px-4 py-1.5 font-mono text-xs uppercase tracking-[0.25em] text-white shadow-[0_0_30px_rgba(255,255,255,0.1)] backdrop-blur-xl"
         >
           <Sparkles className="h-3.5 w-3.5 animate-pulse text-amber-300" />
-          <span>The Academic Core // Neural Liquid Kernel</span>
+          <span>The Academic Core</span>
         </motion.div>
 
         {/* Big Dreamy Headline */}
