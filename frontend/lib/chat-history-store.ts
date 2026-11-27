@@ -100,7 +100,7 @@ export function getStoredChatSessions(): ChatSession[] {
       return DEFAULT_DEMO_SESSIONS;
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_DEMO_SESSIONS;
+    return Array.isArray(parsed) ? parsed : DEFAULT_DEMO_SESSIONS;
   } catch {
     return DEFAULT_DEMO_SESSIONS;
   }
