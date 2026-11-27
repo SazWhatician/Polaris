@@ -1,345 +1,281 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { clearStoredSession, getStoredSession, saveStoredSession } from "@/lib/auth-session";
 import {
-  signInWithGoogle as fbSignInWithGoogle,
-  checkRedirectResult as fbCheckRedirectResult,
-  getFirebaseAuth,
-  signOut as fbSignOut,
-} from "@/lib/firebase";
-import {
-  getSupabase,
-  signInWithEmail as sbSignInEmail,
-  signUpWithEmail as sbSignUpEmail,
-  signOut as sbSignOut,
-  syncUserProfileToSupabase,
-  type User,
-} from "@/lib/supabase";
+  claimCommunityUsername,
+  fetchCurrentUser,
+  loginWithPassword,
+  registerWithPassword,
+  startDemoSession,
+  updateUserProfile,
+  type AuthTokenPayload,
+  type PolarisUser,
+} from "@/lib/api/auth";
+import { ApiError } from "@/lib/api/client";
 
-export interface DemoUser {
+export type AuthUser = PolarisUser & {
   id: string;
-  uid: string;
-  email: string | null;
   displayName: string | null;
   photoURL: string | null;
-  user_metadata?: {
-    full_name?: string;
-    avatar_url?: string;
-  };
-}
-
-export type AuthUser = (User | DemoUser) & {
-  displayName?: string | null;
-  photoURL?: string | null;
-  uid?: string;
+  isDemo?: boolean;
 };
 
 interface AuthState {
   user: AuthUser | null;
   loading: boolean;
+  needsUsername: boolean;
+  demoSecondsLeft: number | null;
   signIn: () => Promise<boolean>;
-  signInWithEmail: (email: string, pass: string) => Promise<void>;
-  signUpWithEmail: (email: string, pass: string) => Promise<void>;
-  signInAsDemo: () => void;
+  signInWithEmail: (
+    email: string,
+    pass: string,
+    opts?: { displayName?: string; username?: string },
+  ) => Promise<void>;
+  signUpWithEmail: (
+    email: string,
+    pass: string,
+    opts?: { displayName?: string; username?: string },
+  ) => Promise<void>;
+  signInAsDemo: () => Promise<void>;
+  saveCommunityUsername: (username: string) => Promise<void>;
+  updateProfileFields: (params: { display_name?: string; picture?: string }) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
-const DEMO_USER: DemoUser = {
-  id: "demo-student-123",
-  uid: "demo-student-123",
-  email: "student@polaris.edu",
-  displayName: "Demo Student",
-  photoURL: null,
-  user_metadata: {
-    full_name: "Demo Student",
-  },
-};
+const DEMO_FALLBACK_TTL_SECONDS = 900;
 
 const AuthContext = createContext<AuthState | null>(null);
+
+function mapUser(u: PolarisUser): AuthUser {
+  return {
+    ...u,
+    id: u.uid,
+    displayName: u.name || (u.email ? u.email.split("@")[0] || "Scholar" : "Scholar"),
+    photoURL: u.picture || null,
+    isDemo: u.is_demo,
+  };
+}
+
+function syncCommunityHandle(u: AuthUser): void {
+  if (typeof window === "undefined" || !u.username) return;
+  try {
+    const cleanHandle = u.username.startsWith("@") ? u.username : `@${u.username}`;
+    const raw = localStorage.getItem("polaris_cf_community_auth_v2");
+    const current = raw ? JSON.parse(raw) : {};
+    const next = {
+      college: "Stanford University",
+      course: "B.S. Computer Science & AI",
+      year: "3rd Year (Junior)",
+      bio: "Scholar collaborating via Polaris Community.",
+      ...current,
+      alias: u.displayName || current.alias || cleanHandle.replace("@", ""),
+      username: cleanHandle,
+      avatarUrl: u.photoURL || current.avatarUrl,
+      isSetupComplete: true,
+    };
+    localStorage.setItem("polaris_cf_community_auth_v2", JSON.stringify(next));
+    localStorage.setItem("polaris_comm_profile_v2", JSON.stringify(next));
+    window.dispatchEvent(new Event("polaris:community-updated"));
+  } catch {}
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [demoSecondsLeft, setDemoSecondsLeft] = useState<number | null>(null);
 
-  useEffect(() => {
-    // 1. Check for saved user session in localStorage for instant render
-    const saved = typeof window !== "undefined" ? localStorage.getItem("polaris_demo_user") : null;
-    let hasSavedUser = false;
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed?.uid || parsed?.id) {
-          setUser(parsed);
-          hasSavedUser = true;
-          setLoading(false);
-          syncUserProfileToSupabase(parsed).catch(() => {});
-        }
-      } catch {
-        localStorage.removeItem("polaris_demo_user");
-        setUser(null);
-      }
+  const applySession = useCallback((payload: AuthTokenPayload) => {
+    const mapped = mapUser({
+      ...payload.user,
+      demo_expires_at: payload.user.is_demo ? payload.expires_at : null,
+    });
+    saveStoredSession({
+      token: payload.access_token,
+      user: mapped,
+      expiresAt: payload.expires_at,
+    });
+    setUser(mapped);
+    syncCommunityHandle(mapped);
+  }, []);
+
+  const performSignOut = useCallback(async (message?: string) => {
+    clearStoredSession();
+    setUser(null);
+    setDemoSecondsLeft(null);
+    if (typeof window !== "undefined") {
+      await fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
     }
+    if (message) toast.info(message);
+  }, []);
 
-    // 2. Check redirect result from Google OAuth redirect
-    fbCheckRedirectResult()
-      .then((redirectUser) => {
-        if (redirectUser) {
-          const mappedUser: AuthUser = {
-            id: redirectUser.uid,
-            uid: redirectUser.uid,
-            email: redirectUser.email,
-            displayName: redirectUser.displayName || redirectUser.email?.split("@")[0] || "Scholar",
-            photoURL: redirectUser.photoURL || null,
-          };
-          setUser(mappedUser);
-          localStorage.setItem("polaris_demo_user", JSON.stringify(mappedUser));
+  // Hydrate stored session or OAuth callback session on mount
+  useEffect(() => {
+    let active = true;
 
-          const cleanHandle =
-            redirectUser.email
-              ?.split("@")[0]
-              ?.toLowerCase()
-              .replace(/[^a-z0-9_]/g, "_") || "scholar";
-          const communityProfile = {
-            alias: mappedUser.displayName || "Scholar",
-            username: `@${cleanHandle}`,
-            college: "Global Academy",
-            course: "Computer Science & AI",
-            year: "3rd Year (Junior)",
-            bio: "Scholar specializing in Computer Science & AI.",
-            avatarUrl: redirectUser.photoURL || undefined,
-            isSetupComplete: true,
-          };
-          localStorage.setItem("polaris_comm_profile_v2", JSON.stringify(communityProfile));
-          window.dispatchEvent(new Event("polaris:community-updated"));
+    async function hydrate() {
+      const existing = getStoredSession();
+      if (existing) {
+        if (!active) return;
+        const mapped = mapUser(existing.user);
+        setUser(mapped);
+        syncCommunityHandle(mapped);
+        setLoading(false);
 
-          setLoading(false);
-          toast.success(`Welcome, ${mappedUser.displayName}!`);
-
-          if (typeof window !== "undefined") {
-            const p = window.location.pathname;
-            if (p === "/" || p === "/login") {
-              window.location.replace("/dashboard");
+        try {
+          const fresh = await fetchCurrentUser();
+          if (!active) return;
+          const updated = mapUser(fresh);
+          saveStoredSession({
+            token: existing.token,
+            user: updated,
+            expiresAt: existing.expiresAt,
+          });
+          setUser(updated);
+          syncCommunityHandle(updated);
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 403) {
+            await performSignOut("Your account has been suspended by an administrator.");
+            if (typeof window !== "undefined")
+              window.location.replace("/login?oauth_error=account_suspended");
+          } else if (err instanceof ApiError && err.status === 401) {
+            await performSignOut(
+              existing.user.is_demo ? "Your 15-minute demo session has expired." : undefined,
+            );
+            if (existing.user.is_demo && typeof window !== "undefined") {
+              window.location.replace("/login?expired=demo");
             }
           }
         }
-      })
-      .catch((err: unknown) => {
-        const errorObj = err as { code?: string; message?: string };
-        console.warn("Redirect result check error:", err);
-        if (
-          errorObj?.code &&
-          errorObj.code !== "auth/null-user" &&
-          errorObj.code !== "auth/no-current-user"
-        ) {
-          toast.error(errorObj.message || "Google authentication failed");
-        }
-      });
+        return;
+      }
 
-    // 3. Setup Firebase Auth listener for real-time auth state
-    let unsubFb: (() => void) | undefined;
-    try {
-      const auth = getFirebaseAuth();
-      import("firebase/auth").then(({ onAuthStateChanged }) => {
-        unsubFb = onAuthStateChanged(auth, (fbUser) => {
-          if (fbUser) {
-            const mappedUser: AuthUser = {
-              id: fbUser.uid,
-              uid: fbUser.uid,
-              email: fbUser.email,
-              displayName: fbUser.displayName || fbUser.email?.split("@")[0] || "Scholar",
-              photoURL: fbUser.photoURL || null,
-            };
-            setUser(mappedUser);
-            localStorage.setItem("polaris_demo_user", JSON.stringify(mappedUser));
+      // Check same-origin HttpOnly cookie set by /api/auth/google/callback
+      try {
+        const res = await fetch("/api/auth/session");
+        if (res.ok) {
+          const data = (await res.json()) as { session?: AuthTokenPayload | null };
+          if (data.session && active) {
+            applySession(data.session);
           }
-          setLoading(false);
-        });
-      });
-    } catch {
-      if (!hasSavedUser) setLoading(false);
+        }
+      } catch {}
+
+      if (active) setLoading(false);
     }
 
-    // 4. Setup Supabase Auth listener
-    let authListener: { subscription: { unsubscribe: () => void } } | undefined;
-    try {
-      const supabase = getSupabase();
-      supabase.auth
-        .getSession()
-        .then(({ data: { session } }) => {
-          if (session?.user) {
-            const mappedUser: AuthUser = {
-              ...session.user,
-              uid: session.user.id,
-              displayName:
-                session.user.user_metadata?.full_name ||
-                session.user.email?.split("@")[0] ||
-                "Scholar",
-              photoURL: session.user.user_metadata?.avatar_url || null,
-            };
-            setUser(mappedUser);
-            localStorage.setItem("polaris_demo_user", JSON.stringify(mappedUser));
-            syncUserProfileToSupabase(session.user).catch(() => {});
-          }
-          setLoading(false);
-        })
-        .catch(() => {
-          if (!hasSavedUser) setLoading(false);
-        });
-
-      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (session?.user) {
-          const mappedUser: AuthUser = {
-            ...session.user,
-            uid: session.user.id,
-            displayName:
-              session.user.user_metadata?.full_name ||
-              session.user.email?.split("@")[0] ||
-              "Scholar",
-            photoURL: session.user.user_metadata?.avatar_url || null,
-          };
-          setUser(mappedUser);
-          localStorage.setItem("polaris_demo_user", JSON.stringify(mappedUser));
-          syncUserProfileToSupabase(session.user).catch(() => {});
-        }
-        setLoading(false);
-      });
-      authListener = data;
-    } catch {
-      if (!hasSavedUser) setLoading(false);
-    }
-
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 400);
-
+    hydrate();
     return () => {
-      clearTimeout(timer);
-      unsubFb?.();
-      authListener?.subscription.unsubscribe();
+      active = false;
     };
-  }, []);
+  }, [applySession, performSignOut]);
 
-  const signInAsDemo = () => {
-    localStorage.setItem("polaris_demo_user", JSON.stringify(DEMO_USER));
-    setUser(DEMO_USER);
-    syncUserProfileToSupabase(DEMO_USER).catch(() => {});
-    toast.success("Signed in as Demo Student");
+  // Enforce 15-minute demo timer & countdown
+  useEffect(() => {
+    if (!user?.is_demo || !user.demo_expires_at) {
+      setDemoSecondsLeft(null);
+      return;
+    }
+
+    const expMs = Date.parse(user.demo_expires_at);
+    if (Number.isNaN(expMs)) return;
+
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((expMs - Date.now()) / 1000));
+      setDemoSecondsLeft(remaining);
+      if (remaining <= 0) {
+        performSignOut("Demo session expired after 15 minutes. Sign in to continue.").then(() => {
+          if (typeof window !== "undefined") {
+            window.location.replace("/login?expired=demo");
+          }
+        });
+      }
+    };
+
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [user?.is_demo, user?.demo_expires_at, performSignOut]);
+
+  const signInAsDemo = async () => {
+    try {
+      setLoading(true);
+      const payload = await startDemoSession();
+      applySession(payload);
+      toast.success("15-minute Demo Mode started", {
+        description: `Includes up to ${payload.max_uploads} uploads and ${payload.max_chats} chats.`,
+      });
+    } catch {
+      const expiresAt = new Date(Date.now() + DEMO_FALLBACK_TTL_SECONDS * 1000).toISOString();
+      const offlineDemo: PolarisUser = {
+        uid: "demo-student-123",
+        email: "demo@polaris.edu",
+        email_verified: true,
+        name: "Demo Scholar",
+        picture: null,
+        username: null,
+        role: "demo",
+        is_banned: false,
+        is_demo: true,
+        demo_expires_at: expiresAt,
+      };
+      saveStoredSession({ token: "demo-offline-preview", user: offlineDemo, expiresAt });
+      setUser(mapUser(offlineDemo));
+      toast.success("15-minute Demo preview active");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const value: AuthState = {
     user,
     loading,
+    needsUsername: Boolean(user && !user.is_demo && !user.username),
+    demoSecondsLeft,
     signIn: async (): Promise<boolean> => {
-      try {
-        setLoading(true);
-
-        const fbUser = await fbSignInWithGoogle();
-        if (fbUser) {
-          const mappedUser: AuthUser = {
-            id: fbUser.uid,
-            uid: fbUser.uid,
-            email: fbUser.email,
-            displayName: fbUser.displayName || fbUser.email?.split("@")[0] || "Scholar",
-            photoURL: fbUser.photoURL || null,
-          };
-          localStorage.setItem("polaris_demo_user", JSON.stringify(mappedUser));
-          setUser(mappedUser);
-
-          const cleanHandle =
-            fbUser.email
-              ?.split("@")[0]
-              ?.toLowerCase()
-              .replace(/[^a-z0-9_]/g, "_") || "scholar";
-          const communityProfile = {
-            alias: mappedUser.displayName || "Scholar",
-            username: `@${cleanHandle}`,
-            college: "Global Academy",
-            course: "Computer Science & AI",
-            year: "3rd Year (Junior)",
-            bio: "Scholar specializing in Computer Science & AI.",
-            avatarUrl: fbUser.photoURL || undefined,
-            isSetupComplete: true,
-          };
-          localStorage.setItem("polaris_comm_profile_v2", JSON.stringify(communityProfile));
-          window.dispatchEvent(new Event("polaris:community-updated"));
-
-          syncUserProfileToSupabase({
-            id: fbUser.uid,
-            email: fbUser.email,
-            user_metadata: {
-              full_name: fbUser.displayName || undefined,
-              avatar_url: fbUser.photoURL || undefined,
-            },
-          }).catch(() => {});
-          toast.success(`Signed in as ${mappedUser.displayName}`);
-          return true;
-        }
-
-        // If fbUser is null, redirect flow was initiated via signInWithRedirect
-        return false;
-      } catch (fbErr: unknown) {
-        const fbErrObj = fbErr as { code?: string; message?: string };
-        if (
-          fbErrObj?.code === "auth/popup-closed-by-user" ||
-          fbErrObj?.code === "auth/cancelled-popup-request"
-        ) {
-          toast.info("Google Sign-In cancelled");
-          return false;
-        }
-        console.error("Firebase Google Auth error:", fbErr);
-        toast.error(fbErrObj?.message || "Google Sign-In failed. Please try again.");
-        return false;
-      } finally {
-        setLoading(false);
+      if (typeof window !== "undefined") {
+        window.location.assign("/api/auth/google/start");
       }
+      return false;
     },
     signInWithEmail: async (email, pass) => {
       try {
         setLoading(true);
-        const { user: sbUser, error } = await sbSignInEmail(email, pass);
-        if (error) throw error;
-        if (sbUser) {
-          localStorage.removeItem("polaris_demo_user");
-          const mapped: AuthUser = {
-            ...sbUser,
-            uid: sbUser.id,
-            displayName: sbUser.user_metadata?.full_name || email.split("@")[0],
-            photoURL: sbUser.user_metadata?.avatar_url || null,
-          };
-          setUser(mapped);
-          await syncUserProfileToSupabase(sbUser);
-          toast.success("Signed in successfully");
-        }
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Sign-in failed";
-        console.warn("Sign-in error:", msg);
+        const payload = await loginWithPassword(email, pass);
+        applySession(payload);
+        toast.success(`Welcome back, ${payload.user.name || email}`);
+      } catch (err) {
+        const msg =
+          err instanceof ApiError && typeof (err.body as { detail?: string })?.detail === "string"
+            ? (err.body as { detail: string }).detail
+            : err instanceof Error
+              ? err.message
+              : "Sign-in failed";
         toast.error(msg);
         throw err;
       } finally {
         setLoading(false);
       }
     },
-    signUpWithEmail: async (email, pass) => {
+    signUpWithEmail: async (email, pass, opts) => {
       try {
         setLoading(true);
-        const { user: sbUser, error } = await sbSignUpEmail(email, pass);
-        if (error) throw error;
-        if (sbUser) {
-          localStorage.removeItem("polaris_demo_user");
-          const mapped: AuthUser = {
-            ...sbUser,
-            uid: sbUser.id,
-            displayName: sbUser.user_metadata?.full_name || email.split("@")[0],
-            photoURL: sbUser.user_metadata?.avatar_url || null,
-          };
-          setUser(mapped);
-          await syncUserProfileToSupabase(sbUser);
-          toast.success("Account created successfully");
-        }
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Sign-up failed";
-        console.warn("Sign-up error:", msg);
+        const payload = await registerWithPassword({
+          email,
+          password: pass,
+          display_name: opts?.displayName,
+          username: opts?.username,
+        });
+        applySession(payload);
+        toast.success("Account created");
+      } catch (err) {
+        const msg =
+          err instanceof ApiError && typeof (err.body as { detail?: string })?.detail === "string"
+            ? (err.body as { detail: string }).detail
+            : err instanceof Error
+              ? err.message
+              : "Sign-up failed";
         toast.error(msg);
         throw err;
       } finally {
@@ -347,11 +283,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     },
     signInAsDemo,
+    saveCommunityUsername: async (username: string) => {
+      const updated = await claimCommunityUsername(username);
+      const existing = getStoredSession();
+      const mapped = mapUser(updated);
+      if (existing) {
+        saveStoredSession({ token: existing.token, user: mapped, expiresAt: existing.expiresAt });
+      }
+      setUser(mapped);
+      syncCommunityHandle(mapped);
+    },
+    updateProfileFields: async (params) => {
+      const updated = await updateUserProfile(params);
+      const existing = getStoredSession();
+      const mapped = mapUser(updated);
+      if (existing) {
+        saveStoredSession({ token: existing.token, user: mapped, expiresAt: existing.expiresAt });
+      }
+      setUser(mapped);
+      syncCommunityHandle(mapped);
+    },
     signOut: async () => {
-      localStorage.removeItem("polaris_demo_user");
-      setUser(null);
-      await Promise.allSettled([sbSignOut(), fbSignOut()]);
-      toast.info("Signed out");
+      await performSignOut("Signed out");
     },
   };
 
