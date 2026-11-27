@@ -99,7 +99,7 @@ export default function TwinPage() {
         {/* Standardized Page Header */}
         <div className="gsap-twin">
           <PageHeader
-            category="ACADEMIC INTELLIGENCE // DIGITAL TWIN"
+            category="Digital Twin"
             title="Academic Digital Twin"
             description="Real-time prerequisite graph mastery model estimating readiness for target topics and analyzing learning velocity."
             icon={Brain}
