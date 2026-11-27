@@ -7,7 +7,6 @@ import {
   MessageSquare,
   Share2,
   Bookmark,
-  Send,
   Plus,
   FileText,
   Flame,
@@ -22,11 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-interface Props {
-  onOpenDmWith?: (username: string) => void;
-}
-
-export function PostsTab({ onOpenDmWith }: Props) {
+export function PostsTab() {
   const { profile, posts, createPost, toggleLikePost, addComment, communities } =
     useCommunityStore();
 
@@ -309,18 +304,6 @@ export function PostsTab({ onOpenDmWith }: Props) {
                   >
                     <MessageSquare className="h-4 w-4" />
                     <span>{post.comments.length} Comments</span>
-                  </button>
-
-                  {/* Direct Message Author */}
-                  <button
-                    onClick={() => {
-                      onOpenDmWith?.(post.authorUsername);
-                      toast.info(`Opening DM with ${post.authorAlias}`);
-                    }}
-                    className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors hover:bg-[#272729] hover:text-[#d7dadc]"
-                  >
-                    <Send className="h-3.5 w-3.5 text-primary" />
-                    <span>DM Author</span>
                   </button>
 
                   {/* Share */}
