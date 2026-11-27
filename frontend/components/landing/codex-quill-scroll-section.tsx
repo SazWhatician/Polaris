@@ -199,7 +199,7 @@ export function CodexQuillScrollSection() {
       >
         <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.28em] text-amber-300 shadow-[0_0_30px_rgba(245,158,11,0.2)] backdrop-blur-2xl">
           <Feather className="h-3.5 w-3.5 animate-pulse text-amber-400" />
-          <span>SCHOLASTIC GENESIS // THE LIVING CODEX</span>
+          <span>The Living Codex</span>
         </div>
 
         <div className="space-y-1.5">
