@@ -182,41 +182,10 @@ export async function signOut(): Promise<void> {
   }
 }
 
+import { getStoredToken } from "@/lib/auth-session";
+
 export async function getIdToken(): Promise<string | null> {
-  try {
-    const { getFirebaseAuth } = await import("@/lib/firebase");
-    const auth = getFirebaseAuth();
-    if (typeof auth.authStateReady === "function") {
-      await auth.authStateReady();
-    }
-    const fbUser = auth.currentUser;
-    if (fbUser) {
-      const token = await fbUser.getIdToken();
-      if (token) return token;
-    }
-  } catch {}
-
-  if (typeof window !== "undefined") {
-    const demoUser = localStorage.getItem("polaris_demo_user");
-    if (demoUser) {
-      try {
-        const parsed = JSON.parse(demoUser);
-        if (parsed?.uid === "demo-student-123" || parsed?.isDemo) {
-          return "demo-token-polaris-123";
-        }
-      } catch {}
-    }
-  }
-
-  try {
-    const supabase = getSupabase();
-    const { data } = await supabase.auth.getSession();
-    if (data.session?.access_token) {
-      return data.session.access_token;
-    }
-  } catch {}
-
-  return null;
+  return getStoredToken();
 }
 
 export type { User };
