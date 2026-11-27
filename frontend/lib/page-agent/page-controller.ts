@@ -12,7 +12,7 @@ import {
   formatDomForLLM,
 } from "./dom-tree";
 import { virtualCursor } from "./virtual-cursor";
-import { openTodoDrawer, openSideDrawer, openCopilotModal } from "@/lib/todo-store";
+import { openTodoDrawer, openCopilotModal } from "@/lib/todo-store";
 
 export interface ActionResult {
   success: boolean;
@@ -251,15 +251,13 @@ export class PageController {
 
       case "open_menu":
       case "open_nav":
-      case "open_sidebar":
       case "show_menu": {
         const menuBtn = document.querySelector<HTMLElement>('[data-agent-target="nav-menu-btn"]');
         if (menuBtn) {
           await this.clickElementWithCursor(menuBtn, { label: "Open Navigation Menu" });
-        } else {
-          openSideDrawer();
+          return { success: true, message: "Opened Navigation Menu" };
         }
-        return { success: true, message: "Opened Navigation Sidebar" };
+        return { success: false, message: "Navigation menu toggle not visible" };
       }
 
       case "open_copilot": {
