@@ -4,38 +4,54 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Mail, Lock, Sparkles, ArrowRight, UserPlus, LogIn, Eye, EyeOff } from "lucide-react";
+import { Mail, Lock, Clock, ArrowRight, UserPlus, LogIn, Eye, EyeOff, AtSign } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth-context";
 import { ThemeToggle } from "@/components/theme-toggle";
+
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  google_not_configured:
+    "Server Google OAuth is not configured yet (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the server). Use Email sign-in or Demo Mode meanwhile.",
+  invalid_oauth_state: "Security state mismatch during Google sign-in. Please try again.",
+  token_exchange_failed: "Could not complete Google authentication. Please try again.",
+  account_suspended: "Your account has been suspended by an administrator.",
+  backend_auth_failed: "Unable to verify session with the Polaris backend.",
+};
 
 function LoginContent() {
   const { user, loading, signIn, signInWithEmail, signUpWithEmail, signInAsDemo } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryMode = searchParams.get("mode");
+  const oauthError = searchParams.get("oauth_error");
+  const expiredFlag = searchParams.get("expired");
 
   const [mode, setMode] = useState<"login" | "signup">(queryMode === "signup" ? "signup" : "login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [alias, setAlias] = useState("");
+  const [username, setUsername] = useState("");
+
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     if (queryMode === "signup" || queryMode === "login") {
       setMode(queryMode);
     }
   }, [queryMode]);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Scholar Profile Details (collected upon registration)
-  const [alias, setAlias] = useState("Quantum Scholar");
-  const [username, setUsername] = useState("quantum_scholar");
-  const [college, setCollege] = useState("Stanford University");
-  const [course, setCourse] = useState("B.S. Computer Science & AI");
-  const [year, setYear] = useState("3rd Year (Junior)");
-
-  const videoRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (oauthError) {
+      toast.error(OAUTH_ERROR_MESSAGES[oauthError] || `Sign-in failed (${oauthError})`);
+    }
+    if (expiredFlag === "demo") {
+      toast.info("Your 15-minute demo session has ended. Sign in to save your work.");
+    }
+  }, [oauthError, expiredFlag]);
 
   useEffect(() => {
     router.prefetch("/dashboard");
@@ -47,78 +63,27 @@ function LoginContent() {
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-
-    video.muted = false;
-    video.volume = 1.0;
-
-    const tryPlay = async () => {
-      try {
-        await video.play();
-      } catch (err) {
-        console.warn(
-          "Autoplay with audio blocked by browser policy, unmuting on first interaction:",
-          err,
-        );
-        video.muted = true;
-        try {
-          await video.play();
-        } catch {}
-
-        const enableAudioOnInteraction = () => {
-          if (!video) return;
-          video.muted = false;
-          video.volume = 1.0;
-          video.play().catch(() => {});
-          window.removeEventListener("click", enableAudioOnInteraction);
-          window.removeEventListener("keydown", enableAudioOnInteraction);
-          window.removeEventListener("touchstart", enableAudioOnInteraction);
-        };
-
-        window.addEventListener("click", enableAudioOnInteraction, { once: true });
-        window.addEventListener("keydown", enableAudioOnInteraction, { once: true });
-        window.addEventListener("touchstart", enableAudioOnInteraction, { once: true });
-      }
-    };
-
-    tryPlay();
+    video.muted = true;
+    video.play().catch(() => {});
   }, []);
-
-  const saveScholarProfileToStore = (customAlias?: string, customUsername?: string) => {
-    try {
-      const cleanHandle = (customUsername || username).replace(/^@/, "").trim() || "scholar";
-      const cleanAlias = customAlias || alias || "Scholar";
-      const profile = {
-        alias: cleanAlias,
-        username: `@${cleanHandle}`,
-        college,
-        course,
-        year,
-        bio: `Scholar at ${college} specializing in ${course}.`,
-        isSetupComplete: true,
-      };
-      localStorage.setItem("polaris_comm_profile_v2", JSON.stringify(profile));
-      window.dispatchEvent(new Event("polaris:community-updated"));
-    } catch {}
-  };
 
   const handleGoogleSignIn = async () => {
     setIsSubmitting(true);
     try {
-      const success = await signIn();
-      if (success) {
-        router.replace("/dashboard");
-      }
-    } catch (err) {
-      console.error(err);
+      await signIn();
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleDemoSignIn = () => {
-    saveScholarProfileToStore("Alex Vance", "alex_vance");
-    signInAsDemo();
-    router.replace("/dashboard");
+  const handleDemoSignIn = async () => {
+    setIsSubmitting(true);
+    try {
+      await signInAsDemo();
+      router.replace("/dashboard");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -130,15 +95,17 @@ function LoginContent() {
 
     setIsSubmitting(true);
     try {
-      saveScholarProfileToStore();
       if (mode === "signup") {
-        await signUpWithEmail(email, password);
+        await signUpWithEmail(email, password, {
+          displayName: alias.trim() || undefined,
+          username: username.trim() || undefined,
+        });
       } else {
         await signInWithEmail(email, password);
       }
       router.replace("/dashboard");
-    } catch (err) {
-      console.error(err);
+    } catch {
+      // toast handled in AuthContext
     } finally {
       setIsSubmitting(false);
     }
@@ -146,20 +113,19 @@ function LoginContent() {
 
   return (
     <div className="flex min-h-screen w-full overflow-hidden bg-background text-foreground">
-      {/* LEFT COLUMN: Clean Video Showcase */}
+      {/* Left Video Showcase */}
       <div className="relative hidden select-none flex-col justify-between overflow-hidden bg-black p-8 lg:flex lg:w-7/12 xl:p-12">
-        {/* Background Looping Video with Sound */}
         <video
           ref={videoRef}
           autoPlay
           loop
+          muted
           playsInline
           className="absolute inset-0 h-full w-full object-cover"
         >
           <source src="/login-video.mp4" type="video/mp4" />
         </video>
 
-        {/* Minimal Polaris branding on top */}
         <div className="relative z-20 flex items-center justify-between">
           <Link href="/" className="group flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-black/40 shadow-2xl backdrop-blur-md transition-transform group-hover:scale-105">
@@ -175,9 +141,7 @@ function LoginContent() {
               <span className="text-xl font-black tracking-wider text-white drop-shadow-md">
                 POLARIS
               </span>
-              <span className="font-mono text-[10px] uppercase tracking-widest text-purple-300 drop-shadow-sm">
-                Academic Knowledge Engine
-              </span>
+              <span className="text-[11px] font-medium text-white/75">Study workspace</span>
             </div>
           </Link>
         </div>
@@ -185,9 +149,8 @@ function LoginContent() {
         <div />
       </div>
 
-      {/* RIGHT COLUMN: Modern Split Login & Sign-up Form */}
+      {/* Right Column: Login & Sign-up Form */}
       <div className="relative z-20 flex w-full flex-col justify-between overflow-y-auto bg-background p-6 sm:p-12 lg:w-5/12">
-        {/* Top Action Bar */}
         <div className="flex w-full items-center justify-between">
           <Link href="/" className="flex items-center gap-2 lg:hidden">
             <Image
@@ -204,21 +167,31 @@ function LoginContent() {
           </div>
         </div>
 
-        {/* Form Container */}
-        <div className="mx-auto my-auto w-full max-w-md space-y-8 py-8">
-          {/* Header Title */}
-          <div className="space-y-2 text-center lg:text-left">
-            <h1 className="text-3xl font-black tracking-tight text-foreground">
-              {mode === "login" ? "Welcome Back to Polaris" : "Create Your Account"}
+        <div className="mx-auto my-auto w-full max-w-md space-y-6 py-8">
+          <div className="space-y-1.5 text-center lg:text-left">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {mode === "login" ? "Sign in to Polaris" : "Create your account"}
             </h1>
             <p className="text-xs text-muted-foreground sm:text-sm">
               {mode === "login"
-                ? "Enter your credentials to access your grounded knowledge workspace."
-                : "Sign up to start indexing course notes, PDFs, and generating revision plans."}
+                ? "Access your notes, syllabus tracker, and community circles."
+                : "Set up your account and choose a community handle."}
             </p>
           </div>
 
-          {/* Mode Switcher Tabs */}
+          {oauthError && (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+              {OAUTH_ERROR_MESSAGES[oauthError] || `Authentication error: ${oauthError}`}
+            </div>
+          )}
+
+          {expiredFlag === "demo" && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-500">
+              Your 15-minute demo preview expired. Create a free account or sign in to continue.
+            </div>
+          )}
+
+          {/* Mode Switcher */}
           <div className="flex items-center rounded-xl border border-border/40 bg-muted/60 p-1 text-xs font-semibold">
             <button
               type="button"
@@ -246,14 +219,13 @@ function LoginContent() {
             </button>
           </div>
 
-          {/* Social Auth Buttons */}
-          <div className="space-y-3">
-            {/* Google OAuth Button */}
+          {/* Google OAuth (Server-side code exchange) & 15-min Demo */}
+          <div className="space-y-2.5">
             <button
               type="button"
               disabled={isSubmitting}
               onClick={handleGoogleSignIn}
-              className="flex h-11 w-full items-center justify-center gap-3 rounded-xl border border-border/60 bg-card px-4 text-xs font-bold text-foreground shadow-sm transition-all duration-200 hover:scale-[1.01] hover:bg-muted/60 disabled:opacity-50"
+              className="flex h-11 w-full items-center justify-center gap-3 rounded-xl border border-border/60 bg-card px-4 text-xs font-bold text-foreground shadow-sm transition-all duration-200 hover:bg-muted/60 disabled:opacity-50"
             >
               <svg className="h-4 w-4" viewBox="0 0 24 24">
                 <path
@@ -276,150 +248,65 @@ function LoginContent() {
               <span>Continue with Google</span>
             </button>
 
-            {/* One-Click Demo Mode Button */}
             <button
               type="button"
               disabled={isSubmitting}
               onClick={handleDemoSignIn}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 text-xs font-bold text-primary shadow-sm transition-all duration-200 hover:scale-[1.01] hover:bg-primary/20 disabled:opacity-50"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 text-xs font-bold text-primary shadow-sm transition-all duration-200 hover:bg-primary/20 disabled:opacity-50"
             >
-              <Sparkles className="h-4 w-4 text-primary" />
-              <span>Instant Demo Mode — Skip Credentials</span>
+              <Clock className="h-4 w-4 text-primary" />
+              <span>Try 15-Minute Demo Mode</span>
             </button>
           </div>
 
-          <div className="relative my-4 flex items-center justify-center">
+          <div className="relative my-3 flex items-center justify-center">
             <div className="w-full border-t border-border/60" />
-            <span className="absolute bg-background px-3 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+            <span className="absolute bg-background px-3 text-[11px] font-medium text-muted-foreground">
               Or continue with email
             </span>
           </div>
 
-          {/* Email / Password Form */}
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {mode === "signup" && (
-              <>
-                {/* Full Name & Username */}
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-foreground">Scholar Name</label>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-foreground">Full Name</label>
+                  <input
+                    type="text"
+                    value={alias}
+                    onChange={(e) => setAlias(e.target.value)}
+                    placeholder="Alex Vance"
+                    className="h-10 w-full rounded-xl border border-border/60 bg-muted/30 px-3.5 text-xs text-foreground outline-none transition-all focus:border-primary/50 focus:ring-2 focus:ring-primary/40"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-foreground">
+                    Community Username
+                  </label>
+                  <div className="relative flex items-center">
+                    <AtSign className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground" />
                     <input
                       type="text"
-                      value={alias}
-                      onChange={(e) => setAlias(e.target.value)}
-                      placeholder="e.g. Alex Vance"
-                      required
-                      className="h-10 w-full rounded-xl border border-border/60 bg-muted/30 px-3.5 text-xs text-foreground outline-none transition-all focus:border-primary/50 focus:ring-2 focus:ring-primary/40"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="alex_vance"
+                      className="h-10 w-full rounded-xl border border-border/60 bg-muted/30 pl-8 pr-3 font-mono text-xs text-foreground outline-none transition-all focus:border-primary/50 focus:ring-2 focus:ring-primary/40"
                     />
                   </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-foreground">Unique Username</label>
-                    <div className="relative flex items-center">
-                      <span className="absolute left-3 font-mono text-xs text-muted-foreground">
-                        @
-                      </span>
-                      <input
-                        type="text"
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        placeholder="alex_vance"
-                        required
-                        className="h-10 w-full rounded-xl border border-border/60 bg-muted/30 pl-7 pr-3 font-mono text-xs text-foreground outline-none transition-all focus:border-primary/50 focus:ring-2 focus:ring-primary/40"
-                      />
-                    </div>
-                  </div>
                 </div>
-
-                {/* University / College */}
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-foreground">University / College</label>
-                  <select
-                    value={college}
-                    onChange={(e) => setCollege(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-border/60 bg-muted/30 px-3 text-xs font-semibold text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/40"
-                  >
-                    <option value="Stanford University">Stanford University</option>
-                    <option value="Massachusetts Institute of Technology (MIT)">
-                      Massachusetts Institute of Technology (MIT)
-                    </option>
-                    <option value="UC Berkeley">UC Berkeley</option>
-                    <option value="Carnegie Mellon University (CMU)">
-                      Carnegie Mellon University (CMU)
-                    </option>
-                    <option value="IIT Bombay">IIT Bombay</option>
-                    <option value="IIT Delhi">IIT Delhi</option>
-                    <option value="Oxford University">Oxford University</option>
-                    <option value="Harvard University">Harvard University</option>
-                    <option value="Georgia Tech">Georgia Tech</option>
-                    <option value="University of Washington">University of Washington</option>
-                    <option value="National University of Singapore (NUS)">
-                      National University of Singapore (NUS)
-                    </option>
-                    <option value="Other / Global Academy">Other / Global Academy</option>
-                  </select>
-                </div>
-
-                {/* Branch & Year */}
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-foreground">Branch / Major</label>
-                    <select
-                      value={course}
-                      onChange={(e) => setCourse(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-border/60 bg-muted/30 px-3 text-xs font-semibold text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/40"
-                    >
-                      <option value="B.S. Computer Science & AI">B.S. Computer Science & AI</option>
-                      <option value="M.S. Artificial Intelligence & ML">
-                        M.S. Artificial Intelligence & ML
-                      </option>
-                      <option value="B.Tech Electrical & Computer Engineering">
-                        B.Tech Electrical & Computer Engineering
-                      </option>
-                      <option value="Data Science & Applied Statistics">
-                        Data Science & Applied Statistics
-                      </option>
-                      <option value="Software Engineering & Systems">
-                        Software Engineering & Systems
-                      </option>
-                      <option value="Mathematics & Quantum Computing">
-                        Mathematics & Quantum Computing
-                      </option>
-                      <option value="Mechanical & Robotics Engineering">
-                        Mechanical & Robotics Engineering
-                      </option>
-                      <option value="Biomedical Engineering">Biomedical Engineering</option>
-                    </select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-foreground">Year of Study</label>
-                    <select
-                      value={year}
-                      onChange={(e) => setYear(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-border/60 bg-muted/30 px-3 text-xs font-semibold text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/40"
-                    >
-                      <option value="1st Year (Freshman)">1st Year (Freshman)</option>
-                      <option value="2nd Year (Sophomore)">2nd Year (Sophomore)</option>
-                      <option value="3rd Year (Junior)">3rd Year (Junior)</option>
-                      <option value="4th Year (Senior)">4th Year (Senior)</option>
-                      <option value="Master's Degree Candidate">Master's Degree Candidate</option>
-                      <option value="PhD & Doctoral Scholar">PhD & Doctoral Scholar</option>
-                    </select>
-                  </div>
-                </div>
-              </>
+              </div>
             )}
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-foreground">Email Address</label>
+              <label className="text-xs font-semibold text-foreground">Email Address</label>
               <div className="relative flex items-center">
                 <Mail className="pointer-events-none absolute left-3.5 h-4 w-4 text-muted-foreground" />
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="student@polaris.edu"
+                  placeholder="you@university.edu"
                   required
                   className="h-10 w-full rounded-xl border border-border/60 bg-muted/30 pl-10 pr-4 text-xs text-foreground outline-none transition-all focus:border-primary/50 focus:ring-2 focus:ring-primary/40"
                 />
@@ -427,14 +314,7 @@ function LoginContent() {
             </div>
 
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-foreground">Password</label>
-                {mode === "login" && (
-                  <span className="cursor-pointer text-[11px] text-primary hover:underline">
-                    Forgot password?
-                  </span>
-                )}
-              </div>
+              <label className="text-xs font-semibold text-foreground">Password</label>
               <div className="relative flex items-center">
                 <Lock className="pointer-events-none absolute left-3.5 h-4 w-4 text-muted-foreground" />
                 <input
@@ -442,6 +322,7 @@ function LoginContent() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
+                  minLength={mode === "signup" ? 8 : 1}
                   required
                   className="h-10 w-full rounded-xl border border-border/60 bg-muted/30 pl-10 pr-10 text-xs text-foreground outline-none transition-all focus:border-primary/50 focus:ring-2 focus:ring-primary/40"
                 />
@@ -455,35 +336,30 @@ function LoginContent() {
               </div>
             </div>
 
-            {/* Unique Gradient Submit Button */}
             <button
               type="submit"
               disabled={isSubmitting}
-              className="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-purple-400/30 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-xs font-black tracking-wide text-white shadow-xl shadow-purple-500/25 transition-all duration-300 hover:scale-[1.01] hover:from-indigo-700 hover:to-pink-700 active:scale-[0.99] sm:text-sm"
+              className="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-xs font-bold text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:scale-[0.99] sm:text-sm"
             >
-              <span>
-                {mode === "login" ? "Sign In to Polaris Workspace" : "Register Scholar Account"}
-              </span>
+              <span>{mode === "login" ? "Sign In" : "Create Account"}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
-          {/* Footer toggle note */}
           <p className="text-center text-xs text-muted-foreground">
-            {mode === "login" ? "Don't have an account yet?" : "Already have an account?"}{" "}
+            {mode === "login" ? "New to Polaris?" : "Already have an account?"}{" "}
             <button
               type="button"
               onClick={() => setMode(mode === "login" ? "signup" : "login")}
               className="ml-1 font-bold text-primary hover:underline"
             >
-              {mode === "login" ? "Sign Up Free" : "Log In"}
+              {mode === "login" ? "Sign Up" : "Log In"}
             </button>
           </p>
         </div>
 
-        {/* Footer info */}
         <div className="border-t border-border/40 pt-4 text-center text-[11px] text-muted-foreground">
-          Polaris RAG Intelligence Platform • Secured by Firebase Auth & Qdrant Engine
+          Polaris Academic Workspace
         </div>
       </div>
     </div>
@@ -494,8 +370,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background font-mono text-xs text-muted-foreground">
-          INITIALIZING SECURE PORTAL...
+        <div className="flex min-h-screen items-center justify-center bg-background text-xs text-muted-foreground">
+          Loading sign-in...
         </div>
       }
     >
