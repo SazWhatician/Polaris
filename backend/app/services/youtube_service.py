@@ -165,7 +165,8 @@ class YouTubeService:
         }
 
     async def _search_via_api(self, query: str, max_results: int) -> list[dict[str, Any]]:
-        async with httpx.AsyncClient(timeout=8.0) as client:
+        api_headers = {"X-Goog-Api-Key": self.api_key or ""}
+        async with httpx.AsyncClient(timeout=8.0, headers=api_headers) as client:
             search_url = "https://www.googleapis.com/youtube/v3/search"
             search_params = {
                 "part": "snippet",
@@ -173,7 +174,6 @@ class YouTubeService:
                 "type": "video",
                 "videoEmbeddable": "true",
                 "maxResults": max_results,
-                "key": self.api_key,
             }
             res = await client.get(search_url, params=search_params)
             res.raise_for_status()
@@ -188,7 +188,6 @@ class YouTubeService:
             details_params = {
                 "part": "contentDetails,statistics",
                 "id": ",".join(video_ids),
-                "key": self.api_key,
             }
             details_res = await client.get(details_url, params=details_params)
             details_res.raise_for_status()
@@ -228,14 +227,14 @@ class YouTubeService:
             return results
 
     async def _search_playlists_via_api(self, query: str, max_results: int) -> list[dict[str, Any]]:
-        async with httpx.AsyncClient(timeout=8.0) as client:
+        api_headers = {"X-Goog-Api-Key": self.api_key or ""}
+        async with httpx.AsyncClient(timeout=8.0, headers=api_headers) as client:
             search_url = "https://www.googleapis.com/youtube/v3/search"
             params = {
                 "part": "snippet",
                 "q": f"{query} full course playlist computer science",
                 "type": "playlist",
                 "maxResults": max_results,
-                "key": self.api_key,
             }
             res = await client.get(search_url, params=params)
             res.raise_for_status()
