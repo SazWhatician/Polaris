@@ -3,25 +3,21 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Bot,
   X,
-  Sparkles,
   ArrowRight,
   Terminal,
   Play,
   Pause,
   Square,
   ChevronDown,
-  ChevronUp,
   Eye,
-  Zap,
   MousePointer,
   GripHorizontal,
   RotateCcw,
   CheckCircle2,
-  Activity,
   Layers,
-  Search,
+  Command,
+  CornerDownLeft,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -64,26 +60,28 @@ interface ReasoningPhases {
 
 const SAMPLE_COMMANDS = [
   {
-    title: "Navigate Syllabus -> Open Menu -> Open Chat",
+    title: "Syllabus → Menu → RAG Chat",
     prompt: "navigate to syllabus and open menu and open rag chat",
-    badge: "Compound",
+    index: "01",
   },
   {
-    title: "Open Menu & Open Grounded RAG Chat",
+    title: "Open Menu & Grounded Chat",
     prompt: "open navigation menu and click on grounded rag chat",
-    badge: "DOM Cursor",
+    index: "02",
   },
   {
-    title: "Add Quantum Mechanics Revision Task",
+    title: "Queue Quantum Revision Task",
     prompt: "open tasks and add a high priority revision task for Quantum Mechanics",
-    badge: "Tasks",
+    index: "03",
   },
   {
-    title: "Delete Quantum Mechanics Task",
+    title: "Purge Quantum Task",
     prompt: "delete the quantum mechanics task",
-    badge: "Delete",
+    index: "04",
   },
 ];
+
+const SPEED_OPTIONS = [1, 2, 4] as const;
 
 function applyTodoModifications(plan: TodoActionPlan): {
   created: TodoItem[];
@@ -258,12 +256,16 @@ function parseReasoningPhases(thoughtText?: string): ReasoningPhases {
 export function AgentCopilot() {
   const router = useRouter();
   const pathname = usePathname();
+
+  // Lifecycle state for graceful aperture exit animation
   const [isOpen, setIsOpen] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+
   const [inputTask, setInputTask] = useState("");
   const [isThinking, setIsThinking] = useState(false);
   const [executing, setExecuting] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
-  const [speedMultiplier, setSpeedMultiplier] = useState(1);
+  const [speedMultiplier, setSpeedMultiplier] = useState<1 | 2 | 4>(1);
   const [currentStepIndex, setCurrentStepIndex] = useState<number | null>(null);
   const [currentStepDesc, setCurrentStepDesc] = useState<string | null>(null);
   const [totalStepsCount, setTotalStepsCount] = useState<number | null>(null);
@@ -274,9 +276,11 @@ export function AgentCopilot() {
   const [detectedNodes, setDetectedNodes] = useState<InteractiveElementNode[]>([]);
   const [actionStatus, setActionStatus] = useState<string | null>(null);
 
-  // Moveable / Draggable window state
+  // Moveable / Draggable window state with inertia tilt
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [dragTilt, setDragTilt] = useState(0);
+  const lastDragXRef = useRef(0);
   const dragStartRef = useRef<{
     startX: number;
     startY: number;
@@ -293,12 +297,28 @@ export function AgentCopilot() {
   const inputRef = useRef<HTMLInputElement>(null);
   const stopExecutionRef = useRef(false);
 
-  // Live scan of page DOM elements
   const refreshDomScan = useCallback(() => {
     if (typeof window === "undefined") return;
     const nodes = pageController.scan();
     setDetectedNodes(nodes);
   }, []);
+
+  const openHud = useCallback(() => {
+    setIsClosing(false);
+    setIsOpen(true);
+    refreshDomScan();
+    setTimeout(() => inputRef.current?.focus(), 90);
+  }, [refreshDomScan]);
+
+  const closeHud = useCallback(() => {
+    if (!isOpen || isClosing) return;
+    setIsClosing(true);
+    virtualCursor.hide();
+    setTimeout(() => {
+      setIsOpen(false);
+      setIsClosing(false);
+    }, 210);
+  }, [isOpen, isClosing]);
 
   useEffect(() => {
     refreshDomScan();
@@ -306,47 +326,34 @@ export function AgentCopilot() {
     return () => clearInterval(interval);
   }, [pathname, refreshDomScan]);
 
-  // Global event listener to open Copilot
   useEffect(() => {
-    const handleOpen = () => {
-      setIsOpen(true);
-      refreshDomScan();
-      setTimeout(() => inputRef.current?.focus(), 80);
-    };
-
+    const handleOpen = () => openHud();
     window.addEventListener("polaris:open-copilot", handleOpen);
     return () => window.removeEventListener("polaris:open-copilot", handleOpen);
-  }, [refreshDomScan]);
+  }, [openHud]);
 
-  // Global Shortcut: Ctrl+K or Cmd+K to toggle Copilot HUD
+  // Global Shortcut: Ctrl+K / Cmd+K & Esc
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Support both Ctrl+K / Cmd+K and Ctrl+Shift+K
       if ((e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "K")) {
         e.preventDefault();
         e.stopPropagation();
-        setIsOpen((prev) => {
-          const next = !prev;
-          if (next) {
-            refreshDomScan();
-            setTimeout(() => inputRef.current?.focus(), 80);
-          } else {
-            virtualCursor.hide();
-          }
-          return next;
-        });
+        if (isOpen && !isClosing) {
+          closeHud();
+        } else {
+          openHud();
+        }
       }
       if (e.key === "Escape" && isOpen && !executing) {
-        setIsOpen(false);
-        virtualCursor.hide();
+        closeHud();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown, { capture: true });
     return () => window.removeEventListener("keydown", handleKeyDown, { capture: true });
-  }, [isOpen, executing, refreshDomScan]);
+  }, [isOpen, isClosing, executing, openHud, closeHud]);
 
-  // Pointer dragging handlers for moveable card
+  // Pointer dragging handlers with subtle physical inertia tilt
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     if (
@@ -371,6 +378,7 @@ export function AgentCopilot() {
       initialPosX: currentX,
       initialPosY: currentY,
     };
+    lastDragXRef.current = e.clientX;
 
     setIsDragging(true);
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -381,8 +389,10 @@ export function AgentCopilot() {
 
     const deltaX = e.clientX - dragStartRef.current.startX;
     const deltaY = e.clientY - dragStartRef.current.startY;
+    const velocityX = e.clientX - lastDragXRef.current;
+    lastDragXRef.current = e.clientX;
 
-    const cardWidth = cardRef.current?.offsetWidth || 560;
+    const cardWidth = cardRef.current?.offsetWidth || 580;
     const cardHeight = cardRef.current?.offsetHeight || 380;
 
     const newX = Math.max(
@@ -394,12 +404,14 @@ export function AgentCopilot() {
       Math.min(window.innerHeight - cardHeight - 12, dragStartRef.current.initialPosY + deltaY),
     );
 
+    setDragTilt(Math.max(-1.4, Math.min(1.4, velocityX * 0.08)));
     setPosition({ x: newX, y: newY });
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isDragging) {
       setIsDragging(false);
+      setDragTilt(0);
       try {
         (e.target as HTMLElement).releasePointerCapture(e.pointerId);
       } catch {
@@ -410,6 +422,7 @@ export function AgentCopilot() {
 
   const resetPosition = () => {
     setPosition(null);
+    setDragTilt(0);
   };
 
   const handleStopExecution = () => {
@@ -420,11 +433,11 @@ export function AgentCopilot() {
     virtualCursor.hide();
     setCurrentStepIndex(null);
     setCurrentStepDesc(null);
-    setActionStatus("Execution stopped.");
-    toast.info("Agent execution stopped");
+    setActionStatus("Sequence aborted.");
+    toast.info("Agent sequence aborted");
   };
 
-  // Autonomous Multi-Step DOM Execution Engine with Virtual Cursor
+  // Autonomous Multi-Step DOM Execution Engine
   const executeAutonomousSequence = async (steps: DOMActionStep[]) => {
     if (!steps.length) return;
 
@@ -446,24 +459,20 @@ export function AgentCopilot() {
 
       setCurrentStepIndex(i + 1);
       setCurrentStepDesc(step.description);
-      setActionStatus(`Step ${i + 1}/${steps.length}: ${step.description}`);
+      setActionStatus(`0${i + 1}/0${steps.length} · ${step.description}`);
 
-      const stepDelay = Math.max(200, 600 / speedMultiplier);
+      const stepDelay = Math.max(180, 540 / speedMultiplier);
 
-      // 1. Navigation
       if (step.actionType === "navigate" && step.targetRoute) {
-        virtualCursor.setBadge(`Nav: ${step.targetRoute}`);
+        virtualCursor.setBadge(`ROUTE → ${step.targetRoute}`);
 
         if (pathname !== step.targetRoute) {
           router.push(step.targetRoute as Parameters<typeof router.push>[0]);
-          await new Promise((r) => setTimeout(r, Math.max(500, 1000 / speedMultiplier)));
+          await new Promise((r) => setTimeout(r, Math.max(480, 920 / speedMultiplier)));
           pageController.scan();
         }
         await new Promise((r) => setTimeout(r, stepDelay));
-      }
-
-      // 2. Click
-      else if (step.actionType === "click") {
+      } else if (step.actionType === "click") {
         const target = step.domSelector || (step.targetIndex !== undefined ? step.targetIndex : "");
         if (target) {
           await pageController.clickElementWithCursor(target, {
@@ -473,15 +482,12 @@ export function AgentCopilot() {
 
           if (step.targetRoute && pathname !== step.targetRoute) {
             router.push(step.targetRoute as Parameters<typeof router.push>[0]);
-            await new Promise((r) => setTimeout(r, Math.max(500, 1000 / speedMultiplier)));
+            await new Promise((r) => setTimeout(r, Math.max(480, 920 / speedMultiplier)));
             pageController.scan();
           }
           await new Promise((r) => setTimeout(r, stepDelay));
         }
-      }
-
-      // 3. Input Text
-      else if (step.actionType === "input") {
+      } else if (step.actionType === "input") {
         const target = step.domSelector || (step.targetIndex !== undefined ? step.targetIndex : "");
         const textVal = step.inputValue || "";
         if (target && textVal) {
@@ -491,23 +497,17 @@ export function AgentCopilot() {
           });
           await new Promise((r) => setTimeout(r, stepDelay));
         }
-      }
-
-      // 4. Scroll
-      else if (step.actionType === "scroll") {
+      } else if (step.actionType === "scroll") {
         await pageController.scrollPage("down", 400);
         await new Promise((r) => setTimeout(r, stepDelay));
-      }
-
-      // 5. Wait
-      else if (step.actionType === "wait") {
-        await new Promise((r) => setTimeout(r, 600));
+      } else if (step.actionType === "wait") {
+        await new Promise((r) => setTimeout(r, 550));
       }
     }
 
     if (!stopExecutionRef.current) {
-      setActionStatus("Sequence completed successfully.");
-      toast.success("Autonomous action completed");
+      setActionStatus("Sequence executed cleanly.");
+      toast.success("Autonomous sequence complete");
     }
 
     setExecuting(false);
@@ -533,7 +533,7 @@ export function AgentCopilot() {
     setCurrentStepDesc(null);
     setTotalStepsCount(null);
     stopExecutionRef.current = false;
-    setActionStatus("Thinking and analyzing page state...");
+    setActionStatus("Synthesizing DOM graph & intent...");
 
     try {
       const token = getStoredToken();
@@ -575,7 +575,6 @@ export function AgentCopilot() {
         setReasoningPhases(parsed);
       }
 
-      // Handle Todo updates if specified in plan
       if (
         data.todos_to_add?.length ||
         data.todos_to_delete?.length ||
@@ -589,7 +588,7 @@ export function AgentCopilot() {
           clearCompleted: data.clear_completed_todos,
         });
         if (todoMods.messages.length > 0) {
-          setActionStatus(todoMods.messages.join(" • "));
+          setActionStatus(todoMods.messages.join(" · "));
         }
       }
 
@@ -598,16 +597,15 @@ export function AgentCopilot() {
       if (data.steps && data.steps.length > 0) {
         await executeAutonomousSequence(data.steps);
       } else {
-        setActionStatus("Action completed.");
+        setActionStatus("State updated.");
       }
     } catch (err: unknown) {
       setIsThinking(false);
       const errMsg = err instanceof Error ? err.message : String(err);
-      setActionStatus(`Fallback execution: ${errMsg}`);
+      setActionStatus(`Local fallback: ${errMsg}`);
 
       const qLower = query.toLowerCase();
 
-      // Fallback: Tasks deletion, addition, or completion
       if (
         qLower.includes("task") ||
         qLower.includes("todo") ||
@@ -648,7 +646,7 @@ export function AgentCopilot() {
               actionType: "click",
               domSelector: "[data-agent-target='tasks-btn']",
               description: "Open Tasks Drawer",
-              cursorTargetLabel: "Open Tasks",
+              cursorTargetLabel: "Tasks",
             },
           ]);
         } else if (isComplete) {
@@ -658,7 +656,7 @@ export function AgentCopilot() {
               actionType: "click",
               domSelector: "[data-agent-target='tasks-btn']",
               description: "Open Tasks Drawer",
-              cursorTargetLabel: "Open Tasks",
+              cursorTargetLabel: "Tasks",
             },
           ]);
         } else {
@@ -698,7 +696,7 @@ export function AgentCopilot() {
               actionType: "click",
               domSelector: "[data-agent-target='tasks-btn']",
               description: "Open Tasks Drawer",
-              cursorTargetLabel: "Open Tasks",
+              cursorTargetLabel: "Tasks",
             },
           ]);
         }
@@ -722,7 +720,7 @@ export function AgentCopilot() {
             actionType: "click",
             domSelector: "[data-agent-target='nav-menu-btn']",
             description: "Open Navigation Menu",
-            cursorTargetLabel: "Open Menu",
+            cursorTargetLabel: "Menu",
           });
         }
         if (qLower.includes("chat") || qLower.includes("rag")) {
@@ -730,8 +728,8 @@ export function AgentCopilot() {
             actionType: "click",
             domSelector: "[data-agent-target='nav-item-chat']",
             targetRoute: "/chat",
-            description: "Click Grounded RAG Chat link",
-            cursorTargetLabel: "Open RAG Chat",
+            description: "Open Grounded RAG Chat",
+            cursorTargetLabel: "RAG Chat",
           });
         }
         if (fallbackSteps.length > 0) {
@@ -742,364 +740,409 @@ export function AgentCopilot() {
   };
 
   const handleTestElementClick = async (node: InteractiveElementNode) => {
-    setActionStatus(`Testing click on #${node.index} <${node.tagName}>`);
+    setActionStatus(`Actuating #${node.index} <${node.tagName}>`);
     await pageController.clickElementWithCursor(node.element, { speedMultiplier });
-    setActionStatus(`Click test finished.`);
+    setActionStatus(`Actuation complete.`);
   };
 
   if (!isOpen) return null;
 
-  return (
-    <>
-      {/* Subtle Screen Frame During Autonomous Execution */}
-      {(executing || isThinking) && (
-        <div className="polaris-rainbow-aura-active pointer-events-none" />
-      )}
+  const speedIndex = SPEED_OPTIONS.indexOf(speedMultiplier);
+  const progressPercent =
+    executing && totalStepsCount && currentStepIndex
+      ? Math.min(100, Math.round((currentStepIndex / totalStepsCount) * 100))
+      : 0;
 
-      {/* Draggable Command HUD: PolarAssist */}
+  return (
+    <div
+      ref={cardRef}
+      data-agent-ui="true"
+      style={position ? { left: `${position.x}px`, top: `${position.y}px` } : undefined}
+      className={cn(
+        "fixed z-50 select-none font-sans",
+        !position && "bottom-6 left-1/2 -translate-x-1/2",
+        isDragging ? "cursor-grabbing" : "transition-[left,top] duration-300 ease-out",
+      )}
+    >
+      {/* Inner Aperture Chassis (Isolates Reveal & Tilt Transforms from Positioning) */}
       <div
-        ref={cardRef}
-        data-agent-ui="true"
-        style={position ? { left: `${position.x}px`, top: `${position.y}px` } : undefined}
+        style={{
+          transform: isDragging ? `rotate(${dragTilt}deg) scale(1.008)` : undefined,
+          transition: isDragging
+            ? "transform 80ms linear"
+            : "transform 280ms var(--polaris-spring)",
+        }}
         className={cn(
-          "fixed z-50 select-none font-sans transition-shadow duration-200",
-          !position && "bottom-6 left-1/2 -translate-x-1/2",
-          isDragging && "cursor-grabbing",
+          "relative flex w-[588px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl",
+          "bg-[#0b0c0f]/92 border border-white/[0.12] text-zinc-100",
+          "shadow-[0_28px_70px_-12px_rgba(0,0,0,0.8),0_0_0_1px_rgba(0,0,0,0.6),inset_0_1px_0_0_rgba(255,255,255,0.09)]",
+          "backdrop-blur-2xl backdrop-saturate-150",
+          isClosing ? "polaris-hud-aperture-exit" : "polaris-hud-aperture-enter",
         )}
       >
-        <div className="flex w-[580px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl border border-border bg-card/95 text-foreground shadow-2xl backdrop-blur-2xl duration-200 animate-in fade-in zoom-in-95">
-          {/* Draggable Header Bar */}
-          <div
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            className="relative flex cursor-grab select-none items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-3 active:cursor-grabbing"
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <GripHorizontal className="h-4 w-4 shrink-0 text-muted-foreground/50" />
-              <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-foreground">
-                <Bot className="h-4 w-4" />
-                {(executing || isThinking) && (
-                  <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-card" />
+        {/* One-Shot Specular Light Sweep Across Top Edge */}
+        <div className="polaris-specular-line" />
+
+        {/* Live Telemetry Progress Hairline */}
+        {(executing || isThinking) && (
+          <div className="absolute inset-x-0 top-0 z-20 h-[1.5px] overflow-hidden bg-white/[0.04]">
+            <div
+              style={{
+                width: isThinking ? "38%" : `${progressPercent}%`,
+              }}
+              className={cn(
+                "h-full bg-gradient-to-r from-amber-500/40 via-amber-400 to-amber-200 transition-all duration-300 ease-out",
+                isThinking && "animate-pulse",
+              )}
+            />
+          </div>
+        )}
+
+        {/* Draggable Instrument Header */}
+        <div
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          style={{ ["--stagger" as string]: 0 }}
+          className="polaris-stagger-item relative flex cursor-grab select-none items-center justify-between gap-3 border-b border-white/[0.08] bg-white/[0.02] px-4 py-3 active:cursor-grabbing"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-zinc-600 transition-colors hover:text-zinc-400" />
+
+            {/* Precision Optical Aperture Emblem */}
+            <div className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-zinc-900/90 shadow-inner">
+              <Command className="h-3.5 w-3.5 text-zinc-200" />
+              <span
+                className={cn(
+                  "absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full ring-2 ring-[#0b0c0f] transition-colors duration-300",
+                  executing || isThinking ? "bg-amber-400 shadow-[0_0_8px_#f59e0b]" : "bg-zinc-600",
                 )}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold tracking-tight text-foreground">
-                    PolarAssist
-                  </span>
-                  <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                    Page Agent
-                  </span>
-                </div>
-                <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
-                  {pathname}
-                </p>
-              </div>
+              />
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5" data-no-drag="true">
-              {position && (
-                <button
-                  onClick={resetPosition}
-                  className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  title="Reset Position to Center"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                </button>
-              )}
-
-              {/* Speed Selector */}
-              <div className="flex items-center rounded-lg border border-border bg-muted p-0.5 font-mono text-[10px]">
-                <button
-                  onClick={() => setSpeedMultiplier(1)}
-                  className={cn(
-                    "rounded-md px-2 py-0.5 transition-colors",
-                    speedMultiplier === 1
-                      ? "bg-background font-semibold text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                  title="Normal Speed (1x)"
-                >
-                  1x
-                </button>
-                <button
-                  onClick={() => setSpeedMultiplier(2)}
-                  className={cn(
-                    "rounded-md px-2 py-0.5 transition-colors",
-                    speedMultiplier === 2
-                      ? "bg-background font-semibold text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                  title="Fast Speed (2x)"
-                >
-                  2x
-                </button>
-                <button
-                  onClick={() => setSpeedMultiplier(4)}
-                  className={cn(
-                    "rounded-md px-2 py-0.5 transition-colors",
-                    speedMultiplier === 4
-                      ? "bg-background font-semibold text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                  title="Turbo Speed (4x)"
-                >
-                  4x
-                </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-[12px] font-medium tracking-tight text-zinc-100">
+                  PolarAssist
+                </span>
+                <span className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-widest text-zinc-400">
+                  DOM · {detectedNodes.length}
+                </span>
               </div>
-
-              {/* DOM Inspector Toggle */}
-              <button
-                onClick={() => setShowInspector(!showInspector)}
-                className={cn(
-                  "rounded-lg p-1.5 transition-colors",
-                  showInspector
-                    ? "border border-border bg-muted text-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-                title="Toggle DOM Inspector"
-              >
-                <Eye className="h-3.5 w-3.5" />
-              </button>
-
-              {/* Close button */}
-              <button
-                onClick={() => {
-                  setIsOpen(false);
-                  virtualCursor.hide();
-                }}
-                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                title="Close PolarAssist (Esc)"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <p className="mt-0.5 truncate font-mono text-[10px] tracking-tight text-zinc-500">
+                {pathname}
+              </p>
             </div>
           </div>
 
-          {/* Active Step Execution Strip */}
-          {executing && totalStepsCount && (
-            <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/50 px-4 py-2 text-xs">
-              <div className="flex min-w-0 items-center gap-2">
-                <MousePointer className="h-3.5 w-3.5 shrink-0 text-foreground" />
-                <span className="truncate text-xs font-medium text-foreground">
-                  Step {currentStepIndex || 1} of {totalStepsCount}:{" "}
-                  {currentStepDesc || "Running action"}
+          <div className="flex shrink-0 items-center gap-1.5" data-no-drag="true">
+            {position && (
+              <button
+                onClick={resetPosition}
+                className="rounded-lg border border-transparent p-1.5 text-zinc-500 transition-all hover:border-white/[0.08] hover:bg-white/[0.05] hover:text-zinc-200"
+                title="Recenter HUD"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            )}
+
+            {/* Magnetic Sliding Speed Selector */}
+            <div className="relative grid grid-cols-3 rounded-lg border border-white/[0.08] bg-black/40 p-0.5 font-mono text-[10px]">
+              <div
+                style={{
+                  transform: `translateX(${speedIndex * 100}%)`,
+                  transition: "transform 260ms var(--polaris-spring)",
+                }}
+                className="pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-md border border-white/[0.12] bg-zinc-800/90 shadow-sm"
+              />
+              {SPEED_OPTIONS.map((rate) => (
+                <button
+                  key={rate}
+                  onClick={() => setSpeedMultiplier(rate)}
+                  className={cn(
+                    "relative z-10 px-2 py-0.5 text-center transition-colors duration-150",
+                    speedMultiplier === rate
+                      ? "font-semibold text-amber-400"
+                      : "text-zinc-500 hover:text-zinc-300",
+                  )}
+                  title={`Execution Speed ${rate}x`}
+                >
+                  {rate}x
+                </button>
+              ))}
+            </div>
+
+            {/* DOM Inspector Toggle */}
+            <button
+              onClick={() => setShowInspector(!showInspector)}
+              className={cn(
+                "rounded-lg border p-1.5 transition-all duration-150",
+                showInspector
+                  ? "border-amber-500/30 bg-amber-500/10 text-amber-400"
+                  : "border-transparent text-zinc-500 hover:border-white/[0.08] hover:bg-white/[0.05] hover:text-zinc-200",
+              )}
+              title="Inspect Interactive Nodes"
+            >
+              <Eye className="h-3.5 w-3.5" />
+            </button>
+
+            {/* Close HUD */}
+            <button
+              onClick={closeHud}
+              className="rounded-lg border border-transparent p-1.5 text-zinc-500 transition-all hover:border-white/[0.08] hover:bg-white/[0.05] hover:text-zinc-200"
+              title="Close (Esc)"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Active Step Execution Strip */}
+        <div className="polaris-accordion-grid" data-open={Boolean(executing && totalStepsCount)}>
+          <div className="polaris-accordion-inner">
+            <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] bg-amber-500/[0.05] px-4 py-2 text-xs">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <MousePointer className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <span className="font-mono text-[10px] tabular-nums text-amber-400/90">
+                  {String(currentStepIndex || 1).padStart(2, "0")}/
+                  {String(totalStepsCount || 1).padStart(2, "0")}
+                </span>
+                <span className="truncate text-[11.5px] font-medium text-zinc-200">
+                  {currentStepDesc || "Executing sequence"}
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1" data-no-drag="true">
                 <button
                   onClick={() => setIsPaused(!isPaused)}
-                  className="rounded-lg border border-border bg-background p-1.5 text-foreground hover:bg-muted"
+                  className="rounded-md border border-white/[0.1] bg-zinc-900 p-1.5 text-zinc-200 transition-colors hover:bg-zinc-800"
                   title={isPaused ? "Resume" : "Pause"}
                 >
                   {isPaused ? (
-                    <Play className="h-3 w-3 text-emerald-500" />
+                    <Play className="h-3 w-3 text-emerald-400" />
                   ) : (
-                    <Pause className="h-3 w-3 text-amber-500" />
+                    <Pause className="h-3 w-3 text-amber-400" />
                   )}
                 </button>
                 <button
                   onClick={handleStopExecution}
-                  className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-500 hover:bg-rose-500/20"
-                  title="Stop Execution"
+                  className="rounded-md border border-rose-500/25 bg-rose-500/10 p-1.5 text-rose-400 transition-colors hover:bg-rose-500/20"
+                  title="Abort Sequence"
                 >
                   <Square className="h-3 w-3" />
                 </button>
               </div>
             </div>
-          )}
+          </div>
+        </div>
 
-          {/* Reasoning & Plan Disclosure */}
-          {(isThinking || reasoningPhases || aiPlanSummary) && (
-            <div className="max-h-[220px] space-y-2.5 overflow-y-auto border-b border-border bg-muted/20 p-4 font-sans">
+        {/* Reasoning & Plan Telemetry Drawer */}
+        <div
+          className="polaris-accordion-grid"
+          data-open={Boolean(isThinking || reasoningPhases || aiPlanSummary)}
+        >
+          <div className="polaris-accordion-inner">
+            <div className="max-h-[210px] space-y-2.5 overflow-y-auto border-b border-white/[0.08] bg-black/25 p-4">
               {isThinking && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Activity className="h-3.5 w-3.5 animate-spin text-foreground" />
-                  <span>Planning page actions...</span>
+                <div className="flex items-center gap-2.5 font-mono text-[11px] text-zinc-400">
+                  <span className="inline-block h-1.5 w-1.5 animate-ping rounded-full bg-amber-400" />
+                  <span>Mapping DOM topology & action graph...</span>
                 </div>
               )}
 
               {aiPlanSummary && !isThinking && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-border bg-card p-3 text-xs text-foreground">
-                  <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  <div>
-                    <span className="block text-[11px] font-medium text-muted-foreground">
-                      Planned Action
-                    </span>
-                    <p className="mt-0.5 text-xs leading-relaxed">{aiPlanSummary}</p>
-                  </div>
+                <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
+                  <span className="block font-mono text-[9.5px] uppercase tracking-widest text-amber-400/85">
+                    Action Directive
+                  </span>
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-200">{aiPlanSummary}</p>
                 </div>
               )}
 
               {reasoningPhases && (
-                <div className="overflow-hidden rounded-xl border border-border bg-background/70 text-[11px]">
+                <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-black/35 text-[11px]">
                   <button
                     onClick={() => setShowThinkingDetails(!showThinkingDetails)}
-                    className="flex w-full items-center justify-between px-3 py-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+                    className="flex w-full items-center justify-between px-3 py-2 font-mono text-[10.5px] text-zinc-400 transition-colors hover:bg-white/[0.03] hover:text-zinc-200"
                   >
                     <span className="flex items-center gap-1.5">
-                      <Terminal className="h-3 w-3" />
-                      Execution Details
+                      <Terminal className="h-3 w-3 text-zinc-500" />
+                      <span>TELEMETRY TRACE</span>
                     </span>
-                    {showThinkingDetails ? (
-                      <ChevronUp className="h-3 w-3" />
-                    ) : (
-                      <ChevronDown className="h-3 w-3" />
-                    )}
+                    <ChevronDown
+                      className={cn(
+                        "h-3.5 w-3.5 transition-transform duration-200",
+                        showThinkingDetails && "rotate-180",
+                      )}
+                    />
                   </button>
 
-                  {showThinkingDetails && (
-                    <div className="select-text space-y-2 border-t border-border p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
-                      {reasoningPhases.perception && (
-                        <div className="space-y-0.5">
-                          <span className="text-[10px] font-semibold text-foreground">
-                            Perception
-                          </span>
-                          <p>{reasoningPhases.perception}</p>
-                        </div>
-                      )}
-
-                      {reasoningPhases.intent && (
-                        <div className="space-y-0.5">
-                          <span className="text-[10px] font-semibold text-foreground">Intent</span>
-                          <p>{reasoningPhases.intent}</p>
-                        </div>
-                      )}
-
-                      {reasoningPhases.plan && (
-                        <div className="space-y-0.5">
-                          <span className="text-[10px] font-semibold text-foreground">Plan</span>
-                          <p>{reasoningPhases.plan}</p>
-                        </div>
-                      )}
-
-                      {reasoningPhases.verify && (
-                        <div className="space-y-0.5">
-                          <span className="text-[10px] font-semibold text-foreground">
-                            Verification
-                          </span>
-                          <p>{reasoningPhases.verify}</p>
-                        </div>
-                      )}
-
-                      {!reasoningPhases.perception &&
-                        !reasoningPhases.intent &&
-                        reasoningPhases.rawThought && <p>{reasoningPhases.rawThought}</p>}
+                  <div className="polaris-accordion-grid" data-open={showThinkingDetails}>
+                    <div className="polaris-accordion-inner">
+                      <div className="select-text space-y-2 border-t border-white/[0.06] p-3 font-mono text-[10.5px] leading-relaxed text-zinc-400">
+                        {reasoningPhases.perception && (
+                          <div>
+                            <span className="text-[9.5px] uppercase tracking-wider text-zinc-300">
+                              01 · Perception
+                            </span>
+                            <p className="mt-0.5 text-zinc-400">{reasoningPhases.perception}</p>
+                          </div>
+                        )}
+                        {reasoningPhases.intent && (
+                          <div>
+                            <span className="text-[9.5px] uppercase tracking-wider text-zinc-300">
+                              02 · Intent
+                            </span>
+                            <p className="mt-0.5 text-zinc-400">{reasoningPhases.intent}</p>
+                          </div>
+                        )}
+                        {reasoningPhases.plan && (
+                          <div>
+                            <span className="text-[9.5px] uppercase tracking-wider text-zinc-300">
+                              03 · Execution Plan
+                            </span>
+                            <p className="mt-0.5 text-zinc-400">{reasoningPhases.plan}</p>
+                          </div>
+                        )}
+                        {reasoningPhases.verify && (
+                          <div>
+                            <span className="text-[9.5px] uppercase tracking-wider text-zinc-300">
+                              04 · Verification
+                            </span>
+                            <p className="mt-0.5 text-zinc-400">{reasoningPhases.verify}</p>
+                          </div>
+                        )}
+                        {!reasoningPhases.perception &&
+                          !reasoningPhases.intent &&
+                          reasoningPhases.rawThought && <p>{reasoningPhases.rawThought}</p>}
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </div>
               )}
             </div>
-          )}
+          </div>
+        </div>
 
-          {/* DOM Inspector Panel */}
-          {showInspector && (
-            <div className="max-h-[180px] space-y-1.5 overflow-y-auto border-b border-border bg-muted/20 p-3.5 font-mono text-[10px]">
-              <div className="flex items-center justify-between border-b border-border pb-1.5 text-muted-foreground">
+        {/* DOM Node Inspector Drawer */}
+        <div className="polaris-accordion-grid" data-open={showInspector}>
+          <div className="polaris-accordion-inner">
+            <div className="max-h-[180px] space-y-1.5 overflow-y-auto border-b border-white/[0.08] bg-black/30 p-3.5 font-mono text-[10px]">
+              <div className="flex items-center justify-between border-b border-white/[0.06] pb-1.5 text-zinc-400">
                 <span className="flex items-center gap-1.5">
-                  <Layers className="h-3 w-3" />
-                  Interactive Elements ({detectedNodes.length})
+                  <Layers className="h-3 w-3 text-amber-400/80" />
+                  <span>ACTIVE NODES ({detectedNodes.length})</span>
                 </span>
                 <button
                   onClick={refreshDomScan}
-                  className="text-[10px] font-medium text-foreground hover:underline"
+                  className="text-[10px] text-zinc-300 transition-colors hover:text-amber-400"
                 >
-                  Rescan
+                  RESCAN
                 </button>
               </div>
               {detectedNodes.slice(0, 15).map((node) => (
                 <div
                   key={node.index}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card p-1.5"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 transition-colors hover:border-white/[0.12]"
                 >
                   <div className="min-w-0 truncate">
-                    <span className="mr-1 font-semibold text-foreground">#{node.index}</span>
-                    <span className="mr-1 text-muted-foreground">&lt;{node.tagName}&gt;</span>
-                    {node.dataAgentTarget && (
-                      <span className="mr-1 text-foreground">[{node.dataAgentTarget}]</span>
-                    )}
-                    <span className="truncate text-muted-foreground">
-                      {node.text || node.selector}
+                    <span className="mr-1.5 text-amber-400/90">
+                      #{String(node.index).padStart(2, "0")}
                     </span>
+                    <span className="mr-1.5 text-zinc-500">&lt;{node.tagName}&gt;</span>
+                    {node.dataAgentTarget && (
+                      <span className="mr-1.5 text-zinc-200">[{node.dataAgentTarget}]</span>
+                    )}
+                    <span className="truncate text-zinc-400">{node.text || node.selector}</span>
                   </div>
                   <button
                     onClick={() => handleTestElementClick(node)}
                     disabled={executing}
-                    className="shrink-0 rounded-md border border-border bg-muted px-2 py-0.5 text-[10px] font-medium text-foreground transition-colors hover:bg-foreground hover:text-background disabled:opacity-40"
+                    className="shrink-0 rounded border border-white/[0.1] bg-zinc-900 px-2 py-0.5 text-[9.5px] font-medium text-zinc-200 transition-all hover:border-amber-400/40 hover:text-amber-300 active:scale-95 disabled:opacity-40"
                   >
-                    Click
+                    Trigger
                   </button>
                 </div>
               ))}
             </div>
-          )}
-
-          {/* Preset Command Chips */}
-          {!executing && !isThinking && (
-            <div className="flex flex-wrap gap-1.5 px-4 pb-1 pt-3">
-              {SAMPLE_COMMANDS.map((cmd, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => {
-                    setInputTask(cmd.prompt);
-                    handleRunTask(cmd.prompt);
-                  }}
-                  className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-left text-[11px] font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-muted hover:text-foreground"
-                >
-                  <Zap className="h-3 w-3 shrink-0" />
-                  <span className="max-w-[240px] truncate">{cmd.title}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Command Input Bar */}
-          <div className="p-3.5">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (inputTask.trim() && !executing && !isThinking) {
-                  handleRunTask(inputTask);
-                }
-              }}
-              className="flex items-center gap-2"
-            >
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={inputTask}
-                  onChange={(e) => setInputTask(e.target.value)}
-                  placeholder="Ask PolarAssist to navigate, filter, or manage tasks..."
-                  disabled={executing || isThinking}
-                  className="w-full rounded-xl border border-border bg-background py-2.5 pl-9 pr-16 text-xs text-foreground transition-colors placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none disabled:opacity-50"
-                />
-                <kbd className="absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-flex">
-                  Ctrl+K
-                </kbd>
-              </div>
-
-              <button
-                type="submit"
-                disabled={executing || isThinking || !inputTask.trim()}
-                className="flex shrink-0 items-center gap-1.5 rounded-xl bg-foreground px-4 py-2.5 text-xs font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <span>Run</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </form>
-
-            {actionStatus && (
-              <div className="mt-2 flex items-center gap-1.5 truncate px-1 text-[11px] text-muted-foreground">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                <span className="truncate">{actionStatus}</span>
-              </div>
-            )}
           </div>
         </div>
+
+        {/* Indexed Command Presets */}
+        {!executing && !isThinking && (
+          <div
+            style={{ ["--stagger" as string]: 1 }}
+            className="polaris-stagger-item grid grid-cols-1 gap-1.5 px-4 pt-3 sm:grid-cols-2"
+          >
+            {SAMPLE_COMMANDS.map((cmd) => (
+              <button
+                key={cmd.index}
+                onClick={() => {
+                  setInputTask(cmd.prompt);
+                  handleRunTask(cmd.prompt);
+                }}
+                className="group flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-left transition-all duration-150 hover:border-white/[0.16] hover:bg-white/[0.045] active:scale-[0.99]"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="font-mono text-[9.5px] text-zinc-500 transition-colors group-hover:text-amber-400">
+                    {cmd.index}
+                  </span>
+                  <span className="truncate text-[11.5px] font-medium text-zinc-300 transition-colors group-hover:text-zinc-100">
+                    {cmd.title}
+                  </span>
+                </div>
+                <CornerDownLeft className="h-3 w-3 shrink-0 text-zinc-600 opacity-0 transition-all group-hover:translate-x-0 group-hover:text-amber-400 group-hover:opacity-100" />
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Primary Command Input */}
+        <div style={{ ["--stagger" as string]: 2 }} className="polaris-stagger-item p-3.5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (inputTask.trim() && !executing && !isThinking) {
+                handleRunTask(inputTask);
+              }
+            }}
+            className="flex items-center gap-2"
+          >
+            <div className="relative flex-1">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-xs text-amber-400/90">
+                ›
+              </span>
+              <input
+                ref={inputRef}
+                type="text"
+                value={inputTask}
+                onChange={(e) => setInputTask(e.target.value)}
+                placeholder="Direct PolarAssist across routes, DOM controls, or tasks..."
+                disabled={executing || isThinking}
+                className="w-full rounded-xl border border-white/[0.1] bg-black/45 py-2.5 pl-8 pr-16 text-xs text-zinc-100 transition-all placeholder:text-zinc-500 focus:border-amber-400/45 focus:bg-black/65 focus:outline-none focus:ring-2 focus:ring-amber-400/10 disabled:opacity-50"
+              />
+              <kbd className="absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9.5px] text-zinc-500 sm:inline-flex">
+                ⌘K
+              </kbd>
+            </div>
+
+            <button
+              type="submit"
+              disabled={executing || isThinking || !inputTask.trim()}
+              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-zinc-100 px-4 py-2.5 text-xs font-semibold text-zinc-950 shadow-[0_1px_12px_rgba(255,255,255,0.12)] transition-all hover:bg-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              <span>Execute</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </form>
+
+          {actionStatus && (
+            <div className="mt-2.5 flex items-center gap-1.5 truncate px-1 font-mono text-[10.5px] text-zinc-400">
+              <CheckCircle2 className="h-3 w-3 shrink-0 text-amber-400" />
+              <span className="truncate">{actionStatus}</span>
+            </div>
+          )}
+        </div>
       </div>
-    </>
+    </div>
   );
 }
