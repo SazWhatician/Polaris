@@ -13,7 +13,6 @@ import {
   ArrowRight,
   Search,
   BookMarked,
-  Sparkles,
   Youtube,
   ExternalLink,
   Upload,
@@ -757,7 +756,7 @@ export default function SyllabusPage() {
               return (
                 <Card
                   key={module.id}
-                  className="bento-card shadow-xs overflow-hidden rounded-2xl border border-border/80 bg-card/85 backdrop-blur-xl transition-all duration-200 sm:rounded-3xl"
+                  className="bento-card overflow-hidden rounded-2xl border border-border/80 bg-card/85 transition-colors duration-200"
                 >
                   {/* Module Header: The Bigger Block Header with "Find Videos" Button */}
                   <div
@@ -807,7 +806,6 @@ export default function SyllabusPage() {
                       >
                         <Youtube className="h-3.5 w-3.5 text-rose-500" />
                         <span>Find Videos</span>
-                        <Sparkles className="ml-0.5 h-3 w-3 text-amber-400" />
                       </Button>
 
                       {/* Progress Bar & Percentage */}
@@ -1071,7 +1069,7 @@ export default function SyllabusPage() {
                     </>
                   ) : (
                     <>
-                      <Sparkles className="h-3.5 w-3.5" />
+                      <BookOpen className="h-3.5 w-3.5" />
                       <span>Extract Modules & Subtopics</span>
                     </>
                   )}
@@ -1117,8 +1115,8 @@ export default function SyllabusPage() {
               {loadingResources ? (
                 <div className="space-y-3 py-16 text-center">
                   <div className="flex items-center justify-center">
-                    <div className="animate-pulse rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-rose-500">
-                      <Youtube className="h-8 w-8 animate-bounce" />
+                    <div className="rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-rose-500">
+                      <Youtube className="h-8 w-8" />
                     </div>
                   </div>
                   <h4 className="text-sm font-bold text-foreground">

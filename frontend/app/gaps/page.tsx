@@ -11,7 +11,6 @@ import {
   Loader2,
   Play,
   Plus,
-  Sparkles,
   Trash2,
   XCircle,
   Target,
@@ -455,14 +454,9 @@ export default function GapsPage() {
   if (loading || !user) return null;
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden pb-32 pt-14 text-foreground selection:bg-primary/30 selection:text-foreground sm:pt-16">
-      {/* ── Ambient Fluid Liquid Caustic Spheres (iOS/visionOS Glass Glow) ── */}
-      <div className="ambient-liquid-glow -left-24 -top-24 h-[500px] w-[500px] bg-indigo-500/20" />
-      <div className="ambient-liquid-glow -right-32 top-[38%] h-[550px] w-[550px] bg-purple-500/15" />
-      <div className="ambient-liquid-glow bg-emerald-500/12 bottom-12 left-[20%] h-[600px] w-[600px]" />
-
+    <div className="relative min-h-screen overflow-x-hidden pb-28 pt-14 text-foreground selection:bg-primary/20 selection:text-foreground sm:pt-16">
       <SiteHeader />
-      <main className="relative z-10 mx-auto max-w-7xl space-y-6 px-3 py-4 sm:px-6 lg:px-8">
+      <main className="relative z-10 mx-auto max-w-7xl space-y-6 px-3 py-5 sm:px-6 lg:px-8">
         {/* Standardized Page Header */}
         <PageHeader
           category="Gap Detector"
@@ -505,7 +499,7 @@ export default function GapsPage() {
 
         {/* Empty State */}
         {syllabi.length === 0 && !loadingSyllabi && (
-          <div className="liquid-glass flex flex-col items-center justify-center rounded-3xl border-dashed p-12 text-center">
+          <div className="bento-card flex flex-col items-center justify-center rounded-2xl border-dashed p-12 text-center">
             <BookOpen className="mb-4 h-12 w-12 text-muted-foreground" />
             <CardTitle>No syllabi added yet</CardTitle>
             <CardDescription className="mt-2 max-w-md">
@@ -526,15 +520,15 @@ export default function GapsPage() {
           <div className="space-y-6">
             {/* Overview & Action Bar */}
             <div className="grid gap-3.5 md:grid-cols-3">
-              <div className="liquid-glass flex flex-col justify-between p-5">
+              <div className="bento-card flex flex-col justify-between p-5">
                 <div>
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <div className="text-xs font-medium text-muted-foreground">
                     Syllabus Coverage Score
                   </div>
                   <div className="mt-2 space-y-2">
                     {coverage ? (
                       <div className="flex items-baseline gap-2">
-                        <span className="font-mono text-3xl font-black tracking-tight text-primary">
+                        <span className="text-3xl font-semibold tabular-nums tracking-tight text-foreground">
                           {coverage.overall_score.toFixed(0)}%
                         </span>
                         <span className="text-xs text-muted-foreground">covered by notes</span>
@@ -544,9 +538,9 @@ export default function GapsPage() {
                     )}
 
                     {coverage && (
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                          className="h-full rounded-full bg-emerald-500 transition-all duration-500"
                           style={{ width: `${coverage.overall_score}%` }}
                         />
                       </div>
@@ -559,7 +553,7 @@ export default function GapsPage() {
                     disabled={computingCoverage}
                     variant="outline"
                     size="sm"
-                    className="h-8 w-full gap-1.5 rounded-xl text-xs font-bold"
+                    className="h-8 w-full gap-1.5 rounded-xl border-border text-xs font-medium hover:bg-muted"
                   >
                     {computingCoverage ? (
                       <>
@@ -576,19 +570,19 @@ export default function GapsPage() {
                 </div>
               </div>
 
-              <div className="liquid-glass flex flex-col justify-between p-5">
+              <div className="bento-card flex flex-col justify-between p-5">
                 <div>
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <div className="text-xs font-medium text-muted-foreground">
                     Study Recommendations
                   </div>
                   <div className="mt-2">
                     <div className="flex items-baseline gap-2">
-                      <span className="font-mono text-3xl font-black tracking-tight text-primary">
+                      <span className="text-3xl font-semibold tabular-nums tracking-tight text-foreground">
                         {recommendations.length}
                       </span>
                       <span className="text-xs text-muted-foreground">gaps to address</span>
                     </div>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Ranked by prerequisite dependencies.
                     </p>
                   </div>
@@ -599,7 +593,7 @@ export default function GapsPage() {
                     disabled={agentStatus === "running" || !coverage}
                     data-agent-target="run-gap-agent-btn"
                     size="sm"
-                    className="h-8.5 shadow-xs w-full gap-1.5 rounded-2xl bg-primary text-xs font-bold text-primary-foreground"
+                    className="h-8 w-full gap-1.5 rounded-xl bg-foreground text-xs font-semibold text-background hover:opacity-90"
                   >
                     {agentStatus === "running" ? (
                       <>
@@ -607,38 +601,35 @@ export default function GapsPage() {
                         <span>Assessing Gaps...</span>
                       </>
                     ) : (
-                      <>
-                        <Sparkles className="h-3 w-3" />
-                        <span>
-                          {recommendations.length > 0 ? "Re-Run Gap Agent" : "Run Gap Agent"}
-                        </span>
-                      </>
+                      <span>
+                        {recommendations.length > 0 ? "Re-Run Gap Agent" : "Run Gap Agent"}
+                      </span>
                     )}
                   </Button>
                 </div>
               </div>
 
-              <div className="liquid-glass flex flex-col justify-between p-5">
+              <div className="bento-card flex flex-col justify-between p-5">
                 <div>
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Total Estimated Study Time
+                  <div className="text-xs font-medium text-muted-foreground">
+                    Estimated Study Time
                   </div>
                   <div className="mt-2">
                     <div className="flex items-baseline gap-2">
-                      <span className="font-mono text-3xl font-black tracking-tight text-primary">
+                      <span className="text-3xl font-semibold tabular-nums tracking-tight text-foreground">
                         {recommendations.reduce((sum, r) => sum + r.estimated_hours, 0).toFixed(1)}
                       </span>
-                      <span className="text-xs text-muted-foreground">hours of focused study</span>
+                      <span className="text-xs text-muted-foreground">hours of study</span>
                     </div>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      Calculated from conceptual complexity.
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Estimated from topic complexity.
                     </p>
                   </div>
                 </div>
                 <div className="pt-3">
-                  <div className="h-8.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <Info className="h-3 w-3 shrink-0 text-primary" />
-                    <span>Drag cards below to customize order.</span>
+                  <div className="flex h-8 items-center gap-1.5 text-xs text-muted-foreground">
+                    <Info className="h-3.5 w-3.5 shrink-0" />
+                    <span>Drag cards below to reorder.</span>
                   </div>
                 </div>
               </div>
@@ -761,22 +752,22 @@ export default function GapsPage() {
               </div>
 
               {/* Right Column: Ordered Study Path / Recommendations (5 cols) */}
-              <div className="space-y-6 lg:col-span-5">
-                <div className="flex items-center justify-between border-b pb-2">
-                  <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight text-primary">
-                    <Sparkles className="h-5 w-5 text-indigo-500" />
-                    Personalized Study Path
+              <div className="space-y-5 lg:col-span-5">
+                <div className="flex items-center justify-between border-b border-border pb-2.5">
+                  <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-foreground">
+                    <Target className="h-4 w-4 text-muted-foreground" />
+                    Study Path
                   </h2>
                   {saving && (
                     <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <Loader2 className="h-3 w-3 animate-spin" /> Saving cloud order...
+                      <Loader2 className="h-3 w-3 animate-spin" /> Saving order...
                     </span>
                   )}
                 </div>
 
                 {recommendations.length === 0 ? (
-                  <Card className="flex flex-col items-center justify-center border-dashed bg-card/30 p-8 text-center backdrop-blur-sm">
-                    <Sparkles className="mb-3 h-8 w-8 text-muted-foreground" />
+                  <Card className="flex flex-col items-center justify-center rounded-2xl border-dashed border-border bg-card/80 p-8 text-center">
+                    <Target className="mb-3 h-7 w-7 text-muted-foreground/60" />
                     <CardTitle className="text-sm">No study path generated yet</CardTitle>
                     <CardDescription className="mt-1 max-w-xs">
                       Ensure syllabus coverage has been calculated, then trigger the Learning Gap

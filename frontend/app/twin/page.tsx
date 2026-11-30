@@ -9,7 +9,6 @@ import {
   AlertTriangle,
   TrendingUp,
   Search,
-  Sparkles,
   RefreshCw,
   Zap,
 } from "lucide-react";
@@ -244,18 +243,17 @@ export default function TwinPage() {
         )}
 
         {/* Readiness Check */}
-        <Card className="gsap-twin bento-card shadow-xs space-y-4 rounded-2xl border border-border/80 bg-card/85 p-4 backdrop-blur-xl sm:p-5">
-          <div className="flex items-center gap-2.5">
-            <div className="bento-icon-bounce shrink-0 rounded-xl bg-primary/10 p-2 text-primary">
+        <Card className="gsap-twin bento-card space-y-4 p-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/60 text-foreground">
               <Search className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="font-mono text-xs font-bold uppercase text-foreground sm:text-sm">
-                Prerequisite Readiness Predictor
+              <h3 className="text-sm font-semibold text-foreground">
+                Prerequisite Readiness Check
               </h3>
-              <p className="text-[11px] text-muted-foreground">
-                Check whether you have foundational concepts mastered before diving into a complex
-                topic.
+              <p className="text-xs text-muted-foreground">
+                Verify whether foundational concepts are covered before starting a topic.
               </p>
             </div>
           </div>
@@ -266,19 +264,19 @@ export default function TwinPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Enter a topic (e.g. Dynamic Programming, AVL Rotations, Dijkstra)..."
-              className="shadow-xs flex-1 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none"
               data-agent-target="readiness-input"
             />
             <Button
               type="submit"
               disabled={checking || !query.trim()}
-              className="shadow-xs h-8.5 gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground"
+              className="h-9 gap-1.5 rounded-xl bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90"
               data-agent-target="readiness-check-btn"
             >
               {checking ? (
-                <RefreshCw className="h-3 w-3 animate-spin" />
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Sparkles className="h-3 w-3" />
+                <Search className="h-3.5 w-3.5" />
               )}
               <span>{checking ? "Checking..." : "Check Readiness"}</span>
             </Button>

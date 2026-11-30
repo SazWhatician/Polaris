@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles, Youtube, ExternalLink, Clock, Play, ListVideo, X } from "lucide-react";
+import { Youtube, ExternalLink, Clock, Play, ListVideo, X } from "lucide-react";
 
 import { SiteHeader } from "@/components/site-header";
 import { PageHeader } from "@/components/ui/page-header";
@@ -143,47 +143,46 @@ export default function ResourcesPage() {
         <div className="gsap-resources">
           <PageHeader
             category="Video Resources"
-            title="AI Educational Video Discovery"
-            description="Curate top educational YouTube tutorials, prerequisite explainers, and full playlists ranked by educational quality rubrics."
-            icon={Sparkles}
-            badgeText="YouTube AI Ranker"
-            badgeVariant="purple"
+            title="Educational Video Discovery"
+            description="Find curated YouTube lectures, prerequisite explainers, and full course playlists."
+            icon={ListVideo}
+            badgeText="Curated Lectures"
           />
         </div>
 
         {/* Search Card */}
-        <Card className="gsap-resources bento-card shadow-xs rounded-2xl border border-border/80 bg-card/85 p-4 backdrop-blur-xl sm:p-5">
+        <Card className="gsap-resources bento-card p-4 sm:p-5">
           <form onSubmit={handleDiscovery} className="flex flex-col gap-2.5 sm:flex-row">
             <input
               type="text"
               value={topicTitle}
               onChange={(e) => setTopicTitle(e.target.value)}
               placeholder="Enter a syllabus topic (e.g. Binary Search Trees, Dynamic Programming, Dijkstra)..."
-              className="flex-1 rounded-xl border border-border/80 bg-muted/40 px-3.5 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              className="h-9 flex-1 rounded-xl border border-border bg-background px-3.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none"
               disabled={loading}
             />
             <button
               type="submit"
               disabled={loading || !topicTitle.trim()}
-              className="shadow-xs h-8.5 flex items-center justify-center gap-1.5 rounded-xl bg-primary px-5 py-2 text-xs font-bold text-primary-foreground transition-all hover:bg-primary/90 disabled:opacity-50"
+              className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {loading ? (
                 <>
                   <Clock className="h-3.5 w-3.5 animate-spin" />
-                  <span>Discovering…</span>
+                  <span>Searching...</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>Discover Resources</span>
+                  <Play className="h-3.5 w-3.5" />
+                  <span>Find Videos</span>
                 </>
               )}
             </button>
           </form>
 
           {statusMsg && (
-            <div className="mt-3 flex animate-pulse items-center gap-1.5 font-mono text-xs font-medium text-primary">
-              <Sparkles className="h-3 w-3" /> {statusMsg}
+            <div className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Clock className="h-3.5 w-3.5 animate-spin" /> {statusMsg}
             </div>
           )}
 

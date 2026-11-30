@@ -751,12 +751,12 @@ export function AgentCopilot() {
 
   return (
     <>
-      {/* Active Autonomous Agent Rainbow Aura Border Glow (Zero Screen Blur) */}
+      {/* Subtle Screen Frame During Autonomous Execution */}
       {(executing || isThinking) && (
         <div className="polaris-rainbow-aura-active pointer-events-none" />
       )}
 
-      {/* Ultra-Premium Curvy Floating & Moveable PolarAssist Card */}
+      {/* Draggable Command HUD: PolarAssist */}
       <div
         ref={cardRef}
         data-agent-ui="true"
@@ -767,363 +767,336 @@ export function AgentCopilot() {
           isDragging && "cursor-grabbing",
         )}
       >
-        {/* Curvilinear Liquid Glow Border Wrapper */}
-        <div className="rounded-[34px] bg-gradient-to-b from-sky-400/50 via-indigo-500/25 to-purple-500/40 p-[1.5px] shadow-[0_25px_80px_rgba(0,0,0,0.85),0_0_45px_rgba(56,189,248,0.22)]">
+        <div className="flex w-[580px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl border border-border bg-card/95 text-foreground shadow-2xl backdrop-blur-2xl duration-200 animate-in fade-in zoom-in-95">
+          {/* Draggable Header Bar */}
           <div
-            className={cn(
-              "dark:bg-black/92 flex w-[580px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[33px] bg-slate-950/90 text-foreground backdrop-blur-3xl duration-200 animate-in fade-in zoom-in-95",
-            )}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            className="relative flex cursor-grab select-none items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-3 active:cursor-grabbing"
           >
-            {/* Ambient Radial Lighting Overlay */}
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_40%_at_50%_0%,rgba(56,189,248,0.12),transparent)]" />
-
-            {/* Draggable Header Bar */}
-            <div
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              className="relative flex cursor-grab select-none items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.02] px-5 py-3 active:cursor-grabbing"
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <GripHorizontal className="h-4 w-4 shrink-0 text-muted-foreground/40" />
-                <div className="relative shrink-0 rounded-2xl border border-sky-500/30 bg-sky-500/15 p-2 text-sky-400 shadow-inner">
-                  <Bot className="h-4 w-4" />
-                  {(executing || isThinking) && (
-                    <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 animate-ping rounded-full bg-emerald-400" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="bg-gradient-to-r from-sky-300 via-indigo-200 to-purple-300 bg-clip-text text-xs font-black uppercase tracking-wider text-transparent">
-                      PolarAssist
-                    </span>
-                    <span className="rounded-full border border-sky-500/25 bg-sky-500/15 px-2 py-0.5 font-mono text-[9px] font-bold text-sky-300">
-                      Autonomous
-                    </span>
-                  </div>
-                  <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
-                    Active Page: <span className="font-semibold text-sky-300">{pathname}</span>
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-1.5" data-no-drag="true">
-                {/* Reset to Bottom Center */}
-                {position && (
-                  <button
-                    onClick={resetPosition}
-                    className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
-                    title="Reset Position to Center"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                  </button>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <GripHorizontal className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+              <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-foreground">
+                <Bot className="h-4 w-4" />
+                {(executing || isThinking) && (
+                  <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-card" />
                 )}
-
-                {/* Speed Selector */}
-                <div className="flex items-center rounded-full border border-white/10 bg-white/[0.06] p-0.5 font-mono text-[10px]">
-                  <button
-                    onClick={() => setSpeedMultiplier(1)}
-                    className={cn(
-                      "rounded-full px-2 py-0.5 transition-colors",
-                      speedMultiplier === 1
-                        ? "shadow-xs bg-sky-500 font-bold text-white"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                    title="Cinematic Speed (1x)"
-                  >
-                    1x
-                  </button>
-                  <button
-                    onClick={() => setSpeedMultiplier(2)}
-                    className={cn(
-                      "rounded-full px-2 py-0.5 transition-colors",
-                      speedMultiplier === 2
-                        ? "shadow-xs bg-sky-500 font-bold text-white"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                    title="Fast Speed (2x)"
-                  >
-                    2x
-                  </button>
-                  <button
-                    onClick={() => setSpeedMultiplier(4)}
-                    className={cn(
-                      "rounded-full px-2 py-0.5 transition-colors",
-                      speedMultiplier === 4
-                        ? "shadow-xs bg-sky-500 font-bold text-white"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                    title="Turbo Speed (4x)"
-                  >
-                    4x
-                  </button>
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold tracking-tight text-foreground">
+                    PolarAssist
+                  </span>
+                  <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                    Page Agent
+                  </span>
                 </div>
-
-                {/* DOM Inspector Toggle */}
-                <button
-                  onClick={() => setShowInspector(!showInspector)}
-                  className={cn(
-                    "rounded-full p-2 transition-colors",
-                    showInspector
-                      ? "border border-sky-500/40 bg-sky-500/20 text-sky-300"
-                      : "text-muted-foreground hover:bg-white/10 hover:text-foreground",
-                  )}
-                  title="Toggle DOM Inspector"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                </button>
-
-                {/* Close button */}
-                <button
-                  onClick={() => {
-                    setIsOpen(false);
-                    virtualCursor.hide();
-                  }}
-                  className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
-                  title="Close Copilot (Esc)"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
+                  {pathname}
+                </p>
               </div>
             </div>
 
-            {/* Active Live Action Banner during Execution */}
-            {executing && totalStepsCount && (
-              <div className="flex animate-pulse items-center justify-between gap-3 border-b border-sky-500/20 bg-sky-500/15 px-5 py-2.5 text-xs">
-                <div className="flex min-w-0 items-center gap-2">
-                  <MousePointer className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                  <span className="truncate text-[11.5px] font-semibold text-sky-100">
-                    Step {currentStepIndex || 1} of {totalStepsCount}:{" "}
-                    {currentStepDesc || "Actuating DOM"}
-                  </span>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5" data-no-drag="true">
-                  <button
-                    onClick={() => setIsPaused(!isPaused)}
-                    className="rounded-full border border-white/20 bg-white/10 p-1.5 text-foreground hover:bg-white/20"
-                    title={isPaused ? "Resume" : "Pause"}
-                  >
-                    {isPaused ? (
-                      <Play className="h-3 w-3 text-emerald-400" />
-                    ) : (
-                      <Pause className="h-3 w-3 text-amber-400" />
-                    )}
-                  </button>
-                  <button
-                    onClick={handleStopExecution}
-                    className="rounded-full border border-rose-500/40 bg-rose-500/20 p-1.5 text-rose-300 hover:bg-rose-500/30"
-                    title="Stop Execution"
-                  >
-                    <Square className="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Live Thinking & Reasoning UI */}
-            {(isThinking || reasoningPhases || aiPlanSummary) && (
-              <div className="max-h-[220px] space-y-2.5 overflow-y-auto border-b border-white/10 bg-white/[0.02] p-4 font-sans">
-                {/* Thinking Indicator */}
-                {isThinking && (
-                  <div className="flex animate-pulse items-center gap-2 font-mono text-xs text-sky-300">
-                    <Activity className="h-3.5 w-3.5 animate-spin text-sky-400" />
-                    <span>[THINKING] Formulating cognitive DOM actuation plan...</span>
-                  </div>
-                )}
-
-                {/* Goal Summary */}
-                {aiPlanSummary && !isThinking && (
-                  <div className="flex items-start gap-2.5 rounded-2xl border border-sky-500/25 bg-sky-500/10 p-3 text-xs text-sky-100">
-                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
-                    <div>
-                      <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-sky-300">
-                        Autonomous Objective
-                      </span>
-                      <p className="mt-0.5 text-[11.5px] leading-relaxed">{aiPlanSummary}</p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Reasoning Monologue Breakdown */}
-                {reasoningPhases && (
-                  <div className="overflow-hidden rounded-2xl border border-white/10 bg-black/40 font-mono text-[11px] shadow-inner">
-                    <button
-                      onClick={() => setShowThinkingDetails(!showThinkingDetails)}
-                      className="flex w-full items-center justify-between bg-white/[0.03] px-3.5 py-2 text-[10px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <Terminal className="h-3 w-3 text-sky-400" />
-                        Cognitive Reasoning Process
-                      </span>
-                      {showThinkingDetails ? (
-                        <ChevronUp className="h-3 w-3" />
-                      ) : (
-                        <ChevronDown className="h-3 w-3" />
-                      )}
-                    </button>
-
-                    {showThinkingDetails && (
-                      <div className="select-text space-y-2 border-t border-white/5 p-3.5 leading-relaxed text-slate-300">
-                        {reasoningPhases.perception && (
-                          <div className="space-y-0.5">
-                            <span className="text-[9.5px] font-bold uppercase tracking-wide text-cyan-400">
-                              [PERCEPTION]
-                            </span>
-                            <p className="text-[10.5px] text-slate-300">
-                              {reasoningPhases.perception}
-                            </p>
-                          </div>
-                        )}
-
-                        {reasoningPhases.intent && (
-                          <div className="space-y-0.5">
-                            <span className="text-[9.5px] font-bold uppercase tracking-wide text-purple-400">
-                              [INTENT]
-                            </span>
-                            <p className="text-[10.5px] text-slate-300">{reasoningPhases.intent}</p>
-                          </div>
-                        )}
-
-                        {reasoningPhases.plan && (
-                          <div className="space-y-0.5">
-                            <span className="text-[9.5px] font-bold uppercase tracking-wide text-sky-400">
-                              [PLAN]
-                            </span>
-                            <p className="text-[10.5px] text-slate-300">{reasoningPhases.plan}</p>
-                          </div>
-                        )}
-
-                        {reasoningPhases.verify && (
-                          <div className="space-y-0.5">
-                            <span className="text-[9.5px] font-bold uppercase tracking-wide text-emerald-400">
-                              [VERIFICATION]
-                            </span>
-                            <p className="text-[10.5px] text-slate-300">{reasoningPhases.verify}</p>
-                          </div>
-                        )}
-
-                        {!reasoningPhases.perception &&
-                          !reasoningPhases.intent &&
-                          reasoningPhases.rawThought && (
-                            <p className="text-[10.5px] text-slate-300">
-                              {reasoningPhases.rawThought}
-                            </p>
-                          )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* DOM Inspector Panel (Collapsible) */}
-            {showInspector && (
-              <div className="max-h-[180px] space-y-1.5 overflow-y-auto border-b border-white/10 bg-black/50 p-3.5 font-mono text-[10px]">
-                <div className="flex items-center justify-between border-b border-white/10 pb-1 text-muted-foreground">
-                  <span className="flex items-center gap-1.5">
-                    <Layers className="h-3 w-3 text-sky-400" />
-                    Live DOM Nodes ({detectedNodes.length})
-                  </span>
-                  <button
-                    onClick={refreshDomScan}
-                    className="text-[9.5px] text-sky-400 hover:underline"
-                  >
-                    Rescan
-                  </button>
-                </div>
-                {detectedNodes.slice(0, 15).map((node) => (
-                  <div
-                    key={node.index}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-white/5 bg-white/[0.03] p-1.5 hover:border-sky-500/40"
-                  >
-                    <div className="min-w-0 truncate">
-                      <span className="mr-1 font-bold text-sky-400">#{node.index}</span>
-                      <span className="mr-1 font-semibold text-foreground">
-                        &lt;{node.tagName}&gt;
-                      </span>
-                      {node.dataAgentTarget && (
-                        <span className="mr-1 text-purple-300">[{node.dataAgentTarget}]</span>
-                      )}
-                      <span className="truncate text-muted-foreground">
-                        {node.text || node.selector}
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => handleTestElementClick(node)}
-                      disabled={executing}
-                      className="shrink-0 rounded-full bg-sky-500/20 px-2.5 py-1 text-[9px] font-bold text-sky-300 transition-colors hover:bg-sky-500 hover:text-white disabled:opacity-40"
-                    >
-                      Click
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Preset Command Pills */}
-            {!executing && !isThinking && (
-              <div className="flex flex-wrap gap-1.5 px-4 pb-1 pt-3">
-                {SAMPLE_COMMANDS.map((cmd, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => {
-                      setInputTask(cmd.prompt);
-                      handleRunTask(cmd.prompt);
-                    }}
-                    className="shadow-2xs group flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-left text-[10.5px] font-medium text-slate-300 transition-all hover:border-sky-500/40 hover:bg-sky-500/15 hover:text-white"
-                  >
-                    <Zap className="h-3 w-3 shrink-0 text-sky-400 transition-transform group-hover:scale-110" />
-                    <span className="max-w-[240px] truncate">{cmd.title}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Interactive Agent Input Bar */}
-            <div className="p-3.5">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (inputTask.trim() && !executing && !isThinking) {
-                    handleRunTask(inputTask);
-                  }
-                }}
-                className="flex items-center gap-2"
-              >
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60" />
-                  <input
-                    ref={inputRef}
-                    type="text"
-                    value={inputTask}
-                    onChange={(e) => setInputTask(e.target.value)}
-                    placeholder="Ask PolarAssist (e.g. 'delete quantum task', 'open menu and open rag chat')..."
-                    disabled={executing || isThinking}
-                    className="w-full rounded-full border border-white/15 bg-white/[0.06] py-2.5 pl-10 pr-16 font-sans text-xs text-foreground shadow-inner transition-all placeholder:text-muted-foreground/50 focus:border-sky-400/80 focus:outline-none focus:ring-2 focus:ring-sky-400/60 disabled:opacity-50"
-                  />
-                  <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-full border border-white/10 bg-white/10 px-2 py-0.5 font-mono text-[9px] text-muted-foreground sm:inline-flex">
-                    Ctrl+K
-                  </kbd>
-                </div>
-
+            <div className="flex shrink-0 items-center gap-1.5" data-no-drag="true">
+              {position && (
                 <button
-                  type="submit"
-                  disabled={executing || isThinking || !inputTask.trim()}
-                  className="flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-sky-500/25 transition-all hover:from-sky-400 hover:to-purple-400 hover:shadow-sky-500/40 disabled:cursor-not-allowed disabled:opacity-40"
+                  onClick={resetPosition}
+                  className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  title="Reset Position to Center"
                 >
-                  <span>Run</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <RotateCcw className="h-3.5 w-3.5" />
                 </button>
-              </form>
+              )}
 
-              {/* Action status label */}
-              {actionStatus && (
-                <div className="mt-2 flex items-center gap-1.5 truncate px-2 font-mono text-[10px] text-muted-foreground">
-                  <CheckCircle2 className="h-3 w-3 shrink-0 text-sky-400" />
-                  <span className="truncate">{actionStatus}</span>
+              {/* Speed Selector */}
+              <div className="flex items-center rounded-lg border border-border bg-muted p-0.5 font-mono text-[10px]">
+                <button
+                  onClick={() => setSpeedMultiplier(1)}
+                  className={cn(
+                    "rounded-md px-2 py-0.5 transition-colors",
+                    speedMultiplier === 1
+                      ? "bg-background font-semibold text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                  title="Normal Speed (1x)"
+                >
+                  1x
+                </button>
+                <button
+                  onClick={() => setSpeedMultiplier(2)}
+                  className={cn(
+                    "rounded-md px-2 py-0.5 transition-colors",
+                    speedMultiplier === 2
+                      ? "bg-background font-semibold text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                  title="Fast Speed (2x)"
+                >
+                  2x
+                </button>
+                <button
+                  onClick={() => setSpeedMultiplier(4)}
+                  className={cn(
+                    "rounded-md px-2 py-0.5 transition-colors",
+                    speedMultiplier === 4
+                      ? "bg-background font-semibold text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                  title="Turbo Speed (4x)"
+                >
+                  4x
+                </button>
+              </div>
+
+              {/* DOM Inspector Toggle */}
+              <button
+                onClick={() => setShowInspector(!showInspector)}
+                className={cn(
+                  "rounded-lg p-1.5 transition-colors",
+                  showInspector
+                    ? "border border-border bg-muted text-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+                title="Toggle DOM Inspector"
+              >
+                <Eye className="h-3.5 w-3.5" />
+              </button>
+
+              {/* Close button */}
+              <button
+                onClick={() => {
+                  setIsOpen(false);
+                  virtualCursor.hide();
+                }}
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                title="Close PolarAssist (Esc)"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Active Step Execution Strip */}
+          {executing && totalStepsCount && (
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/50 px-4 py-2 text-xs">
+              <div className="flex min-w-0 items-center gap-2">
+                <MousePointer className="h-3.5 w-3.5 shrink-0 text-foreground" />
+                <span className="truncate text-xs font-medium text-foreground">
+                  Step {currentStepIndex || 1} of {totalStepsCount}:{" "}
+                  {currentStepDesc || "Running action"}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1" data-no-drag="true">
+                <button
+                  onClick={() => setIsPaused(!isPaused)}
+                  className="rounded-lg border border-border bg-background p-1.5 text-foreground hover:bg-muted"
+                  title={isPaused ? "Resume" : "Pause"}
+                >
+                  {isPaused ? (
+                    <Play className="h-3 w-3 text-emerald-500" />
+                  ) : (
+                    <Pause className="h-3 w-3 text-amber-500" />
+                  )}
+                </button>
+                <button
+                  onClick={handleStopExecution}
+                  className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-500 hover:bg-rose-500/20"
+                  title="Stop Execution"
+                >
+                  <Square className="h-3 w-3" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Reasoning & Plan Disclosure */}
+          {(isThinking || reasoningPhases || aiPlanSummary) && (
+            <div className="max-h-[220px] space-y-2.5 overflow-y-auto border-b border-border bg-muted/20 p-4 font-sans">
+              {isThinking && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Activity className="h-3.5 w-3.5 animate-spin text-foreground" />
+                  <span>Planning page actions...</span>
+                </div>
+              )}
+
+              {aiPlanSummary && !isThinking && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-border bg-card p-3 text-xs text-foreground">
+                  <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <div>
+                    <span className="block text-[11px] font-medium text-muted-foreground">
+                      Planned Action
+                    </span>
+                    <p className="mt-0.5 text-xs leading-relaxed">{aiPlanSummary}</p>
+                  </div>
+                </div>
+              )}
+
+              {reasoningPhases && (
+                <div className="overflow-hidden rounded-xl border border-border bg-background/70 text-[11px]">
+                  <button
+                    onClick={() => setShowThinkingDetails(!showThinkingDetails)}
+                    className="flex w-full items-center justify-between px-3 py-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Terminal className="h-3 w-3" />
+                      Execution Details
+                    </span>
+                    {showThinkingDetails ? (
+                      <ChevronUp className="h-3 w-3" />
+                    ) : (
+                      <ChevronDown className="h-3 w-3" />
+                    )}
+                  </button>
+
+                  {showThinkingDetails && (
+                    <div className="select-text space-y-2 border-t border-border p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                      {reasoningPhases.perception && (
+                        <div className="space-y-0.5">
+                          <span className="text-[10px] font-semibold text-foreground">
+                            Perception
+                          </span>
+                          <p>{reasoningPhases.perception}</p>
+                        </div>
+                      )}
+
+                      {reasoningPhases.intent && (
+                        <div className="space-y-0.5">
+                          <span className="text-[10px] font-semibold text-foreground">Intent</span>
+                          <p>{reasoningPhases.intent}</p>
+                        </div>
+                      )}
+
+                      {reasoningPhases.plan && (
+                        <div className="space-y-0.5">
+                          <span className="text-[10px] font-semibold text-foreground">Plan</span>
+                          <p>{reasoningPhases.plan}</p>
+                        </div>
+                      )}
+
+                      {reasoningPhases.verify && (
+                        <div className="space-y-0.5">
+                          <span className="text-[10px] font-semibold text-foreground">
+                            Verification
+                          </span>
+                          <p>{reasoningPhases.verify}</p>
+                        </div>
+                      )}
+
+                      {!reasoningPhases.perception &&
+                        !reasoningPhases.intent &&
+                        reasoningPhases.rawThought && <p>{reasoningPhases.rawThought}</p>}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
+          )}
+
+          {/* DOM Inspector Panel */}
+          {showInspector && (
+            <div className="max-h-[180px] space-y-1.5 overflow-y-auto border-b border-border bg-muted/20 p-3.5 font-mono text-[10px]">
+              <div className="flex items-center justify-between border-b border-border pb-1.5 text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <Layers className="h-3 w-3" />
+                  Interactive Elements ({detectedNodes.length})
+                </span>
+                <button
+                  onClick={refreshDomScan}
+                  className="text-[10px] font-medium text-foreground hover:underline"
+                >
+                  Rescan
+                </button>
+              </div>
+              {detectedNodes.slice(0, 15).map((node) => (
+                <div
+                  key={node.index}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card p-1.5"
+                >
+                  <div className="min-w-0 truncate">
+                    <span className="mr-1 font-semibold text-foreground">#{node.index}</span>
+                    <span className="mr-1 text-muted-foreground">&lt;{node.tagName}&gt;</span>
+                    {node.dataAgentTarget && (
+                      <span className="mr-1 text-foreground">[{node.dataAgentTarget}]</span>
+                    )}
+                    <span className="truncate text-muted-foreground">
+                      {node.text || node.selector}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => handleTestElementClick(node)}
+                    disabled={executing}
+                    className="shrink-0 rounded-md border border-border bg-muted px-2 py-0.5 text-[10px] font-medium text-foreground transition-colors hover:bg-foreground hover:text-background disabled:opacity-40"
+                  >
+                    Click
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Preset Command Chips */}
+          {!executing && !isThinking && (
+            <div className="flex flex-wrap gap-1.5 px-4 pb-1 pt-3">
+              {SAMPLE_COMMANDS.map((cmd, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => {
+                    setInputTask(cmd.prompt);
+                    handleRunTask(cmd.prompt);
+                  }}
+                  className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-left text-[11px] font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-muted hover:text-foreground"
+                >
+                  <Zap className="h-3 w-3 shrink-0" />
+                  <span className="max-w-[240px] truncate">{cmd.title}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Command Input Bar */}
+          <div className="p-3.5">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (inputTask.trim() && !executing && !isThinking) {
+                  handleRunTask(inputTask);
+                }
+              }}
+              className="flex items-center gap-2"
+            >
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={inputTask}
+                  onChange={(e) => setInputTask(e.target.value)}
+                  placeholder="Ask PolarAssist to navigate, filter, or manage tasks..."
+                  disabled={executing || isThinking}
+                  className="w-full rounded-xl border border-border bg-background py-2.5 pl-9 pr-16 text-xs text-foreground transition-colors placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none disabled:opacity-50"
+                />
+                <kbd className="absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-flex">
+                  Ctrl+K
+                </kbd>
+              </div>
+
+              <button
+                type="submit"
+                disabled={executing || isThinking || !inputTask.trim()}
+                className="flex shrink-0 items-center gap-1.5 rounded-xl bg-foreground px-4 py-2.5 text-xs font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <span>Run</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </form>
+
+            {actionStatus && (
+              <div className="mt-2 flex items-center gap-1.5 truncate px-1 text-[11px] text-muted-foreground">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                <span className="truncate">{actionStatus}</span>
+              </div>
+            )}
           </div>
         </div>
       </div>

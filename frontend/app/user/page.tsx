@@ -11,7 +11,6 @@ import {
   Users,
   LogOut,
   LogIn,
-  Sparkles,
   UploadCloud,
   Search,
   Trash2,
@@ -248,20 +247,15 @@ function UserProfileContent() {
   const userInitial = username.charAt(0).toUpperCase();
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden pb-32 pt-14 text-foreground selection:bg-primary/30 selection:text-foreground sm:pt-16">
-      {/* ── Ambient Fluid Liquid Caustic Spheres (iOS/visionOS Glass Glow) ── */}
-      <div className="ambient-liquid-glow -left-24 -top-24 h-[500px] w-[500px] bg-indigo-500/20" />
-      <div className="ambient-liquid-glow -right-32 top-[38%] h-[550px] w-[550px] bg-purple-500/15" />
-      <div className="ambient-liquid-glow bg-emerald-500/12 bottom-12 left-[20%] h-[600px] w-[600px]" />
-
+    <div className="relative min-h-screen overflow-x-hidden pb-28 pt-14 text-foreground selection:bg-primary/20 selection:text-foreground sm:pt-16">
       <SiteHeader />
 
       <main
         ref={containerRef}
-        className="relative z-10 mx-auto max-w-7xl space-y-5 px-3 py-4 sm:px-6 lg:px-8"
+        className="relative z-10 mx-auto max-w-7xl space-y-5 px-3 py-5 sm:px-6 lg:px-8"
       >
         {/* ── HERO: Clean Student Profile Card ────────────── */}
-        <div className="gsap-user rounded-3xl border border-border/80 bg-card/90 p-6 shadow-xl backdrop-blur-xl sm:p-8">
+        <div className="gsap-user rounded-2xl border border-border/80 bg-card/90 p-6 shadow-sm sm:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             {/* Left: Interactive Avatar & Identity details */}
             <div className="flex items-center gap-4 sm:gap-5">
@@ -389,8 +383,8 @@ function UserProfileContent() {
                     onClick={signInAsDemo}
                     className="h-9 gap-1.5 rounded-2xl bg-primary px-4 text-xs font-bold text-primary-foreground shadow-sm"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
                     <span>Demo Mode</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
                   <Button
                     variant="outline"
@@ -466,93 +460,81 @@ function UserProfileContent() {
           )}
         </div>
 
-        {/* ── STATS GRID ── */}
+        {/* Stats Summary */}
         <div className="gsap-user grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-          {/* Bento Stat 1 */}
-          <div className="liquid-glass group flex flex-col justify-between rounded-3xl p-4 sm:p-5">
+          <div className="bento-card flex flex-col justify-between p-4 sm:p-5">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Ingested Files
-              </span>
-              <div className="bento-icon-bounce rounded-2xl border border-primary/20 bg-primary/10 p-2 text-primary">
+              <span className="text-xs font-medium text-muted-foreground">Ingested Files</span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/60 text-muted-foreground">
                 <FileText className="h-4 w-4" />
               </div>
             </div>
-            <div className="mt-2.5">
-              <div className="font-mono text-xl font-black text-foreground sm:text-2xl">
+            <div className="mt-3">
+              <div className="text-2xl font-semibold tabular-nums text-foreground">
                 {docs.length}
               </div>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">{totalMB} MB Storage</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{totalMB} MB stored</p>
             </div>
           </div>
 
-          {/* Bento Stat 2 */}
-          <div className="liquid-glass group flex flex-col justify-between rounded-3xl p-4 sm:p-5">
+          <div className="bento-card flex flex-col justify-between p-4 sm:p-5">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Pages Indexed
-              </span>
-              <div className="bento-icon-bounce rounded-2xl border border-purple-500/20 bg-purple-500/10 p-2 text-purple-500">
+              <span className="text-xs font-medium text-muted-foreground">Pages Indexed</span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/60 text-muted-foreground">
                 <Layers className="h-4 w-4" />
               </div>
             </div>
-            <div className="mt-2.5">
-              <div className="font-mono text-xl font-black text-foreground sm:text-2xl">
+            <div className="mt-3">
+              <div className="text-2xl font-semibold tabular-nums text-foreground">
                 {totalPages}
               </div>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">Pages indexed</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">Across course PDFs</p>
             </div>
           </div>
 
-          {/* Bento Stat 3 */}
-          <div className="liquid-glass group flex flex-col justify-between rounded-3xl p-4 sm:p-5">
+          <div className="bento-card flex flex-col justify-between p-4 sm:p-5">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Saved Chats
-              </span>
-              <div className="bento-icon-bounce rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-2 text-emerald-500">
+              <span className="text-xs font-medium text-muted-foreground">Saved Chats</span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/60 text-muted-foreground">
                 <MessageSquare className="h-4 w-4" />
               </div>
             </div>
-            <div className="mt-2.5">
-              <div className="font-mono text-xl font-black text-foreground sm:text-2xl">
+            <div className="mt-3">
+              <div className="text-2xl font-semibold tabular-nums text-foreground">
                 {sessions.length}
               </div>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">Study conversations</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">Study conversations</p>
             </div>
           </div>
 
-          {/* Bento Stat 4 */}
-          <div className="liquid-glass group flex flex-col justify-between rounded-3xl p-4 sm:p-5">
+          <div className="bento-card flex flex-col justify-between p-4 sm:p-5">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Community Posts
-              </span>
-              <div className="bento-icon-bounce rounded-2xl border border-amber-500/20 bg-amber-500/10 p-2 text-amber-500">
-                <Sparkles className="h-4 w-4" />
+              <span className="text-xs font-medium text-muted-foreground">Community Posts</span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/60 text-muted-foreground">
+                <Users className="h-4 w-4" />
               </div>
             </div>
-            <div className="mt-2.5">
+            <div className="mt-3">
               <div
-                className="font-mono text-xl font-black text-foreground sm:text-2xl"
+                className="text-2xl font-semibold tabular-nums text-foreground"
                 suppressHydrationWarning
               >
                 {communityPosts.length}
               </div>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">Community discussions</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">Community discussions</p>
             </div>
           </div>
         </div>
 
-        {/* ── TAB NAVIGATION PILL BAR ──────────────────────────────────── */}
-        <div className="gsap-user shadow-xs flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-border/80 bg-card/85 p-1 backdrop-blur-xl">
+        {/* Tab Bar */}
+        <div className="gsap-user flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-muted/50 p-1">
           <button
             onClick={() => setActiveTab("uploads")}
             className={cn(
-              "flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all",
+              "flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors",
               activeTab === "uploads"
-                ? "shadow-xs bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             <UploadCloud className="h-3.5 w-3.5" />
@@ -562,10 +544,10 @@ function UserProfileContent() {
           <button
             onClick={() => setActiveTab("history")}
             className={cn(
-              "flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all",
+              "flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors",
               activeTab === "history"
-                ? "shadow-xs bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             <MessageSquare className="h-3.5 w-3.5" />
@@ -575,10 +557,10 @@ function UserProfileContent() {
           <button
             onClick={() => setActiveTab("community")}
             className={cn(
-              "flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all",
+              "flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors",
               activeTab === "community"
-                ? "shadow-xs bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             <Users className="h-3.5 w-3.5" />
@@ -817,7 +799,7 @@ function UserProfileContent() {
                   onClick={() => router.push("/chat")}
                   className="mt-1 gap-1.5 rounded-xl bg-primary text-xs font-bold text-primary-foreground"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <MessageSquare className="h-3.5 w-3.5" />
                   <span>Start New Conversation</span>
                 </Button>
               </Card>

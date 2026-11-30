@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Layers, Activity, RefreshCw, Sparkles } from "lucide-react";
+import { Layers, Activity, RefreshCw, Network } from "lucide-react";
 import { toast } from "sonner";
 
 import { SiteHeader } from "@/components/site-header";
@@ -121,7 +121,7 @@ export default function GraphPage() {
             label="Community Clusters"
             numericValue={graph ? graph.clusters.length : 0}
             value={graph ? graph.clusters.length.toString() : "0"}
-            icon={Sparkles}
+            icon={Network}
             colorScheme="purple"
             trend="Louvain Partition"
             trendPositive
@@ -132,7 +132,7 @@ export default function GraphPage() {
         {/* Knowledge Graph Viewer Canvas */}
         <div className="gsap-graph space-y-4">
           {fetching ? (
-            <Card className="flex items-center justify-center gap-3 rounded-3xl border-border/80 bg-card/75 p-12 text-center text-xs text-muted-foreground shadow-xl backdrop-blur-2xl">
+            <Card className="flex items-center justify-center gap-3 rounded-2xl border-border/80 bg-card/90 p-12 text-center text-xs text-muted-foreground">
               <RefreshCw className="h-5 w-5 animate-spin text-primary" />
               <span>Constructing Knowledge Graph Visualization...</span>
             </Card>

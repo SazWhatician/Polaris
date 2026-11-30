@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Calendar, Clock, Sparkles, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Calendar, Clock, AlertCircle, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { SiteHeader } from "@/components/site-header";
@@ -139,30 +139,26 @@ export default function RevisionPlanPage() {
         </div>
 
         {/* Input Configuration Card */}
-        <Card className="gsap-plan bento-card shadow-xs space-y-4 rounded-2xl border border-border/80 bg-card/85 p-4 backdrop-blur-xl sm:p-5">
-          <div className="flex items-center justify-between border-b border-border/40 pb-2.5">
-            <h3 className="font-mono text-xs font-bold uppercase tracking-wide text-foreground">
-              Configure Revision Constraints
-            </h3>
-            <span className="font-mono text-[10px] text-muted-foreground">YYYY-MM-DD Bounds</span>
+        <Card className="gsap-plan bento-card space-y-4 p-5">
+          <div className="flex items-center justify-between border-b border-border pb-2.5">
+            <h3 className="text-sm font-semibold text-foreground">Schedule Settings</h3>
+            <span className="text-xs text-muted-foreground">Exam deadline & daily hours</span>
           </div>
 
           <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-3">
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-foreground">Target Exam Date</label>
+              <label className="text-xs font-medium text-muted-foreground">Target Exam Date</label>
               <Input
                 type="date"
                 value={examDate}
                 onChange={(e) => setExamDate(e.target.value)}
                 data-agent-target="plan-exam-date"
-                className="h-8.5 rounded-xl border-border/60 bg-muted/40 text-xs text-foreground"
+                className="h-9 rounded-xl border-border bg-background text-xs text-foreground"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-foreground">
-                Daily Study Target (Hours)
-              </label>
+              <label className="text-xs font-medium text-muted-foreground">Daily Study Hours</label>
               <Input
                 type="number"
                 step="0.5"
@@ -171,7 +167,7 @@ export default function RevisionPlanPage() {
                 value={dailyHours}
                 onChange={(e) => setDailyHours(parseFloat(e.target.value) || 1)}
                 data-agent-target="plan-daily-hours"
-                className="h-8.5 rounded-xl border-border/60 bg-muted/40 text-xs text-foreground"
+                className="h-9 rounded-xl border-border bg-background text-xs text-foreground"
               />
             </div>
 
@@ -180,7 +176,7 @@ export default function RevisionPlanPage() {
                 onClick={generatePlan}
                 disabled={generating}
                 data-agent-target="generate-plan-btn"
-                className="h-8.5 shadow-xs w-full rounded-xl bg-primary text-xs font-bold text-primary-foreground"
+                className="h-9 w-full rounded-xl bg-foreground text-xs font-semibold text-background hover:opacity-90"
               >
                 {generating ? (
                   <>
@@ -189,7 +185,7 @@ export default function RevisionPlanPage() {
                   </>
                 ) : (
                   <>
-                    <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                    <Calendar className="mr-1.5 h-3.5 w-3.5" />
                     <span>Generate Schedule</span>
                   </>
                 )}
@@ -200,7 +196,7 @@ export default function RevisionPlanPage() {
 
         {/* Plan Output Schedule */}
         <div className="gsap-plan space-y-3">
-          <h2 className="font-mono text-sm font-bold uppercase tracking-wider text-foreground sm:text-base">
+          <h2 className="text-sm font-semibold text-foreground sm:text-base">
             Active Study Schedule
           </h2>
 

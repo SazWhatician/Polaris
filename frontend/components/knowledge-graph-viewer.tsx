@@ -8,7 +8,7 @@ import {
   ZoomOut,
   Maximize2,
   ArrowRight,
-  Sparkles,
+  MessageSquare,
   BookOpen,
   Layers,
   Activity,
@@ -405,19 +405,19 @@ export function KnowledgeGraphViewer({ graph, onSelectNode }: Props) {
 
       {/* Selected Concept Deep-Dive Drawer */}
       {selectedNodeObj && (
-        <div className="sleek-bezel w-full space-y-5 rounded-3xl border border-border/80 bg-card/95 p-6 text-foreground shadow-2xl backdrop-blur-2xl duration-300 animate-in fade-in slide-in-from-right-4 lg:w-96">
+        <div className="w-full space-y-5 rounded-2xl border border-border bg-card/95 p-6 text-foreground shadow-sm duration-300 animate-in fade-in slide-in-from-right-4 lg:w-96">
           <div className="flex items-center justify-between border-b border-border/50 pb-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-foreground">
-              <Sparkles className="h-4.5 w-4.5 animate-pulse text-primary" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Layers className="h-4 w-4 text-primary" />
               <span>Concept Inspector</span>
             </div>
-            <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-primary">
+            <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 text-[11px] font-medium capitalize text-muted-foreground">
               {selectedNodeObj.category}
             </span>
           </div>
 
           <div>
-            <h3 className="text-lg font-black tracking-tight text-foreground">
+            <h3 className="text-lg font-semibold tracking-tight text-foreground">
               {selectedNodeObj.name}
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
@@ -427,16 +427,16 @@ export function KnowledgeGraphViewer({ graph, onSelectNode }: Props) {
           </div>
 
           {/* Importance & Centrality Rating */}
-          <div className="space-y-2 rounded-2xl border border-border/60 bg-muted/40 p-4 text-xs">
-            <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-              <span className="font-bold uppercase">Curriculum Centrality</span>
-              <span className="font-bold text-foreground">
+          <div className="space-y-2 rounded-xl border border-border/60 bg-muted/30 p-3.5 text-xs">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span className="font-medium">Curriculum Centrality</span>
+              <span className="font-semibold tabular-nums text-foreground">
                 {Math.round((selectedNodeObj.importance_score || 0.5) * 100)}%
               </span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-background">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-background">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-primary via-indigo-400 to-purple-400 transition-all duration-500"
+                className="h-full rounded-full bg-foreground transition-all duration-500"
                 style={{ width: `${(selectedNodeObj.importance_score || 0.5) * 100}%` }}
               />
             </div>
@@ -489,9 +489,9 @@ export function KnowledgeGraphViewer({ graph, onSelectNode }: Props) {
           <div className="space-y-2 border-t border-border/50 pt-2">
             <Link
               href={`/chat?q=${encodeURIComponent(`Explain ${selectedNodeObj.name} in detail with formulas, proofs, and examples from my uploaded course notes.`)}`}
-              className="active:scale-98 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-xs font-bold text-primary-foreground shadow-lg transition-all hover:opacity-90"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-foreground px-4 py-2.5 text-xs font-medium text-background transition-opacity hover:opacity-90"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <MessageSquare className="h-3.5 w-3.5" />
               <span>Query in Grounded RAG Chat</span>
               <ArrowRight className="ml-auto h-3.5 w-3.5" />
             </Link>

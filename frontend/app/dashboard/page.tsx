@@ -6,12 +6,10 @@ import Link from "next/link";
 import {
   FileText,
   Clock,
-  Sparkles,
   MessageSquare,
   ArrowUpRight,
   Database,
   Activity,
-  Zap,
   BookOpen,
   Calendar,
   UploadCloud,
@@ -70,140 +68,123 @@ export default function DashboardPage() {
   if (loading || !user) return null;
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden pb-32 pt-14 text-foreground selection:bg-primary/30 selection:text-foreground sm:pt-16">
-      {/* ── Ambient Fluid Liquid Caustic Spheres (iOS/visionOS Glass Glow) ── */}
-      <div className="ambient-liquid-glow -left-24 -top-24 h-[500px] w-[500px] bg-indigo-500/20" />
-      <div className="ambient-liquid-glow -right-32 top-[35%] h-[550px] w-[550px] bg-purple-500/15" />
-      <div className="ambient-liquid-glow bg-emerald-500/12 bottom-12 left-[20%] h-[600px] w-[600px]" />
-
+    <div className="relative min-h-screen overflow-x-hidden pb-28 pt-14 text-foreground selection:bg-primary/20 selection:text-foreground sm:pt-16">
       <SiteHeader />
 
       <main
         ref={containerRef}
-        className="relative z-10 mx-auto max-w-7xl space-y-5 px-3 py-4 sm:px-6 lg:px-8"
+        className="relative z-10 mx-auto max-w-7xl space-y-5 px-3 py-5 sm:px-6 lg:px-8"
       >
-        {/* ── ROW 1: Visual Image Slider (Span 7) + Workspace Hero Pod (Span 5) ── */}
+        {/* Row 1: Visual Image Slider + Workspace Overview */}
         <div className="gsap-dash grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Featured Image Slider */}
           <div className="lg:col-span-7">
             <SpatialTelemetryCarousel totalMb={totalMb} className="h-full min-h-[300px]" />
           </div>
 
-          {/* Workspace Hero Pod */}
-          <div className="liquid-glass flex flex-col justify-between space-y-6 p-6 sm:p-8 lg:col-span-5">
-            <div className="space-y-3.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 font-mono text-[10px] font-bold tracking-wider text-primary">
-                  <span className="inline-block h-2 w-2 rounded-full bg-primary" />
-                  <span>Polaris Workspace</span>
-                </span>
-              </div>
+          <div className="flex flex-col justify-between space-y-6 rounded-2xl border border-border bg-card/90 p-6 shadow-sm sm:p-8 lg:col-span-5">
+            <div className="space-y-3">
+              <span className="inline-flex w-fit items-center rounded-md border border-border bg-muted/60 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                Polaris Workspace
+              </span>
 
-              <h1 className="text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl">
+              <h1 className="text-balance text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl">
                 Study Workspace
               </h1>
 
-              <p className="max-w-xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              <p className="max-w-md text-xs leading-relaxed text-muted-foreground sm:text-sm">
                 Welcome back,{" "}
-                <span className="font-semibold text-foreground">
-                  {user.displayName || "Scholar"}
-                </span>
+                <span className="font-medium text-foreground">{user.displayName || "Scholar"}</span>
                 . Your uploaded course notes, syllabi, and study tools are ready.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-2">
+            <div className="flex flex-wrap items-center gap-2 pt-2">
               <Button
                 onClick={() => router.push("/ingest")}
-                className="h-9.5 gap-2 rounded-2xl bg-primary px-5 text-xs font-bold text-primary-foreground shadow-md transition-all hover:bg-primary/90"
+                className="h-9 gap-2 rounded-xl bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90"
               >
-                <UploadCloud className="h-4 w-4" />
+                <UploadCloud className="h-3.5 w-3.5" />
                 <span>Ingest Notes</span>
               </Button>
 
               <Button
                 onClick={() => router.push("/chat")}
                 variant="outline"
-                className="h-9.5 gap-2 rounded-2xl border-white/20 bg-white/10 px-5 text-xs font-bold backdrop-blur-xl transition-all hover:bg-white/20 dark:border-white/15 dark:bg-white/5"
+                className="h-9 gap-2 rounded-xl border-border px-4 text-xs font-medium hover:bg-muted"
               >
-                <MessageSquare className="h-4 w-4 text-primary" />
+                <MessageSquare className="h-3.5 w-3.5" />
                 <span>Study Chat</span>
               </Button>
 
               <Button
                 onClick={() => router.push("/community")}
                 variant="ghost"
-                className="h-9.5 gap-1.5 rounded-2xl px-4 text-xs font-bold text-muted-foreground transition-all hover:bg-white/10 hover:text-foreground"
+                className="h-9 gap-1 rounded-xl px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
               >
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
                 <span>Community</span>
-                <ArrowUpRight className="ml-0.5 h-3.5 w-3.5" />
+                <ArrowUpRight className="h-3.5 w-3.5" />
               </Button>
             </div>
           </div>
         </div>
 
-        {/* ── ROW 2: Rebalanced Bento Workspace Grid ── */}
+        {/* Row 2: Workspace Bento Grid */}
         <div className="gsap-dash space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              <Zap className="h-3.5 w-3.5 text-primary" />
-              <span>Workspace Tools</span>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Workspace Tools
             </h2>
-            <span className="text-xs text-muted-foreground">Study Workspace</span>
           </div>
 
           <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
-            {/* Bento Card 1: Ingested Course Files Summary (Span 4) */}
-            <div className="liquid-glass group flex flex-col justify-between space-y-4 p-5 md:col-span-4">
+            {/* Ingested Course Files Summary */}
+            <div className="bento-card flex flex-col justify-between space-y-4 p-5 md:col-span-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Ingested Files
-                </span>
-                <div className="bento-icon-bounce rounded-2xl border border-primary/20 bg-primary/10 p-2.5 text-primary">
+                <span className="text-xs font-medium text-muted-foreground">Ingested Files</span>
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/60 text-muted-foreground">
                   <FileText className="h-4 w-4" />
                 </div>
               </div>
               <div>
                 <div className="flex items-baseline gap-2">
-                  <span className="font-mono text-3xl font-black tracking-tight text-foreground">
+                  <span className="text-3xl font-semibold tabular-nums tracking-tight text-foreground">
                     {totalDocs}
                   </span>
-                  <span className="text-xs font-semibold text-emerald-500">
-                    {processedDocs} Indexed
+                  <span className="text-xs font-medium text-emerald-500">
+                    {processedDocs} indexed
                   </span>
                 </div>
-                <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2.5 text-xs text-muted-foreground">
-                  <span>
-                    {totalPages} total pages · {totalMb} MB
+                <div className="mt-3 flex items-center justify-between border-t border-border pt-2.5 text-xs text-muted-foreground">
+                  <span className="tabular-nums">
+                    {totalPages} pages · {totalMb} MB
                   </span>
-                  <Link href="/ingest" className="font-semibold text-primary hover:underline">
+                  <Link href="/ingest" className="font-medium text-foreground hover:underline">
                     Studio →
                   </Link>
                 </div>
               </div>
             </div>
 
-            {/* Bento Card 2: Course Ingestion (Span 4) */}
+            {/* Course Ingestion */}
             <Link
               href="/ingest"
-              className="liquid-glass group flex flex-col justify-between space-y-4 p-5 md:col-span-4"
+              className="bento-card group flex flex-col justify-between space-y-4 p-5 md:col-span-4"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="bento-icon-bounce rounded-2xl border border-primary/25 bg-primary/10 p-3 text-primary">
-                  <UploadCloud className="h-5 w-5" />
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-muted/60 text-foreground">
+                  <UploadCloud className="h-4 w-4" />
                 </div>
                 <Badge
                   variant="outline"
-                  className="border-white/20 bg-white/10 text-[10px] font-semibold text-foreground"
+                  className="rounded-md border-border text-[11px] font-medium"
                 >
                   Ingestion
                 </Badge>
               </div>
               <div>
-                <h3 className="flex items-center justify-between text-base font-bold text-foreground transition-colors group-hover:text-primary">
+                <h3 className="flex items-center justify-between text-sm font-semibold text-foreground sm:text-base">
                   <span>Course Ingestion</span>
-                  <ArrowUpRight className="h-4 w-4 opacity-0 transition-all group-hover:opacity-100" />
+                  <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground" />
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   Upload lecture PDFs, slides, and notes to index text for instant search.
@@ -211,26 +192,26 @@ export default function DashboardPage() {
               </div>
             </Link>
 
-            {/* Bento Card 3: Grounded Study Chat (Span 4) */}
+            {/* Study Chat */}
             <Link
               href="/chat"
-              className="liquid-glass group flex flex-col justify-between space-y-4 p-5 md:col-span-4"
+              className="bento-card group flex flex-col justify-between space-y-4 p-5 md:col-span-4"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="bento-icon-bounce rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-emerald-500">
-                  <MessageSquare className="h-5 w-5" />
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-muted/60 text-foreground">
+                  <MessageSquare className="h-4 w-4" />
                 </div>
                 <Badge
                   variant="outline"
-                  className="border-emerald-500/20 bg-emerald-500/10 text-[10px] font-semibold text-emerald-500"
+                  className="rounded-md border-border text-[11px] font-medium"
                 >
                   Cited Chat
                 </Badge>
               </div>
               <div>
-                <h3 className="flex items-center justify-between text-base font-bold text-foreground transition-colors group-hover:text-emerald-500">
+                <h3 className="flex items-center justify-between text-sm font-semibold text-foreground sm:text-base">
                   <span>Study Chat</span>
-                  <ArrowUpRight className="h-4 w-4 opacity-0 transition-all group-hover:opacity-100" />
+                  <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground" />
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   Ask questions across your uploaded materials with page-level citations.
@@ -238,26 +219,26 @@ export default function DashboardPage() {
               </div>
             </Link>
 
-            {/* Bento Card 4: Syllabus Explorer (Span 6) */}
+            {/* Syllabus Explorer */}
             <Link
               href="/syllabus"
-              className="liquid-glass group flex flex-col justify-between space-y-3 p-5 md:col-span-6"
+              className="bento-card group flex flex-col justify-between space-y-3 p-5 md:col-span-6"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="bento-icon-bounce rounded-2xl border border-amber-500/25 bg-amber-500/10 p-3 text-amber-500">
-                  <BookOpen className="h-5 w-5" />
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-muted/60 text-foreground">
+                  <BookOpen className="h-4 w-4" />
                 </div>
                 <Badge
                   variant="outline"
-                  className="border-amber-500/20 bg-amber-500/10 text-[10px] font-semibold text-amber-500"
+                  className="rounded-md border-border text-[11px] font-medium"
                 >
                   Curriculum
                 </Badge>
               </div>
               <div>
-                <h3 className="flex items-center justify-between text-base font-bold text-foreground transition-colors group-hover:text-amber-500">
+                <h3 className="flex items-center justify-between text-sm font-semibold text-foreground sm:text-base">
                   <span>Syllabus Explorer</span>
-                  <ArrowUpRight className="h-4 w-4 opacity-0 transition-all group-hover:opacity-100" />
+                  <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground" />
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   Organize course modules and subtopics with lecture recommendations.
@@ -265,26 +246,26 @@ export default function DashboardPage() {
               </div>
             </Link>
 
-            {/* Bento Card 5: Revision Timetable (Span 6) */}
+            {/* Revision Timetable */}
             <Link
               href="/plan"
-              className="liquid-glass group flex flex-col justify-between space-y-3 p-5 md:col-span-6"
+              className="bento-card group flex flex-col justify-between space-y-3 p-5 md:col-span-6"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="bento-icon-bounce rounded-2xl border border-rose-500/25 bg-rose-500/10 p-3 text-rose-500">
-                  <Calendar className="h-5 w-5" />
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-muted/60 text-foreground">
+                  <Calendar className="h-4 w-4" />
                 </div>
                 <Badge
                   variant="outline"
-                  className="border-rose-500/20 bg-rose-500/10 text-[10px] font-semibold text-rose-500"
+                  className="rounded-md border-border text-[11px] font-medium"
                 >
                   Schedule
                 </Badge>
               </div>
               <div>
-                <h3 className="flex items-center justify-between text-base font-bold text-foreground transition-colors group-hover:text-rose-500">
+                <h3 className="flex items-center justify-between text-sm font-semibold text-foreground sm:text-base">
                   <span>Revision Timetable</span>
-                  <ArrowUpRight className="h-4 w-4 opacity-0 transition-all group-hover:opacity-100" />
+                  <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground" />
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   Build daily study blocks and track exam prep sessions ahead of deadlines.
@@ -294,21 +275,18 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* ── DRAMATIC ASYMMETRIC ROW 4: Live Ingested Files (Span 7) + Academic Digital Twin Radar (Span 5) ── */}
+        {/* Row 3: Recent Documents + Study Status */}
         <div className="gsap-dash grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Left: Recent Ingested Files Card (Span 7) */}
-          <div className="liquid-glass space-y-4 p-6 lg:col-span-7">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
+          <div className="bento-card space-y-4 p-5 sm:p-6 lg:col-span-7">
+            <div className="flex items-center justify-between border-b border-border pb-3.5">
               <div className="flex items-center gap-2.5">
-                <div className="rounded-2xl border border-primary/20 bg-primary/10 p-2 text-primary">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/60 text-foreground">
                   <Database className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-foreground">
-                    Recent Ingested Course Files
-                  </h3>
-                  <p className="text-[11px] text-muted-foreground">
-                    Live vectorized documents in your workspace
+                  <h3 className="text-sm font-semibold text-foreground">Recent Course Files</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Uploaded documents in your workspace
                   </p>
                 </div>
               </div>
@@ -317,32 +295,29 @@ export default function DashboardPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => router.push("/ingest")}
-                className="h-8 gap-1 rounded-xl border-white/20 bg-white/5 text-xs font-bold hover:bg-white/15"
+                className="h-8 gap-1 rounded-xl border-border text-xs font-medium hover:bg-muted"
               >
-                <span>Full Ingest Studio</span>
+                <span>Open Studio</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Button>
             </div>
 
             {fetching ? (
               <div className="flex items-center justify-center gap-2 p-8 text-center text-xs text-muted-foreground">
-                <Clock className="h-4 w-4 animate-spin text-primary" />
-                <span>Synchronizing indexed documents...</span>
+                <Clock className="h-4 w-4 animate-spin" />
+                <span>Loading indexed documents...</span>
               </div>
             ) : docs.length === 0 ? (
-              <div className="space-y-2 p-8 text-center text-xs text-muted-foreground">
-                <FileText className="mx-auto h-8 w-8 text-muted-foreground/40" />
-                <p>
-                  No documents uploaded yet. Ingest syllabus and lecture notes to begin vector
-                  analysis.
-                </p>
+              <div className="space-y-3 p-8 text-center text-xs text-muted-foreground">
+                <FileText className="mx-auto h-7 w-7 text-muted-foreground/50" />
+                <p>No documents uploaded yet. Upload notes to start searching.</p>
                 <Button
                   onClick={() => router.push("/ingest")}
                   size="sm"
-                  className="gap-1.5 rounded-2xl bg-primary text-xs font-bold text-primary-foreground"
+                  className="gap-1.5 rounded-xl bg-foreground text-xs font-semibold text-background hover:opacity-90"
                 >
                   <UploadCloud className="h-3.5 w-3.5" />
-                  <span>Upload Files Now</span>
+                  <span>Upload Files</span>
                 </Button>
               </div>
             ) : (
@@ -350,14 +325,14 @@ export default function DashboardPage() {
                 {docs.slice(0, 4).map((d) => (
                   <div
                     key={d.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 p-3 transition-colors hover:border-primary/40"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/50 p-3 transition-colors hover:border-foreground/20"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <FileText className="h-4 w-4 shrink-0 text-primary" />
+                      <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-foreground">{d.filename}</p>
-                        <p className="font-mono text-[10px] text-muted-foreground">
-                          {((d.size_bytes || 0) / (1024 * 1024)).toFixed(2)} MB •{" "}
+                        <p className="truncate text-xs font-medium text-foreground">{d.filename}</p>
+                        <p className="text-[11px] tabular-nums text-muted-foreground">
+                          {((d.size_bytes || 0) / (1024 * 1024)).toFixed(2)} MB ·{" "}
                           {d.page_count || 1} pages
                         </p>
                       </div>
@@ -366,10 +341,10 @@ export default function DashboardPage() {
                     <div className="flex shrink-0 items-center gap-2">
                       <span
                         className={cn(
-                          "rounded-md px-2 py-0.5 font-mono text-[9px] font-bold uppercase",
+                          "rounded-md border px-2 py-0.5 text-[11px] font-medium",
                           d.status === "ocr_complete"
-                            ? "border border-emerald-500/20 bg-emerald-500/10 text-emerald-500"
-                            : "border border-amber-500/20 bg-amber-500/10 text-amber-500",
+                            ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-500"
+                            : "border-border bg-muted text-muted-foreground",
                         )}
                       >
                         {d.status === "ocr_complete" ? "Ready" : d.status}
@@ -382,7 +357,7 @@ export default function DashboardPage() {
                             `/chat?q=Explain%20key%20concepts%20from%20${encodeURIComponent(d.filename)}`,
                           )
                         }
-                        className="h-7 px-2 text-[11px] font-bold text-primary hover:bg-white/10"
+                        className="h-7 px-2 text-xs font-medium text-foreground hover:bg-muted"
                       >
                         Ask RAG
                       </Button>
@@ -393,46 +368,44 @@ export default function DashboardPage() {
             )}
           </div>
 
-          {/* Right: Academic Digital Twin Radar (Span 5) */}
-          <div className="liquid-glass flex flex-col justify-between space-y-4 p-6 lg:col-span-5">
+          <div className="bento-card flex flex-col justify-between space-y-4 p-5 sm:p-6 lg:col-span-5">
             <div className="space-y-3">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
+              <div className="flex items-center justify-between border-b border-border pb-3.5">
                 <div className="flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-primary" />
-                  <h3 className="text-sm font-bold text-foreground">Digital Twin Telemetry</h3>
+                  <Activity className="h-4 w-4 text-muted-foreground" />
+                  <h3 className="text-sm font-semibold text-foreground">Study Overview</h3>
                 </div>
-                <Badge
-                  variant="outline"
-                  className="border-emerald-500/20 bg-emerald-500/10 font-mono text-[10px] text-emerald-500"
-                >
-                  State Synced
+                <Badge variant="outline" className="rounded-md border-border text-[11px]">
+                  Synced
                 </Badge>
               </div>
 
-              <div className="space-y-2 rounded-2xl border border-white/10 bg-white/5 p-4">
+              <div className="space-y-1.5 rounded-xl border border-border bg-background/50 p-4">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-foreground">Next Exam Target</span>
-                  <span className="font-mono text-[11px] font-bold text-primary">24 Days Left</span>
+                  <span className="font-medium text-foreground">Next Exam Target</span>
+                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                    24 days left
+                  </span>
                 </div>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   Review missing syllabus topics and recent course notes ahead of exams.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2.5 pt-2">
+            <div className="flex items-center justify-between gap-2 pt-2">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => router.push("/twin")}
-                className="h-9 w-full rounded-2xl border-white/20 bg-white/5 text-xs font-bold hover:bg-white/15"
+                className="h-9 w-full rounded-xl border-border text-xs font-medium hover:bg-muted"
               >
                 Inspect Twin
               </Button>
               <Button
                 onClick={() => router.push("/plan")}
                 size="sm"
-                className="h-9 w-full rounded-2xl bg-primary text-xs font-bold text-primary-foreground shadow-md hover:bg-primary/90"
+                className="h-9 w-full rounded-xl bg-foreground text-xs font-semibold text-background hover:opacity-90"
               >
                 View Timetable
               </Button>

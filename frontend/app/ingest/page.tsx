@@ -7,7 +7,6 @@ import {
   Clock,
   Layers,
   RefreshCw,
-  Sparkles,
   MessageSquare,
   Search,
   Eye,
@@ -164,17 +163,12 @@ export default function IngestPage() {
   if (loading || !user) return null;
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden pb-32 pt-14 text-foreground selection:bg-primary/30 selection:text-foreground sm:pt-16">
-      {/* ── Ambient Fluid Liquid Caustic Spheres (iOS/visionOS Glass Glow) ── */}
-      <div className="ambient-liquid-glow -left-24 -top-24 h-[500px] w-[500px] bg-indigo-500/20" />
-      <div className="ambient-liquid-glow -right-32 top-[40%] h-[550px] w-[550px] bg-purple-500/15" />
-      <div className="ambient-liquid-glow bg-emerald-500/12 bottom-12 left-[25%] h-[600px] w-[600px]" />
-
+    <div className="relative min-h-screen overflow-x-hidden pb-28 pt-14 text-foreground selection:bg-primary/20 selection:text-foreground sm:pt-16">
       <SiteHeader />
 
       <main
         ref={containerRef}
-        className="relative z-10 mx-auto max-w-7xl space-y-6 px-3 py-4 sm:px-6 lg:px-8"
+        className="relative z-10 mx-auto max-w-7xl space-y-6 px-3 py-5 sm:px-6 lg:px-8"
       >
         {/* Page Header */}
         <div className="gsap-ingest">
@@ -251,32 +245,27 @@ export default function IngestPage() {
           />
         </div>
 
-        {/* Ingestion Dropzone Studio */}
+        {/* Document Upload */}
         <div className="gsap-ingest space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span>Multi-File Ingestion Pipeline</span>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Upload Materials
             </h2>
-            <span className="font-mono text-[11px] text-muted-foreground">
-              Supported formats: PDF, Slides (PDF)
-            </span>
+            <span className="text-xs text-muted-foreground">PDF, PNG, JPEG</span>
           </div>
 
           <UploadCard onUploadComplete={loadDocs} />
         </div>
 
-        {/* Vector Document Explorer Matrix */}
+        {/* Indexed Library */}
         <div className="gsap-ingest space-y-4">
-          <div className="flex flex-col justify-between gap-3 border-b border-border/40 pb-3 md:flex-row md:items-center">
+          <div className="flex flex-col justify-between gap-3 border-b border-border pb-3 md:flex-row md:items-center">
             <div>
-              <h2 className="flex items-center gap-2 font-mono text-base font-bold uppercase tracking-wider text-foreground sm:text-lg">
-                <Database className="h-4 w-4 text-primary" />
-                <span>Indexed Vector Knowledge Base ({filteredDocs.length})</span>
+              <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
+                Course Library ({filteredDocs.length})
               </h2>
               <p className="text-xs text-muted-foreground">
-                All indexed course materials ready for Grounded RAG Chat queries and Knowledge Graph
-                extraction.
+                Indexed course documents available for RAG Chat and coverage scoring.
               </p>
             </div>
 

@@ -41,13 +41,13 @@ export default function CommunityPage() {
             {/* ── Reddit-Style Subreddit / Campus Banner ── */}
             <div className="overflow-hidden rounded-2xl border border-[#343536] bg-[#1a1a1b] shadow-md">
               {/* Cover strip */}
-              <div className="h-16 border-b border-[#343536] bg-gradient-to-r from-indigo-900/60 via-slate-900 to-orange-950/40 sm:h-20" />
+              <div className="h-14 border-b border-[#343536] bg-[#151517] sm:h-16" />
 
               <div className="-mt-7 flex flex-col items-start justify-between gap-4 p-4 sm:-mt-8 sm:flex-row sm:items-center sm:p-5">
                 <div className="flex items-end gap-3.5">
                   <div
                     className={cn(
-                      "flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-4 border-[#1a1a1b] text-xl font-black text-white shadow-lg sm:h-16 sm:w-16",
+                      "flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-4 border-[#1a1a1b] text-xl font-bold text-white shadow-sm sm:h-16 sm:w-16",
                       profile.avatarColor || "bg-[#ff4500]",
                     )}
                   >
@@ -56,7 +56,7 @@ export default function CommunityPage() {
 
                   <div className="space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h1 className="text-base font-black text-[#d7dadc] sm:text-lg">
+                      <h1 className="text-base font-bold text-[#d7dadc] sm:text-lg">
                         c/
                         {profile.college
                           .replace(/[^a-zA-Z0-9]/g, "")
@@ -83,10 +83,10 @@ export default function CommunityPage() {
 
                 {/* Cloudflare Verified Badge & Switch Account */}
                 <div className="flex items-center gap-2 self-end sm:self-center">
-                  <div className="flex items-center gap-1.5 rounded-full border border-[#ff4500]/30 bg-[#ff4500]/10 px-3 py-1 font-mono text-[11px] font-bold text-[#ff4500]">
+                  <div className="flex items-center gap-1.5 rounded-full border border-[#ff4500]/30 bg-[#ff4500]/10 px-3 py-1 font-mono text-[11px] font-semibold text-[#ff4500]">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     <span>Cloudflare Verified</span>
-                    <span className="ml-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                    <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
                   </div>
 
                   <Button
@@ -170,8 +170,8 @@ export default function CommunityPage() {
                     <h2 className="text-xs font-bold uppercase tracking-wider text-[#818384]">
                       About Community
                     </h2>
-                    <span className="flex items-center gap-1 font-mono text-[10px] font-bold text-emerald-400">
-                      <Radio className="h-2.5 w-2.5 animate-pulse" />
+                    <span className="flex items-center gap-1 font-mono text-[10px] font-semibold text-emerald-400">
+                      <Radio className="h-2.5 w-2.5" />
                       <span>Online</span>
                     </span>
                   </div>
@@ -183,11 +183,15 @@ export default function CommunityPage() {
 
                   <div className="grid grid-cols-2 gap-2 border-t border-[#343536] pt-1 text-center">
                     <div className="rounded-lg bg-[#272729] p-2">
-                      <p className="font-mono text-sm font-black text-[#d7dadc]">1.4k</p>
+                      <p className="font-mono text-sm font-bold tabular-nums text-[#d7dadc]">
+                        1.4k
+                      </p>
                       <p className="text-[10px] uppercase text-[#818384]">Verified Scholars</p>
                     </div>
                     <div className="rounded-lg bg-[#272729] p-2">
-                      <p className="font-mono text-sm font-black text-emerald-400">84</p>
+                      <p className="font-mono text-sm font-bold tabular-nums text-emerald-400">
+                        84
+                      </p>
                       <p className="text-[10px] uppercase text-[#818384]">Active Now</p>
                     </div>
                   </div>

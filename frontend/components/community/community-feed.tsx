@@ -3,7 +3,6 @@
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Sparkles,
   Heart,
   MessageSquare,
   Share2,
@@ -166,87 +165,76 @@ export function CommunityFeed({}: Props) {
           LEFT COLUMN (Span 3): Scholar Profile Badge, Hubs, & Filters
           ══════════════════════════════════════════════════════════════════════ */}
       <div className="space-y-4 lg:col-span-3">
-        {/* 1. Scholar Identity Card (Locked from Login) */}
-        <div className="liquid-glass space-y-3.5 border-primary/20 p-4 sm:p-5">
+        {/* 1. Scholar Identity Card */}
+        <div className="bento-card space-y-3.5 p-4 sm:p-5">
           <div className="flex items-center gap-3">
-            <div className="shadow-xs flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-primary/40 bg-gradient-to-tr from-primary/30 to-indigo-500/20 text-lg font-black text-primary">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-muted text-sm font-semibold text-foreground">
               {profile.alias.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-bold text-foreground">{profile.alias}</h3>
-              <p className="truncate font-mono text-[11px] font-semibold text-primary">
-                {profile.username}
-              </p>
+              <h3 className="truncate text-sm font-semibold text-foreground">{profile.alias}</h3>
+              <p className="truncate font-mono text-xs text-muted-foreground">{profile.username}</p>
             </div>
           </div>
 
-          <div className="space-y-2 border-t border-border/40 pt-2.5 text-xs">
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <School className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
-              <span className="truncate text-[11px] font-medium text-foreground">
-                {profile.college}
-              </span>
+          <div className="space-y-2 border-t border-border pt-2.5 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <School className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate font-medium text-foreground">{profile.college}</span>
             </div>
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <GraduationCap className="h-3.5 w-3.5 shrink-0 text-purple-400" />
-              <span className="truncate text-[11px] font-medium text-foreground">
-                {profile.course}
-              </span>
+            <div className="flex items-center gap-2">
+              <GraduationCap className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate font-medium text-foreground">{profile.course}</span>
             </div>
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Calendar className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-              <span className="truncate text-[11px] font-medium text-foreground">
-                {profile.year}
-              </span>
+            <div className="flex items-center gap-2">
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate font-medium text-foreground">{profile.year}</span>
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t border-border/30 pt-2 font-mono text-[10px] text-muted-foreground">
-            <span className="flex items-center gap-1 font-bold text-emerald-500">
-              <CheckCircle2 className="h-3 w-3" />
-              <span>Verified Scholar</span>
+          <div className="flex items-center justify-between border-t border-border pt-2 text-[11px] text-muted-foreground">
+            <span className="flex items-center gap-1 font-medium text-emerald-500">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              <span>Active Member</span>
             </span>
-            <span>Auth v2</span>
           </div>
         </div>
 
         {/* 2. University Hubs Switcher */}
-        <div className="liquid-glass space-y-3 p-4 sm:p-5">
+        <div className="bento-card space-y-3 p-4 sm:p-5">
           <div className="flex items-center justify-between">
-            <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-foreground">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               University Circles
             </h4>
-            <span className="font-mono text-[10px] text-muted-foreground">
-              {communities.filter((c) => c.isJoined).length} Joined
+            <span className="text-[11px] tabular-nums text-muted-foreground">
+              {communities.filter((c) => c.isJoined).length} joined
             </span>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {communities.map((c) => (
               <div
                 key={c.id}
                 className={cn(
-                  "group flex items-center justify-between gap-2 rounded-xl border p-2.5 text-xs transition-all",
+                  "group flex items-center justify-between gap-2 rounded-xl border p-2.5 text-xs transition-colors",
                   c.isJoined
-                    ? "border-primary/30 bg-primary/10 text-foreground"
-                    : "border-border/40 bg-muted/30 text-muted-foreground hover:bg-muted/50",
+                    ? "border-foreground/25 bg-muted/60 text-foreground"
+                    : "border-border bg-background/50 text-muted-foreground hover:bg-muted/40",
                 )}
               >
                 <div className="min-w-0">
-                  <div className="truncate text-[11px] font-bold text-foreground">{c.name}</div>
-                  <div className="truncate font-mono text-[10px] text-muted-foreground">
-                    {c.college}
-                  </div>
+                  <div className="truncate text-xs font-medium text-foreground">{c.name}</div>
+                  <div className="truncate text-[11px] text-muted-foreground">{c.college}</div>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => toggleJoinCommunity(c.id)}
                   className={cn(
-                    "shrink-0 rounded-lg px-2.5 py-1 font-mono text-[10px] font-bold transition-all",
+                    "shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors",
                     c.isJoined
-                      ? "shadow-xs bg-primary text-primary-foreground"
-                      : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground",
+                      ? "bg-foreground text-background"
+                      : "border border-border bg-muted text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {c.isJoined ? "Joined" : "Join"}
@@ -257,8 +245,8 @@ export function CommunityFeed({}: Props) {
         </div>
 
         {/* 3. Category Filter List */}
-        <div className="liquid-glass space-y-2.5 p-4 sm:p-5">
-          <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-foreground">
+        <div className="bento-card space-y-2.5 p-4 sm:p-5">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Topic Categories
           </h4>
           <div className="space-y-1">
@@ -268,59 +256,53 @@ export function CommunityFeed({}: Props) {
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
                 className={cn(
-                  "flex w-full items-center justify-between rounded-xl px-3 py-1.5 text-left text-xs font-medium transition-all",
+                  "flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs font-medium transition-colors",
                   selectedCategory === cat
-                    ? "shadow-xs bg-primary font-bold text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                    ? "bg-foreground text-background"
+                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                 )}
               >
                 <span>{cat}</span>
-                {selectedCategory === cat && <Sparkles className="h-3 w-3" />}
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      {/* ══════════════════════════════════════════════════════════════════════
-          CENTER COLUMN (Span 6): Search, Composer, & Academic Discussion Feed
-          ══════════════════════════════════════════════════════════════════════ */}
+      {/* Center Feed */}
       <div className="space-y-4 lg:col-span-6">
-        {/* Search & Composer Trigger Bar */}
-        <div className="liquid-glass flex flex-col items-center gap-2.5 p-3.5 sm:flex-row sm:p-4">
+        <div className="bento-card flex flex-col items-center gap-2.5 p-3.5 sm:flex-row sm:p-4">
           <div className="relative w-full flex-1">
-            <Search className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search topics, notes, formulas (#Attention, #Raft)..."
-              className="shadow-xs h-9 w-full rounded-xl border border-border/60 bg-muted/40 pl-9 pr-3 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-primary"
+              placeholder="Search topics, notes, formulas..."
+              className="h-9 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-foreground/40"
             />
           </div>
 
           <Button
             size="sm"
             onClick={() => setShowComposer(!showComposer)}
-            className="h-9 w-full shrink-0 gap-1.5 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground shadow-md hover:bg-primary/90 sm:w-auto"
+            className="h-9 w-full shrink-0 gap-1.5 rounded-xl bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 sm:w-auto"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>{showComposer ? "Close Form" : "Share Knowledge"}</span>
+            <span>{showComposer ? "Close" : "New Post"}</span>
           </Button>
         </div>
 
-        {/* Expandable Liquid Glass Post Composer */}
         {showComposer && (
           <form
             onSubmit={handleCreatePost}
-            className="liquid-glass space-y-3.5 border-primary/30 p-5 duration-200 animate-in fade-in zoom-in-95"
+            className="bento-card space-y-3.5 p-5 duration-150 animate-in fade-in"
           >
             <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-foreground">
-                <Sparkles className="h-3.5 w-3.5 text-primary" />
-                <span>Publish Course Notes or Question</span>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                Publish Course Notes or Question
               </h3>
-              <span className="font-mono text-[10px] text-muted-foreground">
+              <span className="font-mono text-[11px] text-muted-foreground">
                 Posting as {profile.username}
               </span>
             </div>
@@ -415,7 +397,7 @@ export function CommunityFeed({}: Props) {
         {/* Stream of Discussion Cards */}
         <div className="space-y-3.5">
           {filteredPosts.length === 0 ? (
-            <div className="liquid-glass space-y-3 p-8 text-center">
+            <div className="bento-card space-y-3 p-8 text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-muted/40 text-muted-foreground">
                 <MessageSquare className="h-6 w-6" />
               </div>
@@ -438,11 +420,11 @@ export function CommunityFeed({}: Props) {
               const isCommentsOpen = expandedCommentsPostId === post.id;
 
               return (
-                <div key={post.id} className="liquid-glass group space-y-3.5 p-5 transition-all">
+                <div key={post.id} className="bento-card group space-y-3.5 p-5 transition-all">
                   {/* Card Header: Author Line & Friend Action */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="shadow-xs flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-gradient-to-tr from-primary/30 to-indigo-500/20 text-xs font-bold text-primary">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/60 text-xs font-semibold text-foreground">
                         {post.authorAlias.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0">
@@ -656,7 +638,7 @@ export function CommunityFeed({}: Props) {
           ══════════════════════════════════════════════════════════════════════ */}
       <div className="space-y-4 lg:col-span-3">
         {/* 1. Study Circle (Connected Friends) */}
-        <div className="liquid-glass space-y-3 p-4 sm:p-5">
+        <div className="bento-card space-y-3 p-4 sm:p-5">
           <div className="flex items-center justify-between">
             <h4 className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-foreground">
               <Users className="h-3.5 w-3.5 text-emerald-400" />
@@ -714,7 +696,7 @@ export function CommunityFeed({}: Props) {
         </div>
 
         {/* 2. RAG Study Guidelines & Engine Specs */}
-        <div className="liquid-glass space-y-3 border-emerald-500/20 p-4 sm:p-5">
+        <div className="bento-card space-y-3 border-emerald-500/20 p-4 sm:p-5">
           <div className="flex items-center gap-2 font-mono text-xs font-bold text-emerald-500">
             <ShieldCheck className="h-4 w-4" />
             <span>Academic Verification</span>

@@ -9,7 +9,6 @@ import {
   XCircle,
   Briefcase,
   Target,
-  Sparkles,
   ArrowRight,
   RefreshCw,
   Code,
@@ -107,13 +106,13 @@ export default function PathfinderPage() {
 
         {/* Goal Selector Grid */}
         <div className="gsap-pathfinder space-y-3">
-          <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-            Select Your Target Career Role
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Target Role
           </p>
 
           {loadingGoals ? (
-            <Card className="bento-card flex items-center justify-center gap-3 rounded-2xl border-border/80 bg-card/85 p-8 text-center text-xs text-muted-foreground backdrop-blur-xl">
-              <RefreshCw className="h-4 w-4 animate-spin text-amber-500" />
+            <Card className="bento-card flex items-center justify-center gap-3 p-8 text-center text-xs text-muted-foreground">
+              <RefreshCw className="h-4 w-4 animate-spin" />
               <span>Loading career goals...</span>
             </Card>
           ) : (
@@ -127,30 +126,24 @@ export default function PathfinderPage() {
                       setSelectedGoalId(g.id);
                       void handleAnalyze(g.id);
                     }}
-                    className={`bento-card shadow-xs group relative overflow-hidden rounded-2xl border p-4 text-left backdrop-blur-xl transition-all sm:p-5 ${
-                      isSelected
-                        ? "border-amber-500/80 bg-amber-500/10 ring-1 ring-amber-500/30"
-                        : "border-border/80 bg-card/85 hover:border-primary/50"
+                    className={`bento-card group relative p-4 text-left transition-colors sm:p-5 ${
+                      isSelected ? "border-foreground/50 bg-muted/60" : "hover:border-foreground/25"
                     }`}
                     data-agent-target={`career-goal-${g.id}`}
                   >
-                    <div className="mb-2.5 flex items-center justify-between">
-                      <div
-                        className={`bento-icon-bounce rounded-xl border p-2 ${isSelected ? "border-amber-500/30 bg-amber-500/20 text-amber-500" : "border-primary/20 bg-primary/10 text-primary"}`}
-                      >
+                    <div className="mb-3 flex items-center justify-between">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/60 text-foreground">
                         <Briefcase className="h-4 w-4" />
                       </div>
-                      {isSelected && (
-                        <Sparkles className="h-3.5 w-3.5 animate-pulse text-amber-500" />
-                      )}
+                      {isSelected && <CheckCircle2 className="h-4 w-4 text-emerald-500" />}
                     </div>
-                    <h3 className="mb-1 text-xs font-bold text-foreground sm:text-sm">{g.title}</h3>
-                    <p className="line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+                    <h3 className="mb-1 text-sm font-semibold text-foreground">{g.title}</h3>
+                    <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                       {g.description}
                     </p>
-                    <div className="mt-3 flex items-center justify-between border-t border-border/40 pt-2.5 font-mono text-[10px] text-muted-foreground">
-                      <span>{g.required_skills.length} Required Skills</span>
-                      <ArrowRight className="h-3.5 w-3.5 text-foreground transition-transform group-hover:translate-x-1" />
+                    <div className="mt-3 flex items-center justify-between border-t border-border pt-2.5 text-[11px] tabular-nums text-muted-foreground">
+                      <span>{g.required_skills.length} required skills</span>
+                      <ArrowRight className="h-3.5 w-3.5 text-foreground transition-transform group-hover:translate-x-0.5" />
                     </div>
                   </button>
                 );
@@ -164,11 +157,11 @@ export default function PathfinderPage() {
           <div className="gsap-pathfinder py-2 text-center">
             <Button
               onClick={() => handleAnalyze()}
-              className="shadow-xs inline-flex items-center gap-2 rounded-xl px-6 py-2 text-xs font-bold"
+              className="inline-flex h-9 items-center gap-2 rounded-xl bg-foreground px-5 text-xs font-semibold text-background hover:opacity-90"
               data-agent-target="analyze-career-btn"
             >
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
               <span>Analyze Gap for {goals.find((g) => g.id === selectedGoalId)?.title}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           </div>
         )}
