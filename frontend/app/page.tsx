@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronRight, Layers, Search, ShieldCheck } from "lucide-react";
 
 import { SiteHeader } from "@/components/site-header";
@@ -17,11 +16,6 @@ import { useAuth } from "@/lib/auth-context";
 
 export default function Home() {
   const { user } = useAuth();
-  const router = useRouter();
-
-  const handlePrimaryCta = () => {
-    router.push(user ? "/dashboard" : "/login");
-  };
 
   return (
     <div className="relative min-h-screen bg-black text-foreground selection:bg-primary/30 selection:text-foreground">
@@ -64,20 +58,31 @@ export default function Home() {
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={handlePrimaryCta}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 sm:text-sm"
-                >
-                  <span>{user ? "Open Dashboard" : "Get Started"}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-                <Link
-                  href="/demo"
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-white/[0.12] sm:text-sm"
-                >
-                  <span>Try Live Demo</span>
-                </Link>
+                {user ? (
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 sm:text-sm"
+                  >
+                    <span>Open Dashboard</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                ) : (
+                  <>
+                    <Link
+                      href="/login?mode=signup"
+                      className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 sm:text-sm"
+                    >
+                      <span>Sign Up</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                    <Link
+                      href="/login"
+                      className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-white/[0.12] sm:text-sm"
+                    >
+                      <span>Login</span>
+                    </Link>
+                  </>
+                )}
               </div>
             </div>
           </AnimatedShaderCard>

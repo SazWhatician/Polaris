@@ -470,7 +470,7 @@ export function SiteHeader() {
       </div>
     </div>
   ) : (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-1">
       <button
         type="button"
         onClick={() => setTheme(isDark ? "light" : "dark")}
@@ -480,21 +480,6 @@ export function SiteHeader() {
       >
         {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
       </button>
-
-      <Link
-        href="/login"
-        className="hidden rounded-full px-2.5 py-1 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white dark:text-zinc-700 dark:hover:bg-zinc-300 dark:hover:text-zinc-950 sm:inline-flex"
-      >
-        Sign in
-      </Link>
-
-      <Link
-        href="/login?mode=signup"
-        className="inline-flex items-center gap-1 rounded-full bg-zinc-50 px-3 py-1 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:bg-zinc-800"
-      >
-        <span>Get started</span>
-        <ArrowUpRight className="h-3 w-3" />
-      </Link>
     </div>
   );
 
@@ -713,27 +698,26 @@ export function SiteHeader() {
                 );
               })}
 
+              <span aria-hidden="true" className="mx-1 h-4 w-px bg-zinc-800 dark:bg-zinc-300" />
+
               <Link
-                href="/demo"
-                aria-current={pathname === "/demo" ? "page" : undefined}
+                href="/login"
                 className={cn(
-                  "relative flex h-8 cursor-pointer select-none items-center gap-1.5 rounded-full px-3 text-xs font-medium outline-none transition-colors",
-                  pathname === "/demo"
-                    ? "font-semibold text-zinc-50 dark:text-zinc-950"
-                    : "text-zinc-400 hover:text-zinc-200 dark:text-zinc-600 dark:hover:text-zinc-900",
+                  "flex h-8 items-center rounded-full px-3 text-xs font-medium transition-colors",
+                  pathname === "/login"
+                    ? "bg-zinc-800 font-semibold text-zinc-50 dark:bg-zinc-300 dark:text-zinc-950"
+                    : "text-zinc-300 hover:bg-zinc-800/70 hover:text-white dark:text-zinc-700 dark:hover:bg-zinc-300/70 dark:hover:text-zinc-950",
                 )}
               >
-                {pathname === "/demo" && (
-                  <motion.span
-                    layoutId="notch-active-pill"
-                    className="absolute inset-0 rounded-full bg-zinc-800 dark:bg-zinc-300"
-                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                  />
-                )}
-                <span className="relative z-10 flex items-center gap-1.5">
-                  <Play className="size-3.5 shrink-0" />
-                  <span className="leading-none">Demo</span>
-                </span>
+                Login
+              </Link>
+
+              <Link
+                href="/login?mode=signup"
+                className="inline-flex h-7 items-center gap-1 rounded-full bg-zinc-50 px-3 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:bg-zinc-800"
+              >
+                <span>Sign up</span>
+                <ArrowUpRight className="h-3 w-3" />
               </Link>
             </div>
           )}
@@ -785,9 +769,7 @@ export function SiteHeader() {
               <>
                 <Compass className="size-3.5 shrink-0 text-zinc-400 dark:text-zinc-600" />
                 <span className="leading-none">
-                  {pathname === "/demo"
-                    ? "Demo"
-                    : LANDING_SECTIONS.find((s) => s.id === landingSection)?.label || "Overview"}
+                  {LANDING_SECTIONS.find((s) => s.id === landingSection)?.label || "Overview"}
                 </span>
               </>
             )}
@@ -871,7 +853,7 @@ export function SiteHeader() {
               </div>
             ) : (
               <div className="flex flex-col gap-1.5 pb-3 pt-1.5">
-                <div className="grid grid-cols-2 gap-1">
+                <div className="grid grid-cols-3 gap-1">
                   {LANDING_SECTIONS.map((item) => {
                     const Icon = item.icon;
                     const selected = pathname === "/" && landingSection === item.id;
@@ -881,7 +863,7 @@ export function SiteHeader() {
                         type="button"
                         onClick={() => scrollToLandingSection(item.id, item.targetId)}
                         className={cn(
-                          "flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors",
+                          "flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium transition-colors",
                           selected
                             ? "bg-zinc-800 font-semibold text-zinc-50 dark:bg-zinc-300 dark:text-zinc-950"
                             : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100 dark:text-zinc-600 dark:hover:bg-zinc-300/60 dark:hover:text-zinc-950",
@@ -892,14 +874,6 @@ export function SiteHeader() {
                       </button>
                     );
                   })}
-                  <Link
-                    href="/demo"
-                    onClick={() => setOpenMenu(null)}
-                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-100 dark:text-zinc-600 dark:hover:bg-zinc-300/60 dark:hover:text-zinc-950"
-                  >
-                    <Play className="size-3.5 shrink-0" />
-                    <span>Live Demo</span>
-                  </Link>
                 </div>
 
                 <div className="flex items-center gap-1.5 border-t border-zinc-800 pt-2 dark:border-zinc-300">
@@ -908,14 +882,14 @@ export function SiteHeader() {
                     onClick={() => setOpenMenu(null)}
                     className="flex flex-1 items-center justify-center rounded-xl bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-200 dark:bg-zinc-300/70 dark:text-zinc-900"
                   >
-                    Sign in
+                    Login
                   </Link>
                   <Link
                     href="/login?mode=signup"
                     onClick={() => setOpenMenu(null)}
                     className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50"
                   >
-                    <span>Get started</span>
+                    <span>Sign up</span>
                     <ArrowUpRight className="size-3" />
                   </Link>
                 </div>
