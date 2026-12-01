@@ -16,7 +16,6 @@ import {
   RotateCcw,
   CheckCircle2,
   Layers,
-  Command,
   CornerDownLeft,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +24,16 @@ import { pageController, type DOMActionStep } from "@/lib/page-agent/page-contro
 import { getStoredToken } from "@/lib/auth-session";
 import { virtualCursor } from "@/lib/page-agent/virtual-cursor";
 import { type InteractiveElementNode } from "@/lib/page-agent/dom-tree";
+import {
+  PHI,
+  INV_PHI,
+  buildSuperellipseClipPath,
+  quinticEase,
+  sampleMaurerRose,
+  samplePhyllotaxis,
+  stepSpringRK4,
+  type SpringState,
+} from "@/lib/page-agent/math-engine";
 import {
   addTodo,
   deleteTodo,
@@ -82,6 +91,255 @@ const SAMPLE_COMMANDS = [
 ];
 
 const SPEED_OPTIONS = [1, 2, 4] as const;
+
+type CoreMode = "idle" | "thinking" | "executing";
+
+/**
+ * Live Canvas2D Mathematical AI Core:
+ * Morphs a Maurer Rose (r = R sin(n*theta)) + Vogel Phyllotaxis nucleus
+ * across symmetry manifolds using RK4 spring transitions.
+ */
+function HarmonicAICore({ mode }: { mode: CoreMode }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const modeRef = useRef<CoreMode>(mode);
+  modeRef.current = mode;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const size = 36;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+
+    let nSpring: SpringState = { value: 6, velocity: 0 };
+    let dSpring: SpringState = { value: 71, velocity: 0 };
+    let phase = 0;
+    let lastTime = performance.now();
+    let rafId = 0;
+
+    const render = (now: number) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.032);
+      lastTime = now;
+
+      const currentMode = modeRef.current;
+      const targetN = currentMode === "thinking" ? 7 : currentMode === "executing" ? 8 : 6;
+      const targetD = currentMode === "thinking" ? 119 : currentMode === "executing" ? 47 : 71;
+      const angularSpeed =
+        currentMode === "thinking" ? 1.85 : currentMode === "executing" ? 1.25 : 0.36;
+
+      nSpring = stepSpringRK4(nSpring, targetN, 7, 0.85, dt);
+      dSpring = stepSpringRK4(dSpring, targetD, 5.5, 0.88, dt);
+      phase += dt * angularSpeed;
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+
+      const cx = size * 0.5;
+      const cy = size * 0.5;
+      const outerR = size * 0.44;
+
+      // Ambient radial intelligence aura
+      const grad = ctx.createRadialGradient(cx, cy, 1, cx, cy, outerR);
+      if (currentMode === "thinking") {
+        grad.addColorStop(0, "rgba(196, 181, 253, 0.42)");
+        grad.addColorStop(0.6, "rgba(59, 130, 246, 0.16)");
+        grad.addColorStop(1, "rgba(5, 8, 20, 0)");
+      } else if (currentMode === "executing") {
+        grad.addColorStop(0, "rgba(233, 200, 123, 0.42)");
+        grad.addColorStop(0.55, "rgba(125, 211, 252, 0.18)");
+        grad.addColorStop(1, "rgba(5, 8, 20, 0)");
+      } else {
+        grad.addColorStop(0, "rgba(125, 211, 252, 0.3)");
+        grad.addColorStop(0.65, "rgba(59, 130, 246, 0.1)");
+        grad.addColorStop(1, "rgba(5, 8, 20, 0)");
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Maurer Rose symmetry lattice
+      const rosePts = sampleMaurerRose(
+        cx,
+        cy,
+        outerR * 0.92,
+        nSpring.value,
+        dSpring.value,
+        phase * 0.35,
+        96,
+      );
+      ctx.beginPath();
+      for (let i = 0; i < rosePts.length; i++) {
+        const pt = rosePts[i];
+        if (!pt) continue;
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.strokeStyle =
+        currentMode === "thinking"
+          ? "rgba(196, 181, 253, 0.72)"
+          : currentMode === "executing"
+            ? "rgba(233, 200, 123, 0.78)"
+            : "rgba(125, 211, 252, 0.62)";
+      ctx.lineWidth = 0.75;
+      ctx.stroke();
+
+      // Golden-Ratio Inner Ring (radius = R * PHI^-1)
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR * INV_PHI, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(233, 200, 123, 0.38)";
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+
+      // Vogel Phyllotaxis Nucleus (13 Fibonacci seeds)
+      const seeds = samplePhyllotaxis(cx, cy, 13, outerR * 0.45, -phase * INV_PHI);
+      for (const seed of seeds) {
+        ctx.fillStyle =
+          seed.normalizedRadius < 0.55 ? "rgba(238, 244, 255, 0.92)" : "rgba(125, 211, 252, 0.72)";
+        ctx.beginPath();
+        ctx.arc(seed.x, seed.y, 1.05 - seed.normalizedRadius * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+      rafId = requestAnimationFrame(render);
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{ width: 36, height: 36 }}
+      className="shrink-0 rounded-xl border border-sky-300/20 bg-[#050814]/80 shadow-[inset_0_0_12px_rgba(59,130,246,0.2)]"
+    />
+  );
+}
+
+/**
+ * Interactive Phase-Space Background Constellation:
+ * Evaluates a Vogel Phyllotaxis harmonic lattice perturbed by an inverse-square
+ * pointer dipole field across the HUD chassis.
+ */
+function PhaseSpaceField({
+  mode,
+  pointerRef,
+}: {
+  mode: CoreMode;
+  pointerRef: React.MutableRefObject<{ x: number; y: number; active: boolean }>;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const modeRef = useRef<CoreMode>(mode);
+  modeRef.current = mode;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let rafId = 0;
+
+    const resize = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = parent.clientWidth;
+      height = parent.clientHeight;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    };
+
+    resize();
+    const ro = new ResizeObserver(resize);
+    if (canvas.parentElement) ro.observe(canvas.parentElement);
+
+    const draw = (now: number) => {
+      const t = now * 0.001;
+      const m = modeRef.current;
+      const speed = m === "thinking" ? 0.55 : m === "executing" ? 0.38 : 0.11;
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const cx = width * INV_PHI; // Focal point placed at exact Golden Section horizontally
+      const cy = height * (1 - INV_PHI);
+      const maxR = Math.hypot(width, height) * 0.58;
+
+      // Concentric Golden-Ratio Geometric Compass Rings (R, R*phi^-1, R*phi^-2)
+      ctx.strokeStyle = "rgba(147, 197, 253, 0.065)";
+      ctx.lineWidth = 0.75;
+      for (let k = 1; k <= 3; k++) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, maxR * Math.pow(INV_PHI, k), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Phyllotaxis constellation perturbed by inverse-square pointer field
+      const ptr = pointerRef.current;
+      const seeds = samplePhyllotaxis(cx, cy, 55, maxR * 0.85, t * speed);
+
+      for (let i = 0; i < seeds.length; i++) {
+        const s = seeds[i];
+        if (!s) continue;
+        let x = s.x;
+        let y = s.y;
+        let boost = 0;
+
+        if (ptr.active) {
+          const dx = x - ptr.x;
+          const dy = y - ptr.y;
+          const distSq = dx * dx + dy * dy + 900;
+          const force = 5200 / distSq;
+          x += dx * force * 0.09;
+          y += dy * force * 0.09;
+          boost = Math.min(1, force * 0.35);
+        }
+
+        const alpha = (0.14 + boost * 0.45) * (1 - s.normalizedRadius * 0.55);
+        ctx.fillStyle =
+          i % 5 === 0
+            ? `rgba(233, 200, 123, ${(alpha * 1.15).toFixed(3)})`
+            : `rgba(147, 197, 253, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, 1.1 + boost * 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Subtle Spectral Dipole Sheen following Pointer
+      if (ptr.active) {
+        const sheen = ctx.createRadialGradient(ptr.x, ptr.y, 0, ptr.x, ptr.y, 175);
+        sheen.addColorStop(0, "rgba(125, 211, 252, 0.11)");
+        sheen.addColorStop(0.45, "rgba(196, 181, 253, 0.045)");
+        sheen.addColorStop(1, "rgba(5, 8, 20, 0)");
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      ctx.restore();
+      rafId = requestAnimationFrame(draw);
+    };
+
+    rafId = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [pointerRef]);
+
+  return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full" />;
+}
 
 function applyTodoModifications(plan: TodoActionPlan): {
   created: TodoItem[];
@@ -257,7 +515,6 @@ export function AgentCopilot() {
   const router = useRouter();
   const pathname = usePathname();
 
-  // Lifecycle state for graceful aperture exit animation
   const [isOpen, setIsOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
 
@@ -276,26 +533,28 @@ export function AgentCopilot() {
   const [detectedNodes, setDetectedNodes] = useState<InteractiveElementNode[]>([]);
   const [actionStatus, setActionStatus] = useState<string | null>(null);
 
-  // Moveable / Draggable window state with inertia tilt
+  // Moveable HUD coordinates & inertia tilt
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [dragTilt, setDragTilt] = useState(0);
+
+  const cardRef = useRef<HTMLDivElement>(null);
+  const chassisRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const stopExecutionRef = useRef(false);
+  const isPausedRef = useRef(false);
   const lastDragXRef = useRef(0);
-  const dragStartRef = useRef<{
-    startX: number;
-    startY: number;
-    initialPosX: number;
-    initialPosY: number;
-  }>({
+  const pointerFieldRef = useRef({ x: 0, y: 0, active: false });
+  const dragStartRef = useRef({
     startX: 0,
     startY: 0,
     initialPosX: 0,
     initialPosY: 0,
   });
 
-  const cardRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const stopExecutionRef = useRef(false);
+  useEffect(() => {
+    isPausedRef.current = isPaused;
+  }, [isPaused]);
 
   const refreshDomScan = useCallback(() => {
     if (typeof window === "undefined") return;
@@ -303,22 +562,72 @@ export function AgentCopilot() {
     setDetectedNodes(nodes);
   }, []);
 
+  /**
+   * Drives the Lamé Superellipse Manifold reveal/collapse directly via rAF
+   * so clip-path morphs smoothly from diamond singularity (p=1) -> circle (p=2) -> frame (p=14).
+   */
+  const runSuperellipseTransition = useCallback(
+    (direction: "open" | "close", onDone?: () => void) => {
+      const el = chassisRef.current;
+      if (!el) {
+        onDone?.();
+        return;
+      }
+
+      const duration = direction === "open" ? Math.round(330 * PHI) : 260;
+      const startTime = performance.now();
+
+      const tick = (now: number) => {
+        const raw = Math.min(1, (now - startTime) / duration);
+        const progress = direction === "open" ? raw : 1 - raw;
+        const s = quinticEase(progress);
+
+        el.style.clipPath = buildSuperellipseClipPath(progress, 56);
+        el.style.opacity = `${Math.min(1, s * 1.35).toFixed(3)}`;
+        el.style.transform = `translate3d(0, ${((1 - s) * 18).toFixed(2)}px, 0) scale(${(
+          0.92 +
+          0.08 * s
+        ).toFixed(4)})`;
+
+        if (raw < 1) {
+          requestAnimationFrame(tick);
+        } else {
+          if (direction === "open") {
+            el.style.clipPath = "none";
+            el.style.opacity = "1";
+            el.style.transform = "";
+          }
+          onDone?.();
+        }
+      };
+
+      requestAnimationFrame(tick);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (isOpen && !isClosing) {
+      runSuperellipseTransition("open");
+    }
+  }, [isOpen, isClosing, runSuperellipseTransition]);
+
   const openHud = useCallback(() => {
     setIsClosing(false);
     setIsOpen(true);
     refreshDomScan();
-    setTimeout(() => inputRef.current?.focus(), 90);
+    setTimeout(() => inputRef.current?.focus(), 140);
   }, [refreshDomScan]);
 
   const closeHud = useCallback(() => {
     if (!isOpen || isClosing) return;
     setIsClosing(true);
     virtualCursor.hide();
-    setTimeout(() => {
+    runSuperellipseTransition("close", () => {
       setIsOpen(false);
       setIsClosing(false);
-    }, 210);
-  }, [isOpen, isClosing]);
+    });
+  }, [isOpen, isClosing, runSuperellipseTransition]);
 
   useEffect(() => {
     refreshDomScan();
@@ -353,7 +662,7 @@ export function AgentCopilot() {
     return () => window.removeEventListener("keydown", handleKeyDown, { capture: true });
   }, [isOpen, isClosing, executing, openHud, closeHud]);
 
-  // Pointer dragging handlers with subtle physical inertia tilt
+  // Dragging with subtle aerodynamic tilt
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     if (
@@ -392,7 +701,7 @@ export function AgentCopilot() {
     const velocityX = e.clientX - lastDragXRef.current;
     lastDragXRef.current = e.clientX;
 
-    const cardWidth = cardRef.current?.offsetWidth || 580;
+    const cardWidth = cardRef.current?.offsetWidth || 600;
     const cardHeight = cardRef.current?.offsetHeight || 380;
 
     const newX = Math.max(
@@ -404,7 +713,7 @@ export function AgentCopilot() {
       Math.min(window.innerHeight - cardHeight - 12, dragStartRef.current.initialPosY + deltaY),
     );
 
-    setDragTilt(Math.max(-1.4, Math.min(1.4, velocityX * 0.08)));
+    setDragTilt(Math.max(-1.6, Math.min(1.6, velocityX * 0.08)));
     setPosition({ x: newX, y: newY });
   };
 
@@ -420,6 +729,20 @@ export function AgentCopilot() {
     }
   };
 
+  const handleChassisPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = chassisRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    pointerFieldRef.current = {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      active: true,
+    };
+  };
+
+  const handleChassisPointerLeave = () => {
+    pointerFieldRef.current.active = false;
+  };
+
   const resetPosition = () => {
     setPosition(null);
     setDragTilt(0);
@@ -427,14 +750,15 @@ export function AgentCopilot() {
 
   const handleStopExecution = () => {
     stopExecutionRef.current = true;
+    isPausedRef.current = false;
     setExecuting(false);
     setIsPaused(false);
     setIsThinking(false);
     virtualCursor.hide();
     setCurrentStepIndex(null);
     setCurrentStepDesc(null);
-    setActionStatus("Sequence aborted.");
-    toast.info("Agent sequence aborted");
+    setActionStatus("Execution vector terminated.");
+    toast.info("Agent execution stopped");
   };
 
   // Autonomous Multi-Step DOM Execution Engine
@@ -443,6 +767,7 @@ export function AgentCopilot() {
 
     setExecuting(true);
     setIsPaused(false);
+    isPausedRef.current = false;
     stopExecutionRef.current = false;
     setTotalStepsCount(steps.length);
     virtualCursor.show();
@@ -450,8 +775,8 @@ export function AgentCopilot() {
     for (let i = 0; i < steps.length; i++) {
       if (stopExecutionRef.current) break;
 
-      while (isPaused && !stopExecutionRef.current) {
-        await new Promise((r) => setTimeout(r, 150));
+      while (isPausedRef.current && !stopExecutionRef.current) {
+        await new Promise((r) => setTimeout(r, 140));
       }
 
       const step = steps[i];
@@ -459,16 +784,18 @@ export function AgentCopilot() {
 
       setCurrentStepIndex(i + 1);
       setCurrentStepDesc(step.description);
-      setActionStatus(`0${i + 1}/0${steps.length} · ${step.description}`);
+      setActionStatus(
+        `${String(i + 1).padStart(2, "0")}/${String(steps.length).padStart(2, "0")} · ${step.description}`,
+      );
 
-      const stepDelay = Math.max(180, 540 / speedMultiplier);
+      const stepDelay = Math.max(180, 520 / speedMultiplier);
 
       if (step.actionType === "navigate" && step.targetRoute) {
-        virtualCursor.setBadge(`ROUTE → ${step.targetRoute}`);
+        virtualCursor.setBadge(`NAV → ${step.targetRoute}`);
 
         if (pathname !== step.targetRoute) {
           router.push(step.targetRoute as Parameters<typeof router.push>[0]);
-          await new Promise((r) => setTimeout(r, Math.max(480, 920 / speedMultiplier)));
+          await new Promise((r) => setTimeout(r, Math.max(460, 900 / speedMultiplier)));
           pageController.scan();
         }
         await new Promise((r) => setTimeout(r, stepDelay));
@@ -482,7 +809,7 @@ export function AgentCopilot() {
 
           if (step.targetRoute && pathname !== step.targetRoute) {
             router.push(step.targetRoute as Parameters<typeof router.push>[0]);
-            await new Promise((r) => setTimeout(r, Math.max(480, 920 / speedMultiplier)));
+            await new Promise((r) => setTimeout(r, Math.max(460, 900 / speedMultiplier)));
             pageController.scan();
           }
           await new Promise((r) => setTimeout(r, stepDelay));
@@ -501,13 +828,13 @@ export function AgentCopilot() {
         await pageController.scrollPage("down", 400);
         await new Promise((r) => setTimeout(r, stepDelay));
       } else if (step.actionType === "wait") {
-        await new Promise((r) => setTimeout(r, 550));
+        await new Promise((r) => setTimeout(r, 540));
       }
     }
 
     if (!stopExecutionRef.current) {
-      setActionStatus("Sequence executed cleanly.");
-      toast.success("Autonomous sequence complete");
+      setActionStatus("Phase-space sequence converged.");
+      toast.success("Autonomous action completed");
     }
 
     setExecuting(false);
@@ -533,7 +860,7 @@ export function AgentCopilot() {
     setCurrentStepDesc(null);
     setTotalStepsCount(null);
     stopExecutionRef.current = false;
-    setActionStatus("Synthesizing DOM graph & intent...");
+    setActionStatus("Resolving DOM topology & semantic graph...");
 
     try {
       const token = getStoredToken();
@@ -571,8 +898,7 @@ export function AgentCopilot() {
       setIsThinking(false);
 
       if (data.thought) {
-        const parsed = parseReasoningPhases(data.thought);
-        setReasoningPhases(parsed);
+        setReasoningPhases(parseReasoningPhases(data.thought));
       }
 
       if (
@@ -597,12 +923,12 @@ export function AgentCopilot() {
       if (data.steps && data.steps.length > 0) {
         await executeAutonomousSequence(data.steps);
       } else {
-        setActionStatus("State updated.");
+        setActionStatus("State synchronized.");
       }
     } catch (err: unknown) {
       setIsThinking(false);
       const errMsg = err instanceof Error ? err.message : String(err);
-      setActionStatus(`Local fallback: ${errMsg}`);
+      setActionStatus(`Local heuristic fallback: ${errMsg}`);
 
       const qLower = query.toLowerCase();
 
@@ -740,18 +1066,23 @@ export function AgentCopilot() {
   };
 
   const handleTestElementClick = async (node: InteractiveElementNode) => {
-    setActionStatus(`Actuating #${node.index} <${node.tagName}>`);
+    setActionStatus(`Actuating node #${node.index} <${node.tagName}>`);
     await pageController.clickElementWithCursor(node.element, { speedMultiplier });
-    setActionStatus(`Actuation complete.`);
+    setActionStatus(`Node #${node.index} actuated.`);
   };
 
   if (!isOpen) return null;
 
+  const coreMode: CoreMode = isThinking ? "thinking" : executing ? "executing" : "idle";
   const speedIndex = SPEED_OPTIONS.indexOf(speedMultiplier);
   const progressPercent =
     executing && totalStepsCount && currentStepIndex
       ? Math.min(100, Math.round((currentStepIndex / totalStepsCount) * 100))
       : 0;
+
+  // Golden-ratio geometric stagger delays: 60ms, 157ms, 217ms
+  const phiDelay = (band: number) =>
+    `${Math.round(60 + band * 97 * Math.pow(INV_PHI, band - 1))}ms`;
 
   return (
     <div
@@ -764,72 +1095,72 @@ export function AgentCopilot() {
         isDragging ? "cursor-grabbing" : "transition-[left,top] duration-300 ease-out",
       )}
     >
-      {/* Inner Aperture Chassis (Isolates Reveal & Tilt Transforms from Positioning) */}
+      {/* Inner Lamé Superellipse Chassis */}
       <div
+        ref={chassisRef}
+        onPointerMove={handleChassisPointerMove}
+        onPointerLeave={handleChassisPointerLeave}
         style={{
           transform: isDragging ? `rotate(${dragTilt}deg) scale(1.008)` : undefined,
-          transition: isDragging
-            ? "transform 80ms linear"
-            : "transform 280ms var(--polaris-spring)",
+          transition: isDragging ? "transform 75ms linear" : "transform 280ms var(--ai-spring)",
         }}
         className={cn(
-          "relative flex w-[588px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl",
-          "bg-[#0b0c0f]/92 border border-white/[0.12] text-zinc-100",
-          "shadow-[0_28px_70px_-12px_rgba(0,0,0,0.8),0_0_0_1px_rgba(0,0,0,0.6),inset_0_1px_0_0_rgba(255,255,255,0.09)]",
+          "relative flex w-[600px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[20px]",
+          "border border-sky-300/[0.16] bg-[#050814]/[0.90] text-slate-100",
+          "shadow-[0_30px_80px_-14px_rgba(2,6,23,0.9),0_0_40px_-12px_rgba(59,130,246,0.28),inset_0_1px_0_0_rgba(238,244,255,0.14)]",
           "backdrop-blur-2xl backdrop-saturate-150",
-          isClosing ? "polaris-hud-aperture-exit" : "polaris-hud-aperture-enter",
         )}
       >
-        {/* One-Shot Specular Light Sweep Across Top Edge */}
-        <div className="polaris-specular-line" />
+        {/* Interactive Phyllotaxis & Dipole Background Field */}
+        <PhaseSpaceField mode={coreMode} pointerRef={pointerFieldRef} />
 
-        {/* Live Telemetry Progress Hairline */}
+        {/* Prismatic Refraction Top Border */}
+        <div className="polaris-prismatic-edge" />
+
+        {/* Harmonic Step Progress Vector */}
         {(executing || isThinking) && (
-          <div className="absolute inset-x-0 top-0 z-20 h-[1.5px] overflow-hidden bg-white/[0.04]">
+          <div className="absolute inset-x-0 top-0 z-20 h-[2px] overflow-hidden bg-sky-400/10">
             <div
               style={{
-                width: isThinking ? "38%" : `${progressPercent}%`,
+                width: isThinking ? "38.2%" : `${progressPercent}%`,
               }}
               className={cn(
-                "h-full bg-gradient-to-r from-amber-500/40 via-amber-400 to-amber-200 transition-all duration-300 ease-out",
+                "h-full bg-gradient-to-r from-blue-500 via-sky-300 to-[#e9c87b] transition-all duration-300 ease-out",
                 isThinking && "animate-pulse",
               )}
             />
           </div>
         )}
 
-        {/* Draggable Instrument Header */}
+        {/* Draggable Celestial Header */}
         <div
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          style={{ ["--stagger" as string]: 0 }}
-          className="polaris-stagger-item relative flex cursor-grab select-none items-center justify-between gap-3 border-b border-white/[0.08] bg-white/[0.02] px-4 py-3 active:cursor-grabbing"
+          style={{ ["--phi-delay" as string]: "40ms" }}
+          className="polaris-phi-band relative z-10 flex cursor-grab select-none items-center justify-between gap-3 border-b border-sky-200/[0.09] bg-sky-950/[0.22] px-4 py-3 active:cursor-grabbing"
         >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-zinc-600 transition-colors hover:text-zinc-400" />
+          <div className="flex min-w-0 items-center gap-3">
+            <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-slate-600 transition-colors hover:text-sky-300" />
 
-            {/* Precision Optical Aperture Emblem */}
-            <div className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-zinc-900/90 shadow-inner">
-              <Command className="h-3.5 w-3.5 text-zinc-200" />
-              <span
-                className={cn(
-                  "absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full ring-2 ring-[#0b0c0f] transition-colors duration-300",
-                  executing || isThinking ? "bg-amber-400 shadow-[0_0_8px_#f59e0b]" : "bg-zinc-600",
-                )}
-              />
-            </div>
+            {/* Real-Time Mathematical Maurer Rose + Phyllotaxis Core */}
+            <HarmonicAICore mode={coreMode} />
 
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[12px] font-medium tracking-tight text-zinc-100">
+                <span className="bg-gradient-to-r from-slate-50 via-sky-200 to-indigo-200 bg-clip-text text-[13px] font-semibold tracking-tight text-transparent">
                   PolarAssist
                 </span>
-                <span className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-widest text-zinc-400">
-                  DOM · {detectedNodes.length}
+                <span className="rounded-md border border-[#e9c87b]/25 bg-[#e9c87b]/[0.07] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-widest text-[#e9c87b]">
+                  Φ · {detectedNodes.length} NODES
                 </span>
+                {coreMode !== "idle" && (
+                  <span className="font-mono text-[9px] uppercase tracking-widest text-sky-300">
+                    {coreMode === "thinking" ? "D₇ SOLVING" : "D₈ ACTUATING"}
+                  </span>
+                )}
               </div>
-              <p className="mt-0.5 truncate font-mono text-[10px] tracking-tight text-zinc-500">
+              <p className="mt-0.5 truncate font-mono text-[10px] tracking-tight text-slate-400">
                 {pathname}
               </p>
             </div>
@@ -839,7 +1170,7 @@ export function AgentCopilot() {
             {position && (
               <button
                 onClick={resetPosition}
-                className="rounded-lg border border-transparent p-1.5 text-zinc-500 transition-all hover:border-white/[0.08] hover:bg-white/[0.05] hover:text-zinc-200"
+                className="rounded-lg border border-transparent p-1.5 text-slate-400 transition-all hover:border-sky-300/20 hover:bg-sky-400/10 hover:text-sky-200"
                 title="Recenter HUD"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -847,13 +1178,13 @@ export function AgentCopilot() {
             )}
 
             {/* Magnetic Sliding Speed Selector */}
-            <div className="relative grid grid-cols-3 rounded-lg border border-white/[0.08] bg-black/40 p-0.5 font-mono text-[10px]">
+            <div className="relative grid grid-cols-3 rounded-lg border border-sky-200/[0.12] bg-[#040712]/70 p-0.5 font-mono text-[10px]">
               <div
                 style={{
                   transform: `translateX(${speedIndex * 100}%)`,
-                  transition: "transform 260ms var(--polaris-spring)",
+                  transition: "transform 280ms var(--ai-spring)",
                 }}
-                className="pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-md border border-white/[0.12] bg-zinc-800/90 shadow-sm"
+                className="pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-md border border-sky-300/30 bg-gradient-to-b from-blue-500/25 to-indigo-500/20 shadow-[0_0_12px_rgba(59,130,246,0.25)]"
               />
               {SPEED_OPTIONS.map((rate) => (
                 <button
@@ -862,10 +1193,10 @@ export function AgentCopilot() {
                   className={cn(
                     "relative z-10 px-2 py-0.5 text-center transition-colors duration-150",
                     speedMultiplier === rate
-                      ? "font-semibold text-amber-400"
-                      : "text-zinc-500 hover:text-zinc-300",
+                      ? "font-semibold text-sky-200"
+                      : "text-slate-500 hover:text-slate-200",
                   )}
-                  title={`Execution Speed ${rate}x`}
+                  title={`Execution Velocity ${rate}x`}
                 >
                   {rate}x
                 </button>
@@ -878,10 +1209,10 @@ export function AgentCopilot() {
               className={cn(
                 "rounded-lg border p-1.5 transition-all duration-150",
                 showInspector
-                  ? "border-amber-500/30 bg-amber-500/10 text-amber-400"
-                  : "border-transparent text-zinc-500 hover:border-white/[0.08] hover:bg-white/[0.05] hover:text-zinc-200",
+                  ? "border-sky-300/35 bg-sky-400/15 text-sky-200 shadow-[0_0_12px_rgba(125,211,252,0.2)]"
+                  : "border-transparent text-slate-400 hover:border-sky-300/20 hover:bg-sky-400/10 hover:text-sky-200",
               )}
-              title="Inspect Interactive Nodes"
+              title="Inspect DOM Manifold"
             >
               <Eye className="h-3.5 w-3.5" />
             </button>
@@ -889,7 +1220,7 @@ export function AgentCopilot() {
             {/* Close HUD */}
             <button
               onClick={closeHud}
-              className="rounded-lg border border-transparent p-1.5 text-zinc-500 transition-all hover:border-white/[0.08] hover:bg-white/[0.05] hover:text-zinc-200"
+              className="rounded-lg border border-transparent p-1.5 text-slate-400 transition-all hover:border-sky-300/20 hover:bg-sky-400/10 hover:text-sky-200"
               title="Close (Esc)"
             >
               <X className="h-3.5 w-3.5" />
@@ -898,34 +1229,37 @@ export function AgentCopilot() {
         </div>
 
         {/* Active Step Execution Strip */}
-        <div className="polaris-accordion-grid" data-open={Boolean(executing && totalStepsCount)}>
+        <div
+          className="polaris-accordion-grid relative z-10"
+          data-open={Boolean(executing && totalStepsCount)}
+        >
           <div className="polaris-accordion-inner">
-            <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] bg-amber-500/[0.05] px-4 py-2 text-xs">
+            <div className="flex items-center justify-between gap-3 border-b border-sky-200/[0.09] bg-blue-500/[0.08] px-4 py-2 text-xs">
               <div className="flex min-w-0 items-center gap-2.5">
-                <MousePointer className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                <span className="font-mono text-[10px] tabular-nums text-amber-400/90">
+                <MousePointer className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+                <span className="font-mono text-[10px] tabular-nums text-[#e9c87b]">
                   {String(currentStepIndex || 1).padStart(2, "0")}/
                   {String(totalStepsCount || 1).padStart(2, "0")}
                 </span>
-                <span className="truncate text-[11.5px] font-medium text-zinc-200">
-                  {currentStepDesc || "Executing sequence"}
+                <span className="truncate text-[11.5px] font-medium text-slate-100">
+                  {currentStepDesc || "Executing geodesic vector"}
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1" data-no-drag="true">
                 <button
                   onClick={() => setIsPaused(!isPaused)}
-                  className="rounded-md border border-white/[0.1] bg-zinc-900 p-1.5 text-zinc-200 transition-colors hover:bg-zinc-800"
+                  className="rounded-md border border-sky-300/20 bg-slate-900/80 p-1.5 text-sky-200 transition-colors hover:bg-sky-400/15"
                   title={isPaused ? "Resume" : "Pause"}
                 >
                   {isPaused ? (
                     <Play className="h-3 w-3 text-emerald-400" />
                   ) : (
-                    <Pause className="h-3 w-3 text-amber-400" />
+                    <Pause className="h-3 w-3 text-[#e9c87b]" />
                   )}
                 </button>
                 <button
                   onClick={handleStopExecution}
-                  className="rounded-md border border-rose-500/25 bg-rose-500/10 p-1.5 text-rose-400 transition-colors hover:bg-rose-500/20"
+                  className="rounded-md border border-rose-400/30 bg-rose-500/15 p-1.5 text-rose-300 transition-colors hover:bg-rose-500/25"
                   title="Abort Sequence"
                 >
                   <Square className="h-3 w-3" />
@@ -937,36 +1271,36 @@ export function AgentCopilot() {
 
         {/* Reasoning & Plan Telemetry Drawer */}
         <div
-          className="polaris-accordion-grid"
+          className="polaris-accordion-grid relative z-10"
           data-open={Boolean(isThinking || reasoningPhases || aiPlanSummary)}
         >
           <div className="polaris-accordion-inner">
-            <div className="max-h-[210px] space-y-2.5 overflow-y-auto border-b border-white/[0.08] bg-black/25 p-4">
+            <div className="max-h-[215px] space-y-2.5 overflow-y-auto border-b border-sky-200/[0.09] bg-[#040611]/60 p-4">
               {isThinking && (
-                <div className="flex items-center gap-2.5 font-mono text-[11px] text-zinc-400">
-                  <span className="inline-block h-1.5 w-1.5 animate-ping rounded-full bg-amber-400" />
-                  <span>Mapping DOM topology & action graph...</span>
+                <div className="flex items-center gap-2.5 font-mono text-[11px] text-sky-200/90">
+                  <span className="inline-block h-1.5 w-1.5 animate-ping rounded-full bg-violet-300" />
+                  <span>Synthesizing DOM graph & harmonic plan...</span>
                 </div>
               )}
 
               {aiPlanSummary && !isThinking && (
-                <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
-                  <span className="block font-mono text-[9.5px] uppercase tracking-widest text-amber-400/85">
-                    Action Directive
+                <div className="rounded-xl border border-sky-300/15 bg-sky-950/25 p-3">
+                  <span className="block font-mono text-[9.5px] uppercase tracking-widest text-[#e9c87b]">
+                    Synthesized Trajectory
                   </span>
-                  <p className="mt-1 text-xs leading-relaxed text-zinc-200">{aiPlanSummary}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-100">{aiPlanSummary}</p>
                 </div>
               )}
 
               {reasoningPhases && (
-                <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-black/35 text-[11px]">
+                <div className="overflow-hidden rounded-xl border border-sky-200/[0.1] bg-[#03050f]/75 text-[11px]">
                   <button
                     onClick={() => setShowThinkingDetails(!showThinkingDetails)}
-                    className="flex w-full items-center justify-between px-3 py-2 font-mono text-[10.5px] text-zinc-400 transition-colors hover:bg-white/[0.03] hover:text-zinc-200"
+                    className="flex w-full items-center justify-between px-3 py-2 font-mono text-[10.5px] text-slate-300 transition-colors hover:bg-sky-400/[0.06] hover:text-sky-200"
                   >
                     <span className="flex items-center gap-1.5">
-                      <Terminal className="h-3 w-3 text-zinc-500" />
-                      <span>TELEMETRY TRACE</span>
+                      <Terminal className="h-3 w-3 text-sky-300/80" />
+                      <span>COGNITIVE TRACE</span>
                     </span>
                     <ChevronDown
                       className={cn(
@@ -978,37 +1312,37 @@ export function AgentCopilot() {
 
                   <div className="polaris-accordion-grid" data-open={showThinkingDetails}>
                     <div className="polaris-accordion-inner">
-                      <div className="select-text space-y-2 border-t border-white/[0.06] p-3 font-mono text-[10.5px] leading-relaxed text-zinc-400">
+                      <div className="select-text space-y-2 border-t border-sky-200/[0.08] p-3 font-mono text-[10.5px] leading-relaxed text-slate-300/85">
                         {reasoningPhases.perception && (
                           <div>
-                            <span className="text-[9.5px] uppercase tracking-wider text-zinc-300">
+                            <span className="text-[9.5px] uppercase tracking-wider text-sky-300">
                               01 · Perception
                             </span>
-                            <p className="mt-0.5 text-zinc-400">{reasoningPhases.perception}</p>
+                            <p className="mt-0.5 text-slate-400">{reasoningPhases.perception}</p>
                           </div>
                         )}
                         {reasoningPhases.intent && (
                           <div>
-                            <span className="text-[9.5px] uppercase tracking-wider text-zinc-300">
+                            <span className="text-[9.5px] uppercase tracking-wider text-violet-300">
                               02 · Intent
                             </span>
-                            <p className="mt-0.5 text-zinc-400">{reasoningPhases.intent}</p>
+                            <p className="mt-0.5 text-slate-400">{reasoningPhases.intent}</p>
                           </div>
                         )}
                         {reasoningPhases.plan && (
                           <div>
-                            <span className="text-[9.5px] uppercase tracking-wider text-zinc-300">
+                            <span className="text-[9.5px] uppercase tracking-wider text-[#e9c87b]">
                               03 · Execution Plan
                             </span>
-                            <p className="mt-0.5 text-zinc-400">{reasoningPhases.plan}</p>
+                            <p className="mt-0.5 text-slate-400">{reasoningPhases.plan}</p>
                           </div>
                         )}
                         {reasoningPhases.verify && (
                           <div>
-                            <span className="text-[9.5px] uppercase tracking-wider text-zinc-300">
+                            <span className="text-[9.5px] uppercase tracking-wider text-emerald-300">
                               04 · Verification
                             </span>
-                            <p className="mt-0.5 text-zinc-400">{reasoningPhases.verify}</p>
+                            <p className="mt-0.5 text-slate-400">{reasoningPhases.verify}</p>
                           </div>
                         )}
                         {!reasoningPhases.perception &&
@@ -1024,17 +1358,17 @@ export function AgentCopilot() {
         </div>
 
         {/* DOM Node Inspector Drawer */}
-        <div className="polaris-accordion-grid" data-open={showInspector}>
+        <div className="polaris-accordion-grid relative z-10" data-open={showInspector}>
           <div className="polaris-accordion-inner">
-            <div className="max-h-[180px] space-y-1.5 overflow-y-auto border-b border-white/[0.08] bg-black/30 p-3.5 font-mono text-[10px]">
-              <div className="flex items-center justify-between border-b border-white/[0.06] pb-1.5 text-zinc-400">
+            <div className="max-h-[180px] space-y-1.5 overflow-y-auto border-b border-sky-200/[0.09] bg-[#030612]/75 p-3.5 font-mono text-[10px]">
+              <div className="flex items-center justify-between border-b border-sky-200/[0.08] pb-1.5 text-slate-400">
                 <span className="flex items-center gap-1.5">
-                  <Layers className="h-3 w-3 text-amber-400/80" />
-                  <span>ACTIVE NODES ({detectedNodes.length})</span>
+                  <Layers className="h-3 w-3 text-sky-300" />
+                  <span>INTERACTIVE MANIFOLD ({detectedNodes.length})</span>
                 </span>
                 <button
                   onClick={refreshDomScan}
-                  className="text-[10px] text-zinc-300 transition-colors hover:text-amber-400"
+                  className="text-[10px] text-sky-300 transition-colors hover:text-[#e9c87b]"
                 >
                   RESCAN
                 </button>
@@ -1042,24 +1376,24 @@ export function AgentCopilot() {
               {detectedNodes.slice(0, 15).map((node) => (
                 <div
                   key={node.index}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 transition-colors hover:border-white/[0.12]"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-sky-200/[0.08] bg-sky-950/[0.18] px-2.5 py-1.5 transition-colors hover:border-sky-300/25"
                 >
                   <div className="min-w-0 truncate">
-                    <span className="mr-1.5 text-amber-400/90">
+                    <span className="mr-1.5 text-[#e9c87b]">
                       #{String(node.index).padStart(2, "0")}
                     </span>
-                    <span className="mr-1.5 text-zinc-500">&lt;{node.tagName}&gt;</span>
+                    <span className="mr-1.5 text-sky-300/70">&lt;{node.tagName}&gt;</span>
                     {node.dataAgentTarget && (
-                      <span className="mr-1.5 text-zinc-200">[{node.dataAgentTarget}]</span>
+                      <span className="mr-1.5 text-slate-100">[{node.dataAgentTarget}]</span>
                     )}
-                    <span className="truncate text-zinc-400">{node.text || node.selector}</span>
+                    <span className="truncate text-slate-400">{node.text || node.selector}</span>
                   </div>
                   <button
                     onClick={() => handleTestElementClick(node)}
                     disabled={executing}
-                    className="shrink-0 rounded border border-white/[0.1] bg-zinc-900 px-2 py-0.5 text-[9.5px] font-medium text-zinc-200 transition-all hover:border-amber-400/40 hover:text-amber-300 active:scale-95 disabled:opacity-40"
+                    className="shrink-0 rounded border border-sky-300/20 bg-sky-500/10 px-2 py-0.5 text-[9.5px] font-medium text-sky-200 transition-all hover:border-[#e9c87b]/50 hover:text-[#e9c87b] active:scale-95 disabled:opacity-40"
                   >
-                    Trigger
+                    Actuate
                   </button>
                 </div>
               ))}
@@ -1070,8 +1404,8 @@ export function AgentCopilot() {
         {/* Indexed Command Presets */}
         {!executing && !isThinking && (
           <div
-            style={{ ["--stagger" as string]: 1 }}
-            className="polaris-stagger-item grid grid-cols-1 gap-1.5 px-4 pt-3 sm:grid-cols-2"
+            style={{ ["--phi-delay" as string]: phiDelay(1) }}
+            className="polaris-phi-band relative z-10 grid grid-cols-1 gap-1.5 px-4 pt-3 sm:grid-cols-2"
           >
             {SAMPLE_COMMANDS.map((cmd) => (
               <button
@@ -1080,24 +1414,27 @@ export function AgentCopilot() {
                   setInputTask(cmd.prompt);
                   handleRunTask(cmd.prompt);
                 }}
-                className="group flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-left transition-all duration-150 hover:border-white/[0.16] hover:bg-white/[0.045] active:scale-[0.99]"
+                className="group flex items-center justify-between gap-2 rounded-xl border border-sky-200/[0.08] bg-sky-950/[0.18] px-3 py-2 text-left transition-all duration-150 hover:border-sky-300/30 hover:bg-sky-500/[0.1] active:scale-[0.99]"
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="font-mono text-[9.5px] text-zinc-500 transition-colors group-hover:text-amber-400">
+                  <span className="font-mono text-[9.5px] text-slate-500 transition-colors group-hover:text-[#e9c87b]">
                     {cmd.index}
                   </span>
-                  <span className="truncate text-[11.5px] font-medium text-zinc-300 transition-colors group-hover:text-zinc-100">
+                  <span className="truncate text-[11.5px] font-medium text-slate-300 transition-colors group-hover:text-white">
                     {cmd.title}
                   </span>
                 </div>
-                <CornerDownLeft className="h-3 w-3 shrink-0 text-zinc-600 opacity-0 transition-all group-hover:translate-x-0 group-hover:text-amber-400 group-hover:opacity-100" />
+                <CornerDownLeft className="h-3 w-3 shrink-0 text-sky-300 opacity-0 transition-all group-hover:opacity-100" />
               </button>
             ))}
           </div>
         )}
 
         {/* Primary Command Input */}
-        <div style={{ ["--stagger" as string]: 2 }} className="polaris-stagger-item p-3.5">
+        <div
+          style={{ ["--phi-delay" as string]: phiDelay(2) }}
+          className="polaris-phi-band relative z-10 p-3.5"
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -1108,19 +1445,19 @@ export function AgentCopilot() {
             className="flex items-center gap-2"
           >
             <div className="relative flex-1">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-xs text-amber-400/90">
-                ›
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-xs text-sky-300">
+                φ›
               </span>
               <input
                 ref={inputRef}
                 type="text"
                 value={inputTask}
                 onChange={(e) => setInputTask(e.target.value)}
-                placeholder="Direct PolarAssist across routes, DOM controls, or tasks..."
+                placeholder="Direct PolarAssist across routes, DOM targets, or tasks..."
                 disabled={executing || isThinking}
-                className="w-full rounded-xl border border-white/[0.1] bg-black/45 py-2.5 pl-8 pr-16 text-xs text-zinc-100 transition-all placeholder:text-zinc-500 focus:border-amber-400/45 focus:bg-black/65 focus:outline-none focus:ring-2 focus:ring-amber-400/10 disabled:opacity-50"
+                className="w-full rounded-xl border border-sky-200/[0.14] bg-[#030612]/80 py-2.5 pl-9 pr-16 text-xs text-slate-100 transition-all placeholder:text-slate-500 focus:border-sky-300/50 focus:bg-[#040819] focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50"
               />
-              <kbd className="absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9.5px] text-zinc-500 sm:inline-flex">
+              <kbd className="absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded border border-sky-200/[0.12] bg-sky-950/40 px-1.5 py-0.5 font-mono text-[9.5px] text-slate-400 sm:inline-flex">
                 ⌘K
               </kbd>
             </div>
@@ -1128,16 +1465,16 @@ export function AgentCopilot() {
             <button
               type="submit"
               disabled={executing || isThinking || !inputTask.trim()}
-              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-zinc-100 px-4 py-2.5 text-xs font-semibold text-zinc-950 shadow-[0_1px_12px_rgba(255,255,255,0.12)] transition-all hover:bg-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
+              className="flex shrink-0 items-center gap-1.5 rounded-xl border border-sky-200/30 bg-gradient-to-r from-blue-500 via-sky-400 to-indigo-400 px-4 py-2.5 text-xs font-semibold text-slate-950 shadow-[0_6px_24px_-4px_rgba(59,130,246,0.55)] transition-all hover:brightness-110 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
             >
-              <span>Execute</span>
+              <span>Engage</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </form>
 
           {actionStatus && (
-            <div className="mt-2.5 flex items-center gap-1.5 truncate px-1 font-mono text-[10.5px] text-zinc-400">
-              <CheckCircle2 className="h-3 w-3 shrink-0 text-amber-400" />
+            <div className="mt-2.5 flex items-center gap-1.5 truncate px-1 font-mono text-[10.5px] text-slate-400">
+              <CheckCircle2 className="h-3 w-3 shrink-0 text-sky-300" />
               <span className="truncate">{actionStatus}</span>
             </div>
           )}
