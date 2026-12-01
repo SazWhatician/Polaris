@@ -295,7 +295,9 @@ def build_fallback_plan(
     elif q.startswith(("ask ", "explain ", "what is ", "how does ", "why ")) or any(
         k in q for k in ["rag chat", "ask about", "question"]
     ):
-        prompt_body = re.sub(r"^(ask|explain)\s+(about\s+)?", "", query, flags=re.IGNORECASE).strip()
+        prompt_body = re.sub(
+            r"^(ask|explain)\s+(about\s+)?", "", query, flags=re.IGNORECASE
+        ).strip()
         if current_page != "/chat":
             steps.append(
                 AgentDOMStep(
