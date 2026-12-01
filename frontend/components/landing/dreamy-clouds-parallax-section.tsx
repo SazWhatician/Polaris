@@ -3,9 +3,7 @@
 import React, { useRef } from "react";
 import Image from "next/image";
 import { motion, useScroll, useTransform } from "framer-motion";
-import { Sparkles, Compass, Layers, Zap } from "lucide-react";
-
-import { CrystalGlow } from "@/components/ui/crystal-glow";
+import { Compass, Layers, ShieldCheck } from "lucide-react";
 
 export function DreamyCloudsParallaxSection() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -70,34 +68,28 @@ export function DreamyCloudsParallaxSection() {
         />
       </motion.div>
 
-      {/* 5. DREAMY REVEAL: CENTRAL POLARIS LIQUID SHADER "P" */}
+      {/* 5. CENTRAL POLARIS ARCHITECTURE CORE */}
       <div className="pointer-events-auto relative z-20 mx-auto flex max-w-4xl flex-col items-center justify-center space-y-8 px-4 text-center">
         {/* Top Header Tag */}
         <motion.div
           style={{ opacity: pOpacity }}
-          className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.08] px-4 py-1.5 font-mono text-xs uppercase tracking-[0.25em] text-white shadow-[0_0_30px_rgba(255,255,255,0.1)] backdrop-blur-xl"
+          className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur-xl"
         >
-          <Sparkles className="h-3.5 w-3.5 animate-pulse text-amber-300" />
-          <span>The Academic Core</span>
+          Core Architecture
         </motion.div>
 
-        {/* Big Dreamy Headline */}
+        {/* Headline */}
         <motion.div style={{ opacity: pOpacity }} className="space-y-3">
-          <CrystalGlow
-            as="h2"
-            fontSize="clamp(2rem, 5vw, 4rem)"
-            fontWeight={900}
-            className="leading-tight tracking-tight text-white"
-          >
-            Dreaming in Vectors
-          </CrystalGlow>
-          <p className="mx-auto max-w-xl text-sm font-medium leading-relaxed text-slate-300 drop-shadow-sm sm:text-base">
-            Autonomous citation verification, prerequisite topological graphs, and neural vector
-            embeddings unified in the Polaris academic core.
+          <h2 className="text-3xl font-semibold leading-tight tracking-tight text-white sm:text-5xl">
+            Built around your syllabus
+          </h2>
+          <p className="mx-auto max-w-xl text-sm leading-relaxed text-zinc-300 sm:text-base">
+            Your notes, textbooks, and course modules share one structured workspace—so every answer
+            points back to the exact page you studied.
           </p>
         </motion.div>
 
-        {/* Central Polaris Celestial Star Core with Orbital Rings */}
+        {/* Central Polaris Star Emblem with Orbital Rings */}
         <motion.div
           style={{
             scale: pScale,
@@ -106,20 +98,20 @@ export function DreamyCloudsParallaxSection() {
           }}
           className="relative my-4 flex items-center justify-center"
         >
-          {/* Orbital Celestial Rings */}
+          {/* Orbital Rings */}
           <div className="pointer-events-none absolute flex aspect-square w-72 animate-[spin_60s_linear_infinite] items-center justify-center rounded-full border border-white/[0.12] sm:w-96 md:w-[440px]">
             <div className="h-[82%] w-[82%] animate-[spin_40s_linear_infinite_reverse] rounded-full border border-dashed border-white/[0.08]" />
-            <div className="h-[60%] w-[60%] animate-pulse rounded-full border border-primary/30" />
+            <div className="h-[60%] w-[60%] rounded-full border border-white/[0.1]" />
           </div>
 
-          {/* 100% Backgroundless Floating Polaris Star Emblem */}
-          <div className="hover:scale-106 pointer-events-auto relative flex aspect-square w-52 items-center justify-center transition-transform duration-500 sm:w-64 md:w-80 lg:w-96">
+          {/* Floating Polaris Emblem */}
+          <div className="pointer-events-auto relative flex aspect-square w-52 items-center justify-center transition-transform duration-500 hover:scale-[1.03] sm:w-64 md:w-80 lg:w-96">
             <Image
               src="/polaris-standalone.png"
-              alt="Polaris Star Core"
+              alt="Polaris Emblem"
               fill
               sizes="(max-width: 768px) 256px, (max-width: 1024px) 320px, 384px"
-              className="pointer-events-none select-none object-contain drop-shadow-[0_0_60px_rgba(147,51,234,0.45)]"
+              className="pointer-events-none select-none object-contain drop-shadow-[0_12px_40px_rgba(0,0,0,0.65)]"
               priority
             />
           </div>
@@ -128,19 +120,19 @@ export function DreamyCloudsParallaxSection() {
         {/* Feature Pills */}
         <motion.div
           style={{ opacity: pOpacity }}
-          className="flex flex-wrap items-center justify-center gap-3 pt-4 font-mono text-xs"
+          className="flex flex-wrap items-center justify-center gap-2.5 pt-2 text-xs"
         >
-          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-1.5 text-white/80">
-            <Zap className="h-3.5 w-3.5 text-amber-400" />
-            <span>Autonomous Intelligence Core</span>
+          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-zinc-200">
+            <ShieldCheck className="h-3.5 w-3.5 text-white/75" />
+            <span>Page-cited answers</span>
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-1.5 text-white/80">
-            <Compass className="h-3.5 w-3.5 text-indigo-400" />
-            <span>Zero Hallucination Grounding</span>
+          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-zinc-200">
+            <Compass className="h-3.5 w-3.5 text-white/75" />
+            <span>Source verification</span>
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-1.5 text-white/80">
-            <Layers className="h-3.5 w-3.5 text-emerald-400" />
-            <span>Multi-Layer Parallax Mesh</span>
+          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-zinc-200">
+            <Layers className="h-3.5 w-3.5 text-white/75" />
+            <span>Prerequisite mapping</span>
           </div>
         </motion.div>
       </div>

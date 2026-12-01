@@ -31,11 +31,11 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
   title: {
-    default: "Polaris — Grounded AI Academic Platform",
-    template: "%s | Polaris Academic",
+    default: "Polaris — Grounded Academic Workspace",
+    template: "%s | Polaris",
   },
   description:
-    "Autonomous academic intelligence engine powered by Grounded RAG, WebGL Shaders, and Knowledge Graph vector indexing for verified citations and prerequisite gap analysis.",
+    "Upload course notes, textbooks, and syllabi for page-cited answers, prerequisite gap detection, concept graphs, and structured study plans.",
   keywords: [
     "Polaris",
     "Academic Intelligence",

@@ -9,10 +9,10 @@
     />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Polaris — Grounded AI Academic Platform</title>
+    <title>Polaris — Grounded Academic Workspace</title>
     <meta
       name="description"
-      content="Autonomous citation verification, prerequisite gap analysis, and grounded revision plans for serious students."
+      content="Upload notes, textbooks, and syllabi for page-cited answers, prerequisite gap detection, and structured study plans."
     />
     <link
       rel="icon"
@@ -1499,21 +1499,17 @@
         position: relative;
       }
 
-      /* Primary Button: Sign Up Free */
+      /* Primary Button: Get Started */
       .btn-action--primary {
-        background: linear-gradient(135deg, #22c55e 0%, #10b981 50%, #06b6d4 100%);
-        color: #020616;
-        border: 1px solid rgba(255, 255, 255, 0.35);
-        box-shadow:
-          0 calc(8 * var(--u)) calc(24 * var(--u)) rgba(16, 185, 129, 0.35),
-          0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0, 0, 0, 0.4);
+        background: #ffffff;
+        color: #09090b;
+        border: 1px solid rgba(255, 255, 255, 0.45);
+        box-shadow: 0 calc(8 * var(--u)) calc(24 * var(--u)) rgba(0, 0, 0, 0.45);
       }
       .btn-action--primary:hover {
-        transform: translateY(calc(-2 * var(--u))) scale(1.03);
-        box-shadow:
-          0 calc(12 * var(--u)) calc(32 * var(--u)) rgba(16, 185, 129, 0.55),
-          0 0 calc(20 * var(--u)) rgba(56, 189, 248, 0.4);
-        background: linear-gradient(135deg, #34d399 0%, #059669 50%, #0ea5e9 100%);
+        transform: translateY(calc(-1 * var(--u)));
+        box-shadow: 0 calc(12 * var(--u)) calc(28 * var(--u)) rgba(0, 0, 0, 0.55);
+        background: #e4e4e7;
       }
       .btn-action--primary:active {
         transform: translateY(0) scale(0.98);
@@ -1527,22 +1523,20 @@
         transform: translateX(calc(3 * var(--u)));
       }
 
-      /* Secondary Button: Login to Workspace */
+      /* Secondary Button: Sign In */
       .btn-action--secondary {
-        background: rgba(15, 23, 42, 0.75);
-        color: #f8fafc;
+        background: rgba(9, 9, 11, 0.72);
+        color: #f4f4f5;
         border: 1px solid rgba(255, 255, 255, 0.18);
         backdrop-filter: blur(16px);
         -webkit-backdrop-filter: blur(16px);
-        box-shadow: 0 calc(8 * var(--u)) calc(24 * var(--u)) rgba(0, 0, 0, 0.5);
+        box-shadow: 0 calc(8 * var(--u)) calc(24 * var(--u)) rgba(0, 0, 0, 0.45);
       }
       .btn-action--secondary:hover {
-        background: rgba(30, 41, 59, 0.9);
-        border-color: rgba(255, 255, 255, 0.35);
-        transform: translateY(calc(-2 * var(--u))) scale(1.03);
-        box-shadow:
-          0 calc(12 * var(--u)) calc(28 * var(--u)) rgba(0, 0, 0, 0.7),
-          0 0 calc(16 * var(--u)) rgba(99, 102, 241, 0.3);
+        background: rgba(24, 24, 27, 0.88);
+        border-color: rgba(255, 255, 255, 0.32);
+        transform: translateY(calc(-1 * var(--u)));
+        box-shadow: 0 calc(12 * var(--u)) calc(28 * var(--u)) rgba(0, 0, 0, 0.6);
         color: #ffffff;
       }
       .btn-action--secondary:active {
@@ -1564,10 +1558,10 @@
         top: calc(495 * var(--u)) !important;
       }
       .stat div dd {
-        color: #38bdf8 !important;
+        color: rgba(255, 255, 255, 0.94) !important;
         font-family: "Plus Jakarta Sans", sans-serif !important;
         font-weight: 700 !important;
-        text-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
+        text-shadow: none;
       }
       .stat dt {
         font-family: "Plus Jakarta Sans", sans-serif !important;
@@ -1593,10 +1587,8 @@
 
       /* ── Cards in Glass Architecture ───────────────────────────────────────── */
       .card {
-        border: 1px solid rgba(167, 139, 250, 0.25) !important;
-        box-shadow:
-          0 16px 40px -10px rgba(0, 0, 0, 0.8),
-          0 0 30px rgba(124, 58, 237, 0.14) !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.78) !important;
         backdrop-filter: blur(16px) !important;
         -webkit-backdrop-filter: blur(16px) !important;
       }
@@ -1681,8 +1673,8 @@
             /></span>
             <canvas class="pixel-reveal" aria-hidden="true"></canvas>
           </figure>
-          <p class="label">Architecture</p>
-          <h2>Grounded Citations.</h2>
+          <p class="label">Evidence</p>
+          <h2>Page-Cited Answers.</h2>
         </article>
 
         <!-- the About knob rides *outside* the card: the card has to stay a plain
@@ -1692,7 +1684,7 @@
           <button
             class="knob knob--about mask-circle"
             style="--d: 1100ms"
-            aria-label="Read about Sylva"
+            aria-label="About Polaris"
           >
             <svg
               viewBox="0 0 24 24"
@@ -1717,13 +1709,13 @@
         </h1>
 
         <p class="lede mask" style="--d: 480ms; --pd: 14; --pr: 1">
-          Autonomous citation verification, prerequisite gap analysis, and grounded revision plans
-          for serious students.
+          Upload your notes, textbooks, and syllabi to get verified answers, spot prerequisite gaps,
+          and build weekly study plans.
         </p>
 
-        <!-- DUAL ACTION ROW: SIGN UP (PRIMARY) + LOGIN (SECONDARY) -->
+        <!-- DUAL ACTION ROW: GET STARTED (PRIMARY) + SIGN IN (SECONDARY) -->
         <div class="hero-actions mask" style="--d: 600ms; --pd: 15; --pr: 1.4">
-          <!-- 1. Primary Action: Sign Up Free -->
+          <!-- 1. Primary Action: Get Started -->
           <button
             class="btn-action btn-action--primary"
             type="button"
@@ -1744,7 +1736,7 @@
               <line x1="19" y1="8" x2="19" y2="14" />
               <line x1="22" y1="11" x2="16" y2="11" />
             </svg>
-            <span>Sign Up Free</span>
+            <span>Get Started</span>
             <svg
               class="btn-arrow"
               viewBox="0 0 24 24"
@@ -1759,7 +1751,7 @@
             </svg>
           </button>
 
-          <!-- 2. Secondary Action: Login to Workspace -->
+          <!-- 2. Secondary Action: Sign In -->
           <button
             class="btn-action btn-action--secondary"
             type="button"
@@ -1779,7 +1771,7 @@
               <polyline points="10 17 15 12 10 7" />
               <line x1="15" y1="12" x2="3" y2="12" />
             </svg>
-            <span>Login to Workspace</span>
+            <span>Sign In</span>
           </button>
         </div>
 
@@ -1826,14 +1818,14 @@
             </svg>
           </span>
           <div>
-            <dt>Knowledge nodes</dt>
+            <dt>Concept nodes</dt>
             <dd>14.2k</dd>
           </div>
         </dl>
 
         <article class="card card--stove mask" style="--d: 880ms; --pd: 22; --pr: 2.4">
-          <p class="label">Diagnostics</p>
-          <h2>Prerequisite Trees.</h2>
+          <p class="label">Structure</p>
+          <h2>Prerequisite Maps.</h2>
           <figure class="portal" data-delay="1080">
             <span class="portal-media"
               ><img
@@ -1844,7 +1836,7 @@
             /></span>
             <canvas class="pixel-reveal" aria-hidden="true"></canvas>
           </figure>
-          <button class="knob" aria-label="Open field note: After the Rain">
+          <button class="knob" aria-label="Open prerequisite preview">
             <svg
               viewBox="0 0 24 24"
               fill="none"

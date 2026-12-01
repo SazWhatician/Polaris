@@ -4,7 +4,7 @@ import React, { useEffect, useRef } from "react";
 import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { Smartphone, Sparkles } from "lucide-react";
+import { CheckCircle2, Smartphone } from "lucide-react";
 
 export function CascadeHandScrollSection() {
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -159,14 +159,14 @@ export function CascadeHandScrollSection() {
       </div>
 
       {/* 2. Top Header Text */}
-      <div className="pointer-events-none relative z-20 max-w-3xl space-y-2 px-4 pt-16 text-center sm:pt-20">
-        <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.08] px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.28em] text-white shadow-xl backdrop-blur-2xl">
-          <Smartphone className="h-3.5 w-3.5 animate-pulse text-primary" />
-          <span>RESPONSIVE ACADEMIC FEED · REAL-TIME SYNC</span>
+      <div className="pointer-events-none relative z-20 max-w-3xl space-y-2.5 px-4 pt-16 text-center sm:pt-20">
+        <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur-xl">
+          <Smartphone className="h-3.5 w-3.5 text-white/75" />
+          <span>Multi-device workspace</span>
         </div>
 
-        <h2 className="text-xl font-black uppercase leading-tight tracking-tight drop-shadow-2xl sm:text-3xl md:text-4xl">
-          Live Streamed Knowledge
+        <h2 className="text-2xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
+          Study across every screen
         </h2>
       </div>
 
@@ -225,18 +225,16 @@ export function CascadeHandScrollSection() {
 
         <div
           ref={badgeRef}
-          className="flex scale-90 items-center gap-2 rounded-full border border-primary/40 bg-black/90 px-3.5 py-1 font-mono text-[10px] uppercase tracking-widest text-primary opacity-0 shadow-2xl transition-all duration-300"
+          className="flex scale-90 items-center gap-2 rounded-full border border-white/15 bg-zinc-950/90 px-3.5 py-1 text-[11px] font-medium text-white/90 opacity-0 shadow-xl transition-all duration-300"
         >
-          <Sparkles className="h-3 w-3 animate-spin text-primary" />
-          <span>Continuous Indexing · Ready to Explore</span>
+          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+          <span>Synced across desktop and mobile</span>
         </div>
 
-        <div className="flex w-full items-center justify-between border-t border-white/[0.08] pt-3 font-mono text-[9px] text-white/40">
-          <span className="uppercase">GESTURE SCROLL: ACTIVE</span>
-          <span className="hidden uppercase tracking-[0.2em] sm:inline">
-            60FPS HARDWARE ACCELERATED
-          </span>
-          <span className="uppercase">POLARIS STREAM ENGINE</span>
+        <div className="flex w-full items-center justify-between border-t border-white/[0.08] pt-3 text-[11px] text-white/45">
+          <span>Scroll timeline</span>
+          <span className="hidden sm:inline">Unified study history</span>
+          <span>Polaris Workspace</span>
         </div>
       </div>
     </section>

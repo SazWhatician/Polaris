@@ -4,8 +4,7 @@ import React, { useEffect, useRef } from "react";
 import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { Feather, Sparkles, BookOpen, ScrollText, CheckCircle2, Shield } from "lucide-react";
-import { CrystalGlow } from "@/components/ui/crystal-glow";
+import { BookOpen, CheckCircle2, Feather, ScrollText, Shield } from "lucide-react";
 
 export function CodexQuillScrollSection() {
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -171,7 +170,7 @@ export function CodexQuillScrollSection() {
               className="h-full w-full object-contain drop-shadow-[0_20px_40px_rgba(0,0,0,0.9)]"
             />
 
-            {/* Glowing Ink Contact Point on Manuscript Page (Exact Quill Tip Coordinate) */}
+            {/* Subtle Ink Contact Point on Manuscript Page */}
             <div
               ref={inkGlowRef}
               className="pointer-events-none absolute flex items-center justify-center opacity-0"
@@ -181,8 +180,8 @@ export function CodexQuillScrollSection() {
                 transform: "translate(-50%, -50%)",
               }}
             >
-              <div className="h-8 w-8 animate-ping rounded-full bg-amber-400/40 blur-md" />
-              <div className="absolute h-3.5 w-3.5 rounded-full bg-amber-300 shadow-[0_0_20px_rgba(251,191,36,1)]" />
+              <div className="h-6 w-6 rounded-full bg-amber-400/30 blur-md" />
+              <div className="absolute h-2.5 w-2.5 rounded-full bg-amber-200" />
             </div>
           </div>
         </div>
@@ -192,93 +191,87 @@ export function CodexQuillScrollSection() {
         <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-black/60 via-transparent to-black/60" />
       </div>
 
-      {/* ── 2. TOP HEADER TITLE & TACTICAL BADGE ── */}
+      {/* ── 2. TOP HEADER TITLE & SUBTITLE ── */}
       <div
         ref={headerRef}
         className="pointer-events-none relative z-30 max-w-3xl space-y-3 px-4 pt-12 text-center sm:pt-16"
       >
-        <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.28em] text-amber-300 shadow-[0_0_30px_rgba(245,158,11,0.2)] backdrop-blur-2xl">
-          <Feather className="h-3.5 w-3.5 animate-pulse text-amber-400" />
-          <span>The Living Codex</span>
+        <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/55 px-3.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur-xl">
+          <Feather className="h-3.5 w-3.5 text-amber-300" />
+          <span>Document Indexing</span>
         </div>
 
-        <div className="space-y-1.5">
-          <CrystalGlow
-            as="h2"
-            fontSize="clamp(1.75rem, 4vw, 3.25rem)"
-            fontWeight={900}
-            className="uppercase leading-tight tracking-tight text-white drop-shadow-2xl"
-          >
-            The Living Manuscript
-          </CrystalGlow>
-          <p className="mx-auto max-w-xl text-xs font-light leading-relaxed text-slate-300 drop-shadow-md sm:text-sm">
-            From handwritten marginalia to high-dimensional neural embeddings. Polaris bridges
-            centuries of scholastic tradition with zero-hallucination vector grounding.
+        <div className="space-y-2">
+          <h2 className="text-2xl font-semibold leading-tight tracking-tight text-white drop-shadow-xl sm:text-4xl">
+            Handwritten notes, indexed cleanly
+          </h2>
+          <p className="mx-auto max-w-xl text-xs leading-relaxed text-zinc-200 drop-shadow-md sm:text-sm">
+            Turn scanned handouts, handwritten equations, and lecture slides into searchable study
+            material linked directly to your syllabus.
           </p>
         </div>
       </div>
 
-      {/* ── 3. FLOATING TELEMETRY ANNOTATION CARDS (Left & Right) ── */}
+      {/* ── 3. FLOATING ANNOTATION CARDS (Left & Right) ── */}
       <div className="pointer-events-none relative z-20 my-auto flex w-full max-w-7xl flex-1 items-center justify-between px-6">
-        {/* Left Floating Intelligence Card */}
+        {/* Left Annotation Card */}
         <div
           ref={textLeftRef}
-          className="pointer-events-auto z-30 hidden max-w-xs flex-col gap-3 rounded-2xl border border-amber-500/20 bg-black/80 p-5 shadow-[0_20px_50px_rgba(0,0,0,0.9)] backdrop-blur-2xl md:flex"
+          className="pointer-events-auto z-30 hidden max-w-xs flex-col gap-2.5 rounded-2xl border border-white/15 bg-zinc-950/85 p-5 shadow-2xl backdrop-blur-xl md:flex"
         >
-          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-amber-400">
-            <BookOpen className="h-3.5 w-3.5" />
-            <span>Manuscript Ingestion</span>
+          <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-400">
+            <BookOpen className="h-3.5 w-3.5 text-white/80" />
+            <span>Capture</span>
           </div>
-          <h4 className="text-sm font-bold tracking-tight text-white">High-Fidelity OCR</h4>
-          <p className="text-[11px] font-light leading-relaxed text-slate-300">
-            PaddleOCR extracts handwritten formulas, cursive annotations, and Latin scripts with
-            sub-millimeter bounding coordinate precision.
+          <h4 className="text-sm font-semibold tracking-tight text-white">Structured OCR</h4>
+          <p className="text-xs leading-relaxed text-zinc-300">
+            Extract printed text, diagrams, and handwritten equations from scanned PDFs and photos
+            with layout coordinates.
           </p>
-          <div className="flex items-center gap-1.5 border-t border-white/[0.06] pt-1 font-mono text-[9px] text-amber-300/80">
-            <CheckCircle2 className="h-3 w-3 text-emerald-400" />
-            <span>99.4% Formula Accuracy</span>
+          <div className="flex items-center gap-1.5 border-t border-white/[0.08] pt-2 text-[11px] text-zinc-400">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+            <span>Math & figure aware</span>
           </div>
         </div>
 
-        {/* Right Floating Intelligence Card */}
+        {/* Right Annotation Card */}
         <div
           ref={textRightRef}
-          className="pointer-events-auto z-30 hidden max-w-xs flex-col gap-3 rounded-2xl border border-indigo-500/20 bg-black/80 p-5 shadow-[0_20px_50px_rgba(0,0,0,0.9)] backdrop-blur-2xl md:flex"
+          className="pointer-events-auto z-30 hidden max-w-xs flex-col gap-2.5 rounded-2xl border border-white/15 bg-zinc-950/85 p-5 shadow-2xl backdrop-blur-xl md:flex"
         >
-          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-indigo-400">
-            <ScrollText className="h-3.5 w-3.5" />
-            <span>Epistemic Grounding</span>
+          <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-400">
+            <ScrollText className="h-3.5 w-3.5 text-white/80" />
+            <span>Verification</span>
           </div>
-          <h4 className="text-sm font-bold tracking-tight text-white">Verified Citations</h4>
-          <p className="text-[11px] font-light leading-relaxed text-slate-300">
-            Every insight cited with page-level bounding boxes and exact excerpt verification
-            directly back to your source documents.
+          <h4 className="text-sm font-semibold tracking-tight text-white">
+            Exact Source Citations
+          </h4>
+          <p className="text-xs leading-relaxed text-zinc-300">
+            Every response links back to exact page numbers and highlights the matching region
+            inside your uploaded PDFs.
           </p>
-          <div className="flex items-center gap-1.5 border-t border-white/[0.06] pt-1 font-mono text-[9px] text-indigo-300/80">
-            <Shield className="h-3 w-3 text-indigo-400" />
-            <span>Zero Hallucination Guarantee</span>
+          <div className="flex items-center gap-1.5 border-t border-white/[0.08] pt-2 text-[11px] text-zinc-400">
+            <Shield className="h-3.5 w-3.5 text-white/80" />
+            <span>Grounded in your documents</span>
           </div>
         </div>
       </div>
 
-      {/* ── 4. BOTTOM TELEMETRY STATUS & LOCK NOTIFICATION ── */}
+      {/* ── 4. BOTTOM STATUS & COMPLETION INDICATOR ── */}
       <div className="pointer-events-none relative z-20 flex w-full max-w-5xl flex-col items-center gap-3 px-6 pb-8">
-        {/* Synthesis Lock Badge */}
         <div
           ref={lockBadgeRef}
-          className="flex scale-90 items-center gap-2 rounded-full border border-amber-500/40 bg-black/90 px-4 py-1.5 font-mono text-[10px] uppercase tracking-widest text-amber-300 opacity-0 shadow-[0_0_30px_rgba(245,158,11,0.3)] transition-all duration-300"
+          className="flex scale-90 items-center gap-2 rounded-full border border-white/15 bg-zinc-950/90 px-4 py-1.5 text-[11px] font-medium text-white/90 opacity-0 shadow-xl transition-all duration-300"
         >
-          <Sparkles className="h-3.5 w-3.5 animate-spin text-amber-400" />
-          <span>[MANUSCRIPT INSCRIBED · NEURAL TOPOLOGY ACTIVE]</span>
+          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+          <span>Documents indexed and linked to syllabus</span>
         </div>
 
         {/* Bottom Status Bar */}
-        <div className="flex w-full items-center justify-between border-t border-white/[0.08] pt-3 font-mono text-[9px] text-white/40">
-          <span className="uppercase tracking-wider">CODEX DIGITIZATION: 100%</span>
-          <span className="hidden uppercase tracking-[0.2em] sm:inline">
-            60FPS HARDWARE-ACCELERATED TIMELINE
-          </span>
-          <span className="uppercase tracking-wider">POLARIS GROUNDED RAG</span>
+        <div className="flex w-full items-center justify-between border-t border-white/[0.08] pt-3 text-[11px] text-white/45">
+          <span>OCR pipeline ready</span>
+          <span className="hidden sm:inline">Page-level bounding boxes</span>
+          <span>Polaris Workspace</span>
         </div>
       </div>
     </section>

@@ -115,8 +115,8 @@ export function ReactorFooter({
           <div className="pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/75 backdrop-blur-sm transition-opacity duration-500">
             <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] px-5 py-3 shadow-2xl">
               <Loader2 className="h-5 w-5 animate-spin text-[#2BA648]" />
-              <span className="font-mono text-xs tracking-wider text-white/80">
-                Loading 3D Chamber...
+              <span className="text-xs font-medium text-white/80">
+                Loading interactive scene...
               </span>
             </div>
           </div>
@@ -205,8 +205,7 @@ export function ReactorFooter({
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1">
                 <Move3d className="h-3.5 w-3.5 text-[#2BA648]" />
-                <span className="text-[10px] uppercase tracking-widest">3D CHAMBER CORE</span>
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                <span className="text-[11px] font-medium tracking-wide">Interactive Scene</span>
               </div>
 
               {/* Interactive Colorway Pills */}
@@ -248,8 +247,9 @@ export function ReactorFooter({
                   className="object-contain invert"
                 />
               </div>
-              <span className="hidden border-l border-white/20 pl-3 sm:inline">
-                AUTONOMOUS RESEARCH <span className="font-bold text-[#2BA648]">POLARIS.</span>
+              <span className="hidden border-l border-white/20 pl-3 text-[11px] tracking-wide sm:inline">
+                Polaris —{" "}
+                <span className="font-semibold text-[#2BA648]">Grounded Study Workspace</span>
               </span>
             </div>
           </div>
