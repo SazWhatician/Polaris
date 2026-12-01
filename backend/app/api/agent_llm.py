@@ -292,6 +292,37 @@ def build_fallback_plan(
         text = "Navigated, opened sidebar menu with virtual cursor, and launched Grounded RAG Chat."
         thought = "Executing compound navigation to menu and Grounded RAG Chat."
 
+    elif q.startswith(("ask ", "explain ", "what is ", "how does ", "why ")) or any(
+        k in q for k in ["rag chat", "ask about", "question"]
+    ):
+        prompt_body = re.sub(r"^(ask|explain)\s+(about\s+)?", "", query, flags=re.IGNORECASE).strip()
+        if current_page != "/chat":
+            steps.append(
+                AgentDOMStep(
+                    actionType="navigate",
+                    targetRoute="/chat",
+                    description="Navigate to Grounded RAG Chat",
+                    cursorTargetLabel="RAG Chat",
+                )
+            )
+        steps.append(
+            AgentDOMStep(
+                actionType="input",
+                domSelector="[data-agent-target='chat-input']",
+                inputValue=prompt_body or query,
+                description="Type question into Grounded RAG Chat",
+                cursorTargetLabel="Type question",
+            )
+        )
+        steps.append(
+            AgentDOMStep(
+                actionType="click",
+                domSelector="[data-agent-target='chat-send-btn']",
+                description="Send question to Grounded RAG Chat",
+                cursorTargetLabel="Send",
+            )
+        )
+        recommended_route = "/chat"
     elif any(k in q for k in ["syllabus", "course", "curriculum"]):
         steps.append(
             AgentDOMStep(
@@ -301,16 +332,93 @@ def build_fallback_plan(
                 cursorTargetLabel="Syllabus",
             )
         )
+        if "upload" in q:
+            steps.append(
+                AgentDOMStep(
+                    actionType="click",
+                    domSelector="[data-agent-target='upload-syllabus-btn']",
+                    description="Open syllabus upload dialog",
+                    cursorTargetLabel="Upload Syllabus",
+                )
+            )
         recommended_route = "/syllabus"
-    elif any(k in q for k in ["gap", "youtube", "video", "weakness"]):
+    elif any(k in q for k in ["ingest", "upload", "pdf", "document", "notes"]):
+        steps.append(
+            AgentDOMStep(
+                actionType="navigate",
+                targetRoute="/ingest",
+                description="Navigate to Document Ingest Studio",
+                cursorTargetLabel="Ingest",
+            )
+        )
+        if "upload" in q:
+            steps.append(
+                AgentDOMStep(
+                    actionType="click",
+                    domSelector="[data-agent-target='upload-trigger']",
+                    description="Open document file picker",
+                    cursorTargetLabel="Upload",
+                )
+            )
+        recommended_route = "/ingest"
+    elif any(k in q for k in ["video", "youtube", "resource", "lecture", "playlist"]):
+        steps.append(
+            AgentDOMStep(
+                actionType="navigate",
+                targetRoute="/resources",
+                description="Navigate to Video Resources",
+                cursorTargetLabel="Resources",
+            )
+        )
+        recommended_route = "/resources"
+    elif any(k in q for k in ["community", "forum", "scholar", "friend"]):
+        steps.append(
+            AgentDOMStep(
+                actionType="navigate",
+                targetRoute="/community",
+                description="Navigate to Scholar Community",
+                cursorTargetLabel="Community",
+            )
+        )
+        recommended_route = "/community"
+    elif any(k in q for k in ["profile", "history", "account", "user"]):
+        steps.append(
+            AgentDOMStep(
+                actionType="navigate",
+                targetRoute="/user",
+                description="Navigate to Profile & History",
+                cursorTargetLabel="Profile",
+            )
+        )
+        recommended_route = "/user"
+    elif any(k in q for k in ["dashboard", "overview"]):
+        steps.append(
+            AgentDOMStep(
+                actionType="navigate",
+                targetRoute="/dashboard",
+                description="Navigate to Dashboard",
+                cursorTargetLabel="Dashboard",
+            )
+        )
+        recommended_route = "/dashboard"
+    elif any(k in q for k in ["gap", "weakness", "missing"]):
         steps.append(
             AgentDOMStep(
                 actionType="navigate",
                 targetRoute="/gaps",
-                description="Navigate to Gap Analysis & YouTube",
+                description="Navigate to Gap Analysis",
                 cursorTargetLabel="Gaps",
             )
         )
+        if any(k in q for k in ["run", "analyze", "detect", "check"]):
+            steps.append(
+                AgentDOMStep(
+                    actionType="click",
+                    domSelector="[data-agent-target='run-gap-agent-btn']",
+                    description="Trigger Gap Analysis Agent",
+                    cursorTargetLabel="Run Gaps",
+                )
+            )
         recommended_route = "/gaps"
     elif any(k in q for k in ["twin", "simulation", "readiness"]):
         steps.append(
@@ -331,6 +439,15 @@ def build_fallback_plan(
                 cursorTargetLabel="Plan",
             )
         )
+        if any(k in q for k in ["generate", "create", "build"]):
+            steps.append(
+                AgentDOMStep(
+                    actionType="click",
+                    domSelector="[data-agent-target='generate-plan-btn']",
+                    description="Generate Study Plan",
+                    cursorTargetLabel="Generate",
+                )
+            )
         recommended_route = "/plan"
     elif any(k in q for k in ["graph", "concept", "knowledge graph"]):
         steps.append(
@@ -454,21 +571,47 @@ Student task drawer: {todo_count} tasks ({pending_count} pending, {done_count} c
 Mounted interactive DOM elements:
 {dom_summary_str}
 
-System agent-target selectors (always available):
-  nav-menu-btn          → hamburger menu toggle (top-left)
-  tasks-btn             → academic tasks drawer (top-right)
-  copilot-header-btn    → copilot HUD toggle (top-right)
-  nav-item-dashboard    → /dashboard   (Course Ingestion)
-  nav-item-syllabus     → /syllabus    (Syllabus Intelligence)
-  nav-item-chat         → /chat        (Grounded RAG Chat)
-  nav-item-gaps         → /gaps        (Knowledge Gap Analysis + YouTube)
-  nav-item-graph        → /graph       (Course Knowledge Graph)
-  nav-item-twin         → /twin        (Academic Digital Twin)
-  nav-item-pathfinder   → /pathfinder  (Career Pathfinder)
-  nav-item-plan         → /plan        (Revision Timetable)
-  nav-item-resources    → /resources   (Video Resources)
-  chat-input            → RAG chat text input (on /chat page)
-  chat-send-btn         → RAG chat send button (on /chat page)
+System agent-target selectors across Polaris:
+  Global Top Notch Navigation (`SiteHeader`):
+    nav-logo              → Polaris brand home/dashboard link
+    nav-item-dashboard    → /dashboard   (Workspace Home & Stats)
+    nav-item-ingest       → /ingest      (Document Upload & Vector Studio)
+    nav-item-chat         → /chat        (Grounded RAG Chat)
+    nav-item-gaps         → /gaps        (Gap Detector)
+    nav-item-community    → /community   (Scholar Community)
+    nav-menu-btn          → Workspace dropdown (desktop) / navigation drawer (mobile)
+    nav-item-syllabus     → /syllabus    (inside Workspace dropdown)
+    nav-item-plan         → /plan        (inside Workspace dropdown)
+    nav-item-twin         → /twin        (inside Workspace dropdown)
+    nav-item-pathfinder   → /pathfinder  (inside Workspace dropdown)
+    nav-item-resources    → /resources   (inside Workspace dropdown)
+    tasks-btn             → Study Tasks drawer toggle (top-right notch)
+    notifications-btn     → Notifications popover toggle (top-right notch)
+    account-btn           → Account menu (Profile / Theme / Sign Out)
+    nav-item-user         → /user        (inside Account menu)
+    theme-toggle-btn      → Dark / Light theme switch (inside Account menu)
+  RAG Chat (/chat):
+    chat-input, chat-send-btn, chat-model-select, new-chat-btn
+  Ingest (/ingest):
+    upload-trigger, ingest-search-input, ingest-filter-all, ingest-filter-ready, ingest-filter-processing, ingest-filter-failed
+  Syllabus (/syllabus):
+    upload-syllabus-btn, syllabus-select, syllabus-search-input, syllabus-gaps-btn
+  Gap Detector (/gaps):
+    run-gap-agent-btn
+  Study Plan (/plan):
+    plan-exam-date, plan-daily-hours, generate-plan-btn
+  Digital Twin (/twin):
+    readiness-input, readiness-check-btn, refresh-twin
+  Pathfinder (/pathfinder):
+    career-goal-ml_engineer, career-goal-backend_swe, career-goal-data_scientist, analyze-career-btn
+  Video Resources (/resources):
+    resources-search-input, resources-search-btn
+  Knowledge Graph (/graph):
+    graph-reextract-btn
+  Study Tasks Drawer:
+    todo-search-input, todo-add-toggle, todo-title-input, todo-save-btn
+
+Note: /graph and /user do not live directly in the center top bar; use actionType "navigate" with targetRoute "/graph" or "/user" directly.
 
 ═══════════════════════════════════════════
  STUDENT COMMAND

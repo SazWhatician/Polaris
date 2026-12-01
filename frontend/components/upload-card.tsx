@@ -91,6 +91,7 @@ export function UploadCard({ onUploaded, onUploadComplete }: Props) {
           />
 
           <Button
+            data-agent-target="upload-trigger"
             onClick={onPick}
             disabled={busy}
             className="w-full gap-2 rounded-xl bg-foreground px-4 py-2 text-xs font-semibold text-background hover:opacity-90 sm:w-auto"

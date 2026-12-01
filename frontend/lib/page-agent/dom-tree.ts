@@ -25,16 +25,17 @@ export interface InteractiveElementNode {
 }
 
 /**
- * Checks if an element is visible and interactive on screen
+ * Checks if an element is visibly laid out and interactive on screen
  */
-function isElementVisible(el: HTMLElement): boolean {
-  if (!el.isConnected) return false;
+export function isElementVisible(el: HTMLElement | null): el is HTMLElement {
+  if (!el || !el.isConnected) return false;
+  if (el.getClientRects().length === 0) return false;
 
   const style = window.getComputedStyle(el);
   if (
     style.display === "none" ||
     style.visibility === "hidden" ||
-    style.opacity === "0" ||
+    parseFloat(style.opacity || "1") <= 0 ||
     style.pointerEvents === "none"
   ) {
     return false;

@@ -275,6 +275,7 @@ export default function IngestPage() {
                 <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <input
                   type="text"
+                  data-agent-target="ingest-search-input"
                   placeholder="Filter documents..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -286,6 +287,7 @@ export default function IngestPage() {
                 {(["all", "ready", "processing", "failed"] as const).map((mode) => (
                   <button
                     key={mode}
+                    data-agent-target={`ingest-filter-${mode}`}
                     onClick={() => setStatusFilter(mode)}
                     className={cn(
                       "rounded-lg px-2.5 py-1 font-bold capitalize transition-all",

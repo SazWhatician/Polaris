@@ -68,7 +68,15 @@ export class VirtualCursor {
   private activeGeodesic: GeodesicCurve | null = null;
   private flightStartMs = 0;
   private flightDurationMs = 520;
+  private flightTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private resolveMovePromise: (() => void) | null = null;
+  private targetElementRef: HTMLElement | null = null;
+  private lastRealPointer: { x: number; y: number; initialized: boolean } = {
+    x: 0,
+    y: 0,
+    initialized: false,
+  };
+  private hasPositionedOnce = false;
 
   // Real-time Canvas2D mathematical primitives
   private trail: TrailSample[] = [];
@@ -79,6 +87,7 @@ export class VirtualCursor {
   private isVisible = false;
   private isAnimating = false;
   private resizeHandler: (() => void) | null = null;
+  private pointerTrackHandler: ((e: PointerEvent) => void) | null = null;
 
   constructor() {
     if (typeof window !== "undefined") {
@@ -87,7 +96,8 @@ export class VirtualCursor {
   }
 
   private initDom(): void {
-    if (typeof document === "undefined" || this.layer) return;
+    if (typeof document === "undefined") return;
+    if (this.layer && this.layer.isConnected && this.cursorEl && this.canvas) return;
 
     const existing = document.getElementById("polaris-virtual-cursor-layer");
     if (existing) existing.remove();
@@ -158,11 +168,27 @@ export class VirtualCursor {
     document.body.appendChild(this.layer);
 
     this.resizeCanvas();
-    this.resizeHandler = () => this.resizeCanvas();
-    window.addEventListener("resize", this.resizeHandler);
+    if (!this.resizeHandler) {
+      this.resizeHandler = () => this.resizeCanvas();
+      window.addEventListener("resize", this.resizeHandler);
+    }
+    if (!this.pointerTrackHandler) {
+      this.pointerTrackHandler = (e: PointerEvent) => {
+        if (e.isTrusted) {
+          this.lastRealPointer = { x: e.clientX, y: e.clientY, initialized: true };
+        }
+      };
+      window.addEventListener("pointermove", this.pointerTrackHandler, { passive: true });
+    }
 
-    this.currentX = window.innerWidth * 0.5;
-    this.currentY = window.innerHeight * 0.5;
+    if (!this.hasPositionedOnce) {
+      this.currentX = this.lastRealPointer.initialized
+        ? this.lastRealPointer.x
+        : window.innerWidth * 0.5;
+      this.currentY = this.lastRealPointer.initialized
+        ? this.lastRealPointer.y
+        : window.innerHeight * 0.72;
+    }
     this.updatePointerDom();
   }
 
@@ -200,6 +226,15 @@ export class VirtualCursor {
     this.drawLuminousTrail(ctx, now);
 
     // 3. Lamé Superellipse Target Caliper + Polar Vector Tether
+    if (this.targetElementRef && this.targetElementRef.isConnected && this.targetLock) {
+      const liveRect = this.targetElementRef.getBoundingClientRect();
+      if (liveRect.width >= 4 && liveRect.height >= 4) {
+        this.targetLock.left = liveRect.left;
+        this.targetLock.top = liveRect.top;
+        this.targetLock.width = liveRect.width;
+        this.targetLock.height = liveRect.height;
+      }
+    }
     if (this.targetLock) {
       this.drawSuperellipseTargetLock(ctx, this.targetLock, now);
     }
@@ -429,17 +464,15 @@ export class VirtualCursor {
       let desiredBankDeg = 0;
 
       if (this.activeGeodesic) {
-        const rawT = (now - this.flightStartMs) / Math.max(1, this.flightDurationMs);
+        const rawT = Math.max(0, (now - this.flightStartMs) / Math.max(1, this.flightDurationMs));
         const u = quinticEase(rawT);
         const sample = sampleGeodesic(this.activeGeodesic, u);
 
         this.currentX = sample.x;
         this.currentY = sample.y;
 
-        // Bank pointer proportionally to horizontal tangent & signed curvature
-        const velocityTilt = Math.max(-15, Math.min(15, sample.vx * 0.018));
-        const curvatureTilt = Math.max(-8, Math.min(8, sample.curvature * 1400));
-        desiredBankDeg = velocityTilt + curvatureTilt;
+        // Gentle velocity banking proportional to horizontal tangent
+        desiredBankDeg = Math.max(-14, Math.min(14, sample.vx * 0.012));
 
         this.trail.push({ x: this.currentX, y: this.currentY, bornAt: now });
 
@@ -449,6 +482,10 @@ export class VirtualCursor {
           this.activeGeodesic = null;
           desiredBankDeg = 0;
 
+          if (this.flightTimeoutId) {
+            clearTimeout(this.flightTimeoutId);
+            this.flightTimeoutId = null;
+          }
           if (this.resolveMovePromise) {
             const resolve = this.resolveMovePromise;
             this.resolveMovePromise = null;
@@ -472,10 +509,21 @@ export class VirtualCursor {
   public show(): void {
     if (typeof window === "undefined") return;
     this.initDom();
+    if (
+      !this.hasPositionedOnce &&
+      this.lastRealPointer.initialized &&
+      this.lastRealPointer.x > 0 &&
+      this.lastRealPointer.y > 0
+    ) {
+      this.currentX = this.lastRealPointer.x;
+      this.currentY = this.lastRealPointer.y;
+      this.hasPositionedOnce = true;
+    }
     if (this.layer) {
       this.layer.style.display = "block";
       this.isVisible = true;
       this.resizeCanvas();
+      this.updatePointerDom();
       this.startAnimationLoop();
     }
   }
@@ -484,8 +532,18 @@ export class VirtualCursor {
     this.isVisible = false;
     this.activeGeodesic = null;
     this.targetLock = null;
+    this.targetElementRef = null;
     this.trail = [];
     this.pulses = [];
+    if (this.flightTimeoutId) {
+      clearTimeout(this.flightTimeoutId);
+      this.flightTimeoutId = null;
+    }
+    if (this.resolveMovePromise) {
+      const resolve = this.resolveMovePromise;
+      this.resolveMovePromise = null;
+      resolve();
+    }
     if (this.layer) {
       this.layer.style.display = "none";
     }
@@ -511,12 +569,24 @@ export class VirtualCursor {
 
   public async moveTo(x: number, y: number, options?: CursorMoveOptions): Promise<void> {
     this.show();
+    this.hasPositionedOnce = true;
+
+    if (this.flightTimeoutId) {
+      clearTimeout(this.flightTimeoutId);
+      this.flightTimeoutId = null;
+    }
+    if (this.resolveMovePromise) {
+      const prevResolve = this.resolveMovePromise;
+      this.resolveMovePromise = null;
+      prevResolve();
+    }
+
     if (options?.label) {
       this.setBadge(options.label);
     }
 
-    const clampedX = Math.max(12, Math.min(window.innerWidth - 12, x));
-    const clampedY = Math.max(12, Math.min(window.innerHeight - 12, y));
+    const clampedX = Math.max(10, Math.min(window.innerWidth - 10, x));
+    const clampedY = Math.max(10, Math.min(window.innerHeight - 10, y));
 
     const curve = createGoldenGeodesic(
       { x: this.currentX, y: this.currentY },
@@ -524,14 +594,15 @@ export class VirtualCursor {
     );
 
     // Distance-adaptive Fitts-like flight duration scaled by PHI
-    const autoDuration = Math.max(260, Math.min(680, 180 + Math.sqrt(curve.length) * 14 * INV_PHI));
+    const autoDuration = Math.max(240, Math.min(640, 160 + Math.sqrt(curve.length) * 14 * INV_PHI));
     this.flightDurationMs = options?.durationMs || autoDuration;
     this.flightStartMs = performance.now();
     this.activeGeodesic = curve;
 
     return new Promise<void>((resolve) => {
       this.resolveMovePromise = resolve;
-      setTimeout(() => {
+      this.flightTimeoutId = setTimeout(() => {
+        this.flightTimeoutId = null;
         if (this.resolveMovePromise === resolve) {
           this.currentX = clampedX;
           this.currentY = clampedY;
@@ -550,19 +621,41 @@ export class VirtualCursor {
   ): Promise<{ x: number; y: number }> {
     this.show();
 
-    element.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-      inline: "nearest",
-    });
+    const preRect = element.getBoundingClientRect();
+    const inSafeViewport =
+      preRect.top >= 52 &&
+      preRect.bottom <= window.innerHeight - 20 &&
+      preRect.left >= 8 &&
+      preRect.right <= window.innerWidth - 8;
 
-    await new Promise((r) => setTimeout(r, 180));
+    if (!inSafeViewport) {
+      element.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+        inline: "nearest",
+      });
+
+      // Wait until smooth scroll settles (max ~540ms) so target coordinates match final screen position
+      let prevTop = preRect.top;
+      let prevLeft = preRect.left;
+      const settleStart = performance.now();
+      while (performance.now() - settleStart < 540) {
+        await new Promise((r) => setTimeout(r, 45));
+        const currRect = element.getBoundingClientRect();
+        if (Math.abs(currRect.top - prevTop) < 1 && Math.abs(currRect.left - prevLeft) < 1) {
+          break;
+        }
+        prevTop = currRect.top;
+        prevLeft = currRect.left;
+      }
+    }
 
     const rect = element.getBoundingClientRect();
     const targetX = rect.left + rect.width * 0.5;
     const targetY = rect.top + rect.height * 0.5;
 
-    if (options?.highlight !== false) {
+    if (options?.highlight !== false && rect.width >= 4 && rect.height >= 4) {
+      this.targetElementRef = element;
       this.targetLock = {
         left: rect.left,
         top: rect.top,
@@ -570,6 +663,8 @@ export class VirtualCursor {
         height: rect.height,
         lockedAt: performance.now(),
       };
+    } else {
+      this.targetElementRef = null;
     }
 
     const label =

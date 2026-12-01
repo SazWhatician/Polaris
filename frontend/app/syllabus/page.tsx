@@ -603,6 +603,7 @@ export default function SyllabusPage() {
             actions={
               <div className="flex items-center gap-2">
                 <Button
+                  data-agent-target="upload-syllabus-btn"
                   onClick={() => setShowUploadModal(true)}
                   size="sm"
                   className="shadow-xs gap-2 rounded-xl bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90"
@@ -610,7 +611,7 @@ export default function SyllabusPage() {
                   <Upload className="h-3.5 w-3.5" />
                   <span>Upload Syllabus</span>
                 </Button>
-                <Link href="/gaps">
+                <Link href="/gaps" data-agent-target="syllabus-gaps-btn">
                   <Button
                     variant="outline"
                     size="sm"
@@ -634,6 +635,7 @@ export default function SyllabusPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <select
+                data-agent-target="syllabus-select"
                 value={selectedSyllabusId || ""}
                 onChange={(e) => {
                   setConfirmDeleteId(null);
@@ -727,6 +729,7 @@ export default function SyllabusPage() {
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
+                data-agent-target="syllabus-search-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search modules or exact sub-topics..."

@@ -333,6 +333,7 @@ export function SiteHeader() {
           <div className="space-y-0.5 py-1">
             <Link
               href="/user"
+              data-agent-target="nav-item-user"
               onClick={() => setOpenMenu(null)}
               className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors hover:bg-zinc-800 dark:hover:bg-zinc-200"
             >
@@ -343,6 +344,7 @@ export function SiteHeader() {
             {user?.role === "admin" && (
               <Link
                 href={"/admin" as Route}
+                data-agent-target="nav-item-admin"
                 onClick={() => setOpenMenu(null)}
                 className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-indigo-400 transition-colors hover:bg-indigo-500/15 dark:text-indigo-600"
               >
@@ -353,6 +355,7 @@ export function SiteHeader() {
 
             <button
               type="button"
+              data-agent-target="theme-toggle-btn"
               onClick={() => setTheme(isDark ? "light" : "dark")}
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-zinc-800 dark:hover:bg-zinc-200"
             >
@@ -397,6 +400,7 @@ export function SiteHeader() {
 
       <button
         id="nav-btn-tasks"
+        data-agent-target="tasks-btn"
         type="button"
         onClick={openTodoDrawer}
         title="Open Academic Tasks"
@@ -414,6 +418,7 @@ export function SiteHeader() {
       <div className="relative">
         <button
           id="nav-btn-notifications"
+          data-agent-target="notifications-btn"
           type="button"
           onClick={() => toggleMenu("notifications")}
           aria-label="Notifications"
@@ -439,6 +444,7 @@ export function SiteHeader() {
       <div className="relative">
         <button
           id="nav-btn-account"
+          data-agent-target="account-btn"
           type="button"
           onClick={() => toggleMenu("account")}
           aria-expanded={openMenu === "account"}
@@ -505,6 +511,7 @@ export function SiteHeader() {
         <Link
           href={showWorkspaceNav ? "/dashboard" : "/"}
           id="notch-nav-logo"
+          data-agent-target="nav-logo"
           className="flex items-center"
         >
           <Image
@@ -539,6 +546,7 @@ export function SiteHeader() {
                   <Link
                     key={item.id}
                     id={item.id}
+                    data-agent-target={`nav-item-${item.href.replace("/", "")}`}
                     href={item.href}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
@@ -567,6 +575,7 @@ export function SiteHeader() {
               <div className="relative">
                 <button
                   id="nav-btn-workspace"
+                  data-agent-target="nav-menu-btn"
                   type="button"
                   onClick={() => toggleMenu("workspace")}
                   aria-expanded={openMenu === "workspace"}
@@ -608,6 +617,7 @@ export function SiteHeader() {
                           return (
                             <Link
                               key={tool.id}
+                              data-agent-target={`nav-item-${tool.href.replace("/", "")}`}
                               href={tool.href}
                               onClick={() => setOpenMenu(null)}
                               className={cn(
@@ -632,6 +642,7 @@ export function SiteHeader() {
                       <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-zinc-800 pt-2 dark:border-zinc-300">
                         <button
                           type="button"
+                          data-agent-target="workspace-tasks-btn"
                           onClick={() => {
                             setOpenMenu(null);
                             openTodoDrawer();
@@ -651,6 +662,7 @@ export function SiteHeader() {
 
                         <button
                           type="button"
+                          data-agent-target="copilot-header-btn"
                           onClick={() => {
                             setOpenMenu(null);
                             openCopilotModal();
@@ -805,6 +817,7 @@ export function SiteHeader() {
                     return (
                       <Link
                         key={item.id}
+                        data-agent-target={`nav-item-${item.href.replace("/", "")}`}
                         href={item.href}
                         role="option"
                         aria-selected={selected}

@@ -192,6 +192,7 @@ export function TodoDrawer() {
                   <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                   <input
                     type="text"
+                    data-agent-target="todo-search-input"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter tasks..."
@@ -208,6 +209,7 @@ export function TodoDrawer() {
                 </div>
                 <Button
                   size="sm"
+                  data-agent-target="todo-add-toggle"
                   onClick={() => setShowAddForm(!showAddForm)}
                   className="h-9 gap-1.5 rounded-xl bg-foreground px-3.5 text-xs font-semibold text-background hover:opacity-90"
                 >
@@ -223,6 +225,7 @@ export function TodoDrawer() {
                 >
                   <input
                     type="text"
+                    data-agent-target="todo-title-input"
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
                     placeholder="Task description..."
@@ -292,6 +295,7 @@ export function TodoDrawer() {
                     </Button>
                     <Button
                       type="submit"
+                      data-agent-target="todo-save-btn"
                       size="sm"
                       className="h-8 gap-1 rounded-lg bg-foreground px-3 text-xs font-semibold text-background hover:opacity-90"
                     >

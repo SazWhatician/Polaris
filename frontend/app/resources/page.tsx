@@ -155,6 +155,7 @@ export default function ResourcesPage() {
           <form onSubmit={handleDiscovery} className="flex flex-col gap-2.5 sm:flex-row">
             <input
               type="text"
+              data-agent-target="resources-search-input"
               value={topicTitle}
               onChange={(e) => setTopicTitle(e.target.value)}
               placeholder="Enter a syllabus topic (e.g. Binary Search Trees, Dynamic Programming, Dijkstra)..."
@@ -163,6 +164,7 @@ export default function ResourcesPage() {
             />
             <button
               type="submit"
+              data-agent-target="resources-search-btn"
               disabled={loading || !topicTitle.trim()}
               className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
             >

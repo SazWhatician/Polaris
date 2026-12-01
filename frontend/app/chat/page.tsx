@@ -208,6 +208,7 @@ function ChatContent() {
                     <Settings2 className="h-3.5 w-3.5 text-primary" /> Model:
                   </span>
                   <select
+                    data-agent-target="chat-model-select"
                     value={selectedModel}
                     onChange={(e) => setSelectedModel(e.target.value)}
                     className="rounded-xl border border-border/60 bg-muted/60 px-2.5 py-1 text-xs font-medium text-foreground focus:outline-none"
@@ -224,6 +225,7 @@ function ChatContent() {
                   <Button
                     variant="outline"
                     size="sm"
+                    data-agent-target="new-chat-btn"
                     onClick={handleNewChat}
                     className="h-7 gap-1 rounded-xl border-border/80 text-[11px] text-foreground hover:bg-muted/80"
                   >

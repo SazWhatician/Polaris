@@ -82,6 +82,7 @@ export default function GraphPage() {
               <Button
                 variant="outline"
                 size="sm"
+                data-agent-target="graph-reextract-btn"
                 onClick={handleReExtract}
                 disabled={extracting}
                 className="gap-2 rounded-xl border-border/80 text-xs font-bold hover:bg-muted/80"

@@ -69,12 +69,12 @@ interface ReasoningPhases {
 
 const SAMPLE_COMMANDS = [
   {
-    title: "Syllabus → Menu → RAG Chat",
-    prompt: "navigate to syllabus and open menu and open rag chat",
+    title: "Workspace → Syllabus",
+    prompt: "open workspace menu and go to syllabus",
     index: "01",
   },
   {
-    title: "Open Menu & Grounded Chat",
+    title: "Open RAG Chat",
     prompt: "open navigation menu and click on grounded rag chat",
     index: "02",
   },
@@ -84,8 +84,8 @@ const SAMPLE_COMMANDS = [
     index: "03",
   },
   {
-    title: "Purge Quantum Task",
-    prompt: "delete the quantum mechanics task",
+    title: "Find Linear Algebra Videos",
+    prompt: "search videos for Linear Algebra on resources",
     index: "04",
   },
 ];
@@ -765,6 +765,20 @@ export function AgentCopilot() {
   const executeAutonomousSequence = async (steps: DOMActionStep[]) => {
     if (!steps.length) return;
 
+    const getLivePathname = () =>
+      typeof window !== "undefined" ? window.location.pathname : pathname;
+
+    const waitForRouteSettle = async (targetRoute: string, maxWaitMs = 2400) => {
+      const start = performance.now();
+      while (performance.now() - start < maxWaitMs) {
+        if (stopExecutionRef.current) return;
+        if (getLivePathname() === targetRoute) break;
+        await new Promise((r) => setTimeout(r, 80));
+      }
+      await new Promise((r) => setTimeout(r, Math.max(220, 420 / speedMultiplier)));
+      pageController.scan();
+    };
+
     setExecuting(true);
     setIsPaused(false);
     isPausedRef.current = false;
@@ -788,29 +802,62 @@ export function AgentCopilot() {
         `${String(i + 1).padStart(2, "0")}/${String(steps.length).padStart(2, "0")} · ${step.description}`,
       );
 
-      const stepDelay = Math.max(180, 520 / speedMultiplier);
+      const stepDelay = Math.max(200, 480 / speedMultiplier);
 
       if (step.actionType === "navigate" && step.targetRoute) {
-        virtualCursor.setBadge(`NAV → ${step.targetRoute}`);
+        const targetSlug = step.targetRoute.replace(/^\//, "");
+        const routeSlugTarget = targetSlug ? `[data-agent-target="nav-item-${targetSlug}"]` : "";
+        const visibleRouteLink =
+          (routeSlugTarget ? pageController.findVisible(routeSlugTarget) : null) ||
+          pageController.findVisible(`a[href="${step.targetRoute}"]`);
 
-        if (pathname !== step.targetRoute) {
-          router.push(step.targetRoute as Parameters<typeof router.push>[0]);
-          await new Promise((r) => setTimeout(r, Math.max(460, 900 / speedMultiplier)));
-          pageController.scan();
+        if (getLivePathname() !== step.targetRoute) {
+          if (visibleRouteLink) {
+            await pageController.clickElementWithCursor(visibleRouteLink, {
+              label: step.cursorTargetLabel || `NAV → ${step.targetRoute}`,
+              speedMultiplier,
+            });
+            await waitForRouteSettle(step.targetRoute);
+          } else {
+            // Keep cursor visibly moving even for routes not pinned in top bar (e.g. /graph)
+            const navAnchor =
+              pageController.findVisible('[data-agent-target="nav-menu-btn"]') ||
+              pageController.findVisible('[data-agent-target="nav-logo"]');
+            if (navAnchor) {
+              await virtualCursor.moveToElement(navAnchor, {
+                label: step.cursorTargetLabel || `NAV → ${step.targetRoute}`,
+                highlight: false,
+              });
+            } else {
+              await virtualCursor.moveTo(window.innerWidth * 0.5, 24, {
+                label: step.cursorTargetLabel || `NAV → ${step.targetRoute}`,
+                durationMs: 320,
+              });
+            }
+            router.push(step.targetRoute as Parameters<typeof router.push>[0]);
+            await waitForRouteSettle(step.targetRoute);
+          }
+        } else {
+          virtualCursor.setBadge(`ON ${step.targetRoute}`);
         }
         await new Promise((r) => setTimeout(r, stepDelay));
       } else if (step.actionType === "click") {
         const target = step.domSelector || (step.targetIndex !== undefined ? step.targetIndex : "");
         if (target) {
-          await pageController.clickElementWithCursor(target, {
+          const result = await pageController.clickElementWithCursor(target, {
             label: step.cursorTargetLabel,
             speedMultiplier,
           });
 
-          if (step.targetRoute && pathname !== step.targetRoute) {
-            router.push(step.targetRoute as Parameters<typeof router.push>[0]);
-            await new Promise((r) => setTimeout(r, Math.max(460, 900 / speedMultiplier)));
-            pageController.scan();
+          if (!result.success) {
+            setActionStatus(result.message);
+          }
+
+          if (step.targetRoute && getLivePathname() !== step.targetRoute) {
+            if (!result.success) {
+              router.push(step.targetRoute as Parameters<typeof router.push>[0]);
+            }
+            await waitForRouteSettle(step.targetRoute);
           }
           await new Promise((r) => setTimeout(r, stepDelay));
         }
@@ -818,14 +865,18 @@ export function AgentCopilot() {
         const target = step.domSelector || (step.targetIndex !== undefined ? step.targetIndex : "");
         const textVal = step.inputValue || "";
         if (target && textVal) {
-          await pageController.inputTextWithCursor(target, textVal, {
+          const result = await pageController.inputTextWithCursor(target, textVal, {
             label: step.cursorTargetLabel,
             speedMultiplier,
           });
+          if (!result.success) {
+            setActionStatus(result.message);
+          }
           await new Promise((r) => setTimeout(r, stepDelay));
         }
       } else if (step.actionType === "scroll") {
-        await pageController.scrollPage("down", 400);
+        const dir = step.description.toLowerCase().includes("up") ? "up" : "down";
+        await pageController.scrollPage(dir, 420);
         await new Promise((r) => setTimeout(r, stepDelay));
       } else if (step.actionType === "wait") {
         await new Promise((r) => setTimeout(r, 540));
@@ -833,8 +884,9 @@ export function AgentCopilot() {
     }
 
     if (!stopExecutionRef.current) {
-      setActionStatus("Phase-space sequence converged.");
+      setActionStatus("Sequence complete.");
       toast.success("Autonomous action completed");
+      await new Promise((r) => setTimeout(r, 320));
     }
 
     setExecuting(false);
@@ -1026,38 +1078,272 @@ export function AgentCopilot() {
             },
           ]);
         }
-      } else if (
-        qLower.includes("menu") ||
-        qLower.includes("chat") ||
-        qLower.includes("syllabus") ||
-        qLower.includes("gaps")
-      ) {
+      } else {
         const fallbackSteps: DOMActionStep[] = [];
-        if (qLower.includes("syllabus")) {
+        const livePath = typeof window !== "undefined" ? window.location.pathname : pathname;
+
+        if (qLower.includes("dark") || qLower.includes("light mode") || qLower.includes("theme")) {
+          fallbackSteps.push({
+            actionType: "click",
+            domSelector: "[data-agent-target='account-btn']",
+            description: "Open Account Menu",
+            cursorTargetLabel: "Account",
+          });
+          fallbackSteps.push({
+            actionType: "click",
+            domSelector: "[data-agent-target='theme-toggle-btn']",
+            description: "Toggle Light / Dark Appearance",
+            cursorTargetLabel: "Theme",
+          });
+        } else if (qLower.includes("notification") || qLower.includes("bell")) {
+          fallbackSteps.push({
+            actionType: "click",
+            domSelector: "[data-agent-target='notifications-btn']",
+            description: "Open Notifications",
+            cursorTargetLabel: "Notifications",
+          });
+        } else if (qLower.includes("scroll")) {
+          fallbackSteps.push({
+            actionType: "scroll",
+            description: qLower.includes("up") ? "Scroll up" : "Scroll down",
+          });
+        } else if (
+          qLower.includes("video") ||
+          qLower.includes("youtube") ||
+          qLower.includes("resource") ||
+          qLower.includes("lecture")
+        ) {
+          fallbackSteps.push({
+            actionType: "navigate",
+            targetRoute: "/resources",
+            description: "Open Video Resources",
+            cursorTargetLabel: "Resources",
+          });
+          const topic = query
+            .replace(
+              /\b(open|go to|navigate to|resources|find|search|videos?|youtube|lectures?|playlists?|for|on|about)\b/gi,
+              "",
+            )
+            .trim();
+          if (topic) {
+            fallbackSteps.push({
+              actionType: "input",
+              domSelector: "[data-agent-target='resources-search-input']",
+              inputValue: topic,
+              description: `Search videos for ${topic}`,
+              cursorTargetLabel: topic.slice(0, 18),
+            });
+            fallbackSteps.push({
+              actionType: "click",
+              domSelector: "[data-agent-target='resources-search-btn']",
+              description: "Run Video Search",
+              cursorTargetLabel: "Find Videos",
+            });
+          }
+        } else if (qLower.includes("twin") || qLower.includes("readiness")) {
+          fallbackSteps.push({
+            actionType: "navigate",
+            targetRoute: "/twin",
+            description: "Open Digital Twin",
+            cursorTargetLabel: "Digital Twin",
+          });
+          const concept = query
+            .replace(
+              /\b(open|go to|navigate to|check|digital twin|twin|readiness|my|for|on|learn)\b/gi,
+              "",
+            )
+            .trim();
+          if (concept) {
+            fallbackSteps.push({
+              actionType: "input",
+              domSelector: "[data-agent-target='readiness-input']",
+              inputValue: concept,
+              description: `Enter concept "${concept}"`,
+              cursorTargetLabel: concept.slice(0, 18),
+            });
+            fallbackSteps.push({
+              actionType: "click",
+              domSelector: "[data-agent-target='readiness-check-btn']",
+              description: "Check Readiness",
+              cursorTargetLabel: "Check",
+            });
+          }
+        } else if (qLower.includes("pathfinder") || qLower.includes("career")) {
+          fallbackSteps.push({
+            actionType: "navigate",
+            targetRoute: "/pathfinder",
+            description: "Open Career Pathfinder",
+            cursorTargetLabel: "Pathfinder",
+          });
+          if (qLower.includes("analyze") || qLower.includes("check")) {
+            fallbackSteps.push({
+              actionType: "click",
+              domSelector: "[data-agent-target='analyze-career-btn']",
+              description: "Run Career Skill Analysis",
+              cursorTargetLabel: "Analyze",
+            });
+          }
+        } else if (
+          qLower.includes("plan") ||
+          qLower.includes("timetable") ||
+          qLower.includes("schedule")
+        ) {
+          fallbackSteps.push({
+            actionType: "navigate",
+            targetRoute: "/plan",
+            description: "Open Study Plan",
+            cursorTargetLabel: "Study Plan",
+          });
+          if (
+            qLower.includes("generate") ||
+            qLower.includes("create") ||
+            qLower.includes("build")
+          ) {
+            fallbackSteps.push({
+              actionType: "click",
+              domSelector: "[data-agent-target='generate-plan-btn']",
+              description: "Generate Revision Schedule",
+              cursorTargetLabel: "Generate Plan",
+            });
+          }
+        } else if (qLower.includes("graph") || qLower.includes("concept map")) {
+          fallbackSteps.push({
+            actionType: "navigate",
+            targetRoute: "/graph",
+            description: "Open Knowledge Graph",
+            cursorTargetLabel: "Graph",
+          });
+          if (
+            qLower.includes("extract") ||
+            qLower.includes("refresh") ||
+            qLower.includes("rebuild")
+          ) {
+            fallbackSteps.push({
+              actionType: "click",
+              domSelector: "[data-agent-target='graph-reextract-btn']",
+              description: "Re-Extract Knowledge Graph",
+              cursorTargetLabel: "Re-Extract",
+            });
+          }
+        } else if (
+          qLower.includes("ingest") ||
+          qLower.includes("upload") ||
+          qLower.includes("document") ||
+          qLower.includes("pdf")
+        ) {
+          fallbackSteps.push({
+            actionType: "navigate",
+            targetRoute: "/ingest",
+            description: "Open Document Ingest Studio",
+            cursorTargetLabel: "Ingest",
+          });
+          if (qLower.includes("upload")) {
+            fallbackSteps.push({
+              actionType: "click",
+              domSelector: "[data-agent-target='upload-trigger']",
+              description: "Select Document to Upload",
+              cursorTargetLabel: "Upload",
+            });
+          }
+        } else if (
+          qLower.includes("community") ||
+          qLower.includes("forum") ||
+          qLower.includes("scholar")
+        ) {
+          fallbackSteps.push({
+            actionType: "navigate",
+            targetRoute: "/community",
+            description: "Open Scholar Community",
+            cursorTargetLabel: "Community",
+          });
+        } else if (
+          qLower.includes("profile") ||
+          qLower.includes("history") ||
+          qLower.includes("account")
+        ) {
+          fallbackSteps.push({
+            actionType: "navigate",
+            targetRoute: "/user",
+            description: "Open Profile & History",
+            cursorTargetLabel: "Profile",
+          });
+        } else if (qLower.includes("dashboard") || qLower.includes("overview")) {
+          fallbackSteps.push({
+            actionType: "navigate",
+            targetRoute: "/dashboard",
+            description: "Open Dashboard",
+            cursorTargetLabel: "Dashboard",
+          });
+        } else if (qLower.includes("gap")) {
+          fallbackSteps.push({
+            actionType: "navigate",
+            targetRoute: "/gaps",
+            description: "Open Gap Detector",
+            cursorTargetLabel: "Gaps",
+          });
+          if (
+            qLower.includes("run") ||
+            qLower.includes("analyze") ||
+            qLower.includes("detect") ||
+            qLower.includes("check")
+          ) {
+            fallbackSteps.push({
+              actionType: "click",
+              domSelector: "[data-agent-target='run-gap-agent-btn']",
+              description: "Run Gap Agent",
+              cursorTargetLabel: "Run Gaps",
+            });
+          }
+        } else if (qLower.includes("syllabus") || qLower.includes("curriculum")) {
           fallbackSteps.push({
             actionType: "navigate",
             targetRoute: "/syllabus",
-            description: "Navigate to Syllabus",
-            cursorTargetLabel: "Syllabus",
+            description: "Open Syllabi",
+            cursorTargetLabel: "Syllabi",
           });
-        }
-        if (qLower.includes("menu") || qLower.includes("sidebar")) {
+        } else if (qLower.includes("ask ") || qLower.includes("explain ")) {
+          if (livePath !== "/chat") {
+            fallbackSteps.push({
+              actionType: "navigate",
+              targetRoute: "/chat",
+              description: "Open Grounded RAG Chat",
+              cursorTargetLabel: "RAG Chat",
+            });
+          }
+          const promptBody = query.replace(/^(ask|explain)\s+(about\s+)?/i, "").trim();
+          fallbackSteps.push({
+            actionType: "input",
+            domSelector: "[data-agent-target='chat-input']",
+            inputValue: promptBody || query,
+            description: "Enter question in RAG Chat",
+            cursorTargetLabel: "Type question",
+          });
           fallbackSteps.push({
             actionType: "click",
-            domSelector: "[data-agent-target='nav-menu-btn']",
-            description: "Open Navigation Menu",
-            cursorTargetLabel: "Menu",
+            domSelector: "[data-agent-target='chat-send-btn']",
+            description: "Send Question",
+            cursorTargetLabel: "Send",
           });
+        } else {
+          if (qLower.includes("menu") || qLower.includes("workspace")) {
+            fallbackSteps.push({
+              actionType: "click",
+              domSelector: "[data-agent-target='nav-menu-btn']",
+              description: "Open Workspace Menu",
+              cursorTargetLabel: "Workspace",
+            });
+          }
+          if (qLower.includes("chat") || qLower.includes("rag")) {
+            fallbackSteps.push({
+              actionType: "click",
+              domSelector: "[data-agent-target='nav-item-chat']",
+              targetRoute: "/chat",
+              description: "Open Grounded RAG Chat",
+              cursorTargetLabel: "RAG Chat",
+            });
+          }
         }
-        if (qLower.includes("chat") || qLower.includes("rag")) {
-          fallbackSteps.push({
-            actionType: "click",
-            domSelector: "[data-agent-target='nav-item-chat']",
-            targetRoute: "/chat",
-            description: "Open Grounded RAG Chat",
-            cursorTargetLabel: "RAG Chat",
-          });
-        }
+
         if (fallbackSteps.length > 0) {
           await executeAutonomousSequence(fallbackSteps);
         }
