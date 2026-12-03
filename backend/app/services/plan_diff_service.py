@@ -1,87 +1,117 @@
 from __future__ import annotations
 
-from typing import Any
+from dataclasses import dataclass, field
 
 from app.models.planner import PlanDiffItem, PlanDiffResponse, RevisionPlan
 
 
-def _extract_topics(plan: RevisionPlan) -> dict[str, dict[str, Any]]:
-    topics: dict[str, dict[str, Any]] = {}
-    for day in plan.schedules:
+@dataclass
+class _TopicAggregate:
+    topic_id: str
+    topic_title: str
+    dates: list[str] = field(default_factory=list)
+    total_minutes: int = 0
+
+
+def _extract_topics(plan: RevisionPlan) -> dict[str, _TopicAggregate]:
+    agg: dict[str, _TopicAggregate] = {}
+    for day in sorted(plan.schedules, key=lambda d: d.date):
         for block in day.blocks:
-            if block.topic_id not in topics:
-                topics[block.topic_id] = {
-                    "topic_title": block.topic_title,
-                    "date": day.date,
-                    "minutes": block.allocated_minutes,
-                }
-            else:
-                topics[block.topic_id]["minutes"] += block.allocated_minutes
-    return topics
+            entry = agg.get(block.topic_id)
+            if entry is None:
+                entry = _TopicAggregate(
+                    topic_id=block.topic_id,
+                    topic_title=block.topic_title,
+                )
+                agg[block.topic_id] = entry
+            if day.date not in entry.dates:
+                entry.dates.append(day.date)
+            entry.total_minutes += block.allocated_minutes
+    return agg
 
 
 def compute_plan_diff(old_plan: RevisionPlan, new_plan: RevisionPlan) -> PlanDiffResponse:
-    """Computes deterministic semantic diff between two RevisionPlan instances."""
-    old_topics = _extract_topics(old_plan)
-    new_topics = _extract_topics(new_plan)
+    """Computes deterministic semantic diff across multi-session RevisionPlan instances."""
+    old_map = _extract_topics(old_plan)
+    new_map = _extract_topics(new_plan)
     diffs: list[PlanDiffItem] = []
 
-    # Removed topics
-    for t_id, old_data in old_topics.items():
-        if t_id not in new_topics:
+    all_ids = list(dict.fromkeys([*old_map.keys(), *new_map.keys()]))
+    for tid in all_ids:
+        old_t = old_map.get(tid)
+        new_t = new_map.get(tid)
+
+        if old_t and not new_t:
             diffs.append(
                 PlanDiffItem(
-                    topic_id=t_id,
-                    topic_title=old_data["topic_title"],
                     change_type="removed",
-                    old_date=old_data["date"],
-                    old_minutes=old_data["minutes"],
-                    details=f"Topic '{old_data['topic_title']}' removed from revision schedule.",
+                    topic_id=tid,
+                    topic_title=old_t.topic_title,
+                    old_date=old_t.dates[0] if old_t.dates else None,
+                    old_dates=old_t.dates,
+                    old_minutes=old_t.total_minutes,
+                    details=f"Removed {old_t.topic_title} ({old_t.total_minutes}m).",
                 )
             )
-
-    # Added or modified topics
-    for t_id, new_data in new_topics.items():
-        if t_id not in old_topics:
+        elif new_t and not old_t:
             diffs.append(
                 PlanDiffItem(
-                    topic_id=t_id,
-                    topic_title=new_data["topic_title"],
                     change_type="added",
-                    new_date=new_data["date"],
-                    new_minutes=new_data["minutes"],
-                    details=f"Topic '{new_data['topic_title']}' added to revision schedule on {new_data['date']}.",
+                    topic_id=tid,
+                    topic_title=new_t.topic_title,
+                    new_date=new_t.dates[0] if new_t.dates else None,
+                    new_dates=new_t.dates,
+                    new_minutes=new_t.total_minutes,
+                    details=(
+                        f"Added {new_t.topic_title} ({new_t.total_minutes}m across "
+                        f"{len(new_t.dates)} day(s))."
+                    ),
                 )
             )
-        else:
-            old_data = old_topics[t_id]
-            date_changed = old_data["date"] != new_data["date"]
-            minutes_changed = old_data["minutes"] != new_data["minutes"]
-
-            if date_changed:
+        elif old_t and new_t:
+            dates_changed = old_t.dates != new_t.dates
+            mins_changed = old_t.total_minutes != new_t.total_minutes
+            if dates_changed:
+                delta_str = ""
+                if mins_changed:
+                    delta = new_t.total_minutes - old_t.total_minutes
+                    sign = "+" if delta > 0 else ""
+                    delta_str = f" and duration {sign}{delta}m"
                 diffs.append(
                     PlanDiffItem(
-                        topic_id=t_id,
-                        topic_title=new_data["topic_title"],
                         change_type="rescheduled",
-                        old_date=old_data["date"],
-                        new_date=new_data["date"],
-                        old_minutes=old_data["minutes"],
-                        new_minutes=new_data["minutes"],
-                        details=f"Rescheduled '{new_data['topic_title']}' from {old_data['date']} to {new_data['date']}.",
+                        topic_id=tid,
+                        topic_title=new_t.topic_title,
+                        old_date=old_t.dates[0] if old_t.dates else None,
+                        new_date=new_t.dates[0] if new_t.dates else None,
+                        old_dates=old_t.dates,
+                        new_dates=new_t.dates,
+                        old_minutes=old_t.total_minutes,
+                        new_minutes=new_t.total_minutes,
+                        details=(
+                            f"Moved schedule from {', '.join(old_t.dates)} to "
+                            f"{', '.join(new_t.dates)}{delta_str}."
+                        ),
                     )
                 )
-            elif minutes_changed:
+            elif mins_changed:
+                delta = new_t.total_minutes - old_t.total_minutes
+                sign = "+" if delta > 0 else ""
                 diffs.append(
                     PlanDiffItem(
-                        topic_id=t_id,
-                        topic_title=new_data["topic_title"],
                         change_type="duration_changed",
-                        old_date=old_data["date"],
-                        new_date=new_data["date"],
-                        old_minutes=old_data["minutes"],
-                        new_minutes=new_data["minutes"],
-                        details=f"Adjusted duration for '{new_data['topic_title']}' from {old_data['minutes']}m to {new_data['minutes']}m.",
+                        topic_id=tid,
+                        topic_title=new_t.topic_title,
+                        old_date=old_t.dates[0] if old_t.dates else None,
+                        new_date=new_t.dates[0] if new_t.dates else None,
+                        old_dates=old_t.dates,
+                        new_dates=new_t.dates,
+                        old_minutes=old_t.total_minutes,
+                        new_minutes=new_t.total_minutes,
+                        details=(
+                            f"Adjusted total time from {old_t.total_minutes}m to "
+                            f"{new_t.total_minutes}m ({sign}{delta}m)."
+                        ),
                     )
                 )
 

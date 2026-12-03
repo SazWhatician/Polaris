@@ -129,6 +129,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agents/planner/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Revision Plan History */
+        get: operations["list_revision_plan_history_api_agents_planner_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents/planner/latest": {
         parameters: {
             query?: never;
@@ -174,6 +191,40 @@ export interface paths {
         get: operations["get_planner_run_status_api_agents_planner_runs__thread_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/planner/{plan_id}/blocks/{block_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Plan Block Status */
+        patch: operations["patch_plan_block_status_api_agents_planner__plan_id__blocks__block_id__patch"];
+        trace?: never;
+    };
+    "/api/agents/planner/{plan_id}/rebalance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rebalance Revision Plan */
+        post: operations["rebalance_revision_plan_api_agents_planner__plan_id__rebalance_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1159,6 +1210,14 @@ export interface components {
             /** Videos */
             videos: components["schemas"]["ResourceItem"][];
         };
+        /** BlockStatusPatchRequest */
+        BlockStatusPatchRequest: {
+            /**
+             * Completed
+             * @description Target completion state for the study block
+             */
+            completed: boolean;
+        };
         /** Body_compute_coverage_api_syllabus__syllabus_id__coverage_post */
         Body_compute_coverage_api_syllabus__syllabus_id__coverage_post: {
             body?: components["schemas"]["CoverageComputeRequest"] | null;
@@ -1343,6 +1402,12 @@ export interface components {
              * @description ISO date string YYYY-MM-DD
              */
             date: string;
+            /**
+             * Is Rest Day
+             * @description Whether this date is a rest day
+             * @default false
+             */
+            is_rest_day: boolean;
         };
         /** DemoSessionResponse */
         DemoSessionResponse: {
@@ -1697,6 +1762,11 @@ export interface components {
              */
             new_date?: string | null;
             /**
+             * New Dates
+             * @description All scheduled dates in new plan
+             */
+            new_dates?: string[];
+            /**
              * New Minutes
              * @description New allocated minutes
              */
@@ -1706,6 +1776,11 @@ export interface components {
              * @description Previous scheduled date if applicable
              */
             old_date?: string | null;
+            /**
+             * Old Dates
+             * @description All scheduled dates in old plan
+             */
+            old_dates?: string[];
             /**
              * Old Minutes
              * @description Previous allocated minutes
@@ -1740,26 +1815,97 @@ export interface components {
              */
             old_plan_id: string;
         };
+        /** PlanSummary */
+        PlanSummary: {
+            /**
+             * Completion Percent
+             * @description Completion percentage
+             * @default 0
+             */
+            completion_percent: number;
+            /**
+             * Created At
+             * @description ISO timestamp when plan was generated
+             */
+            created_at: string;
+            /**
+             * Daily Hours
+             * @description Daily available study hours
+             */
+            daily_hours: number;
+            /**
+             * Exam Date
+             * @description Target exam date YYYY-MM-DD
+             */
+            exam_date: string;
+            /**
+             * Parent Plan Id
+             * @description Parent plan ID if rebalanced
+             */
+            parent_plan_id?: string | null;
+            /**
+             * Plan Id
+             * @description Unique plan identifier
+             */
+            plan_id: string;
+            /**
+             * Total Hours Allocated
+             * @description Total allocated hours
+             * @default 0
+             */
+            total_hours_allocated: number;
+        };
         /** PlannerRunRequest */
         PlannerRunRequest: {
             /**
              * Daily Hours
-             * @description Available study hours per day
+             * @description Available study hours per weekday
              * @default 2
              */
             daily_hours: number;
+            /**
+             * Enrich With Llm
+             * @description Optionally enrich block notes via a single Groq call
+             * @default false
+             */
+            enrich_with_llm: boolean;
             /**
              * Exam Date
              * @description Target exam date in YYYY-MM-DD format
              */
             exam_date: string;
             /**
-             * Topic Gaps
-             * @description List of topic gap objects (topic_id, topic_title, priority)
+             * Include Spaced Reviews
+             * @description Whether to inject spaced repetition review & mock blocks
+             * @default true
              */
-            topic_gaps?: {
-                [key: string]: unknown;
-            }[];
+            include_spaced_reviews: boolean;
+            /**
+             * Max Block Minutes
+             * @description Maximum minutes per single study block
+             * @default 90
+             */
+            max_block_minutes: number;
+            /**
+             * Rest Weekdays
+             * @description Weekday indices (0=Mon .. 6=Sun) marked as rest days
+             */
+            rest_weekdays?: number[];
+            /**
+             * Syllabus Id
+             * @description Optional syllabus ID to hydrate gaps from
+             */
+            syllabus_id?: string | null;
+            /**
+             * Topic Gaps
+             * @description List of topic gaps to schedule
+             */
+            topic_gaps?: components["schemas"]["TopicGapInput"][];
+            /**
+             * Weekend Hours
+             * @description Optional weekend hours override
+             */
+            weekend_hours?: number | null;
         };
         /** PlannerRunResponse */
         PlannerRunResponse: {
@@ -1829,6 +1975,19 @@ export interface components {
             summary: string;
             /** Target Concept */
             target_concept: string;
+        };
+        /** RebalanceRequest */
+        RebalanceRequest: {
+            /**
+             * Daily Hours
+             * @description Optional updated daily study hours
+             */
+            daily_hours?: number | null;
+            /**
+             * Weekend Hours
+             * @description Optional updated weekend study hours
+             */
+            weekend_hours?: number | null;
         };
         /** RecommendedProject */
         RecommendedProject: {
@@ -1970,6 +2129,12 @@ export interface components {
         /** RevisionPlan */
         RevisionPlan: {
             /**
+             * Completion Percent
+             * @description Percentage of allocated minutes completed
+             * @default 0
+             */
+            completion_percent: number;
+            /**
              * Created At
              * @description ISO timestamp when plan was generated
              */
@@ -1985,15 +2150,30 @@ export interface components {
              */
             exam_date: string;
             /**
+             * Parent Plan Id
+             * @description Parent plan ID if created via rebalance
+             */
+            parent_plan_id?: string | null;
+            /**
              * Plan Id
              * @description Unique plan identifier
              */
             plan_id: string;
             /**
+             * Rest Weekdays
+             * @description Weekday indices (0=Mon .. 6=Sun) marked as rest days
+             */
+            rest_weekdays?: number[];
+            /**
              * Schedules
              * @description Day-by-day revision schedule
              */
             schedules?: components["schemas"]["DaySchedule"][];
+            /**
+             * Syllabus Id
+             * @description Optional linked syllabus ID
+             */
+            syllabus_id?: string | null;
             /**
              * Total Hours Allocated
              * @description Total hours allocated across all days
@@ -2001,10 +2181,20 @@ export interface components {
              */
             total_hours_allocated: number;
             /**
+             * Unscheduled Topic Ids
+             * @description Topic IDs that could not fit before exam date
+             */
+            unscheduled_topic_ids?: string[];
+            /**
              * User Id
              * @description User ID owner of the plan
              */
             user_id: string;
+            /**
+             * Weekend Hours
+             * @description Optional override for Saturday/Sunday study hours
+             */
+            weekend_hours?: number | null;
         };
         /** SkillGap */
         SkillGap: {
@@ -2023,6 +2213,29 @@ export interface components {
              * @description Duration in minutes allocated to this topic block
              */
             allocated_minutes: number;
+            /**
+             * Block Id
+             * @description Unique study block ID
+             */
+            block_id?: string;
+            /**
+             * Block Type
+             * @description Session type: learn, review, or mock
+             * @default learn
+             * @enum {string}
+             */
+            block_type: "learn" | "review" | "mock";
+            /**
+             * Completed
+             * @description Whether the block is marked completed
+             * @default false
+             */
+            completed: boolean;
+            /**
+             * Completed At
+             * @description ISO timestamp when the block was completed
+             */
+            completed_at?: string | null;
             /**
              * Notes
              * @description Study recommendation or instructions for this block
@@ -2261,6 +2474,47 @@ export interface components {
             topics?: components["schemas"]["TopicEmbeddingItem"][];
             /** User Id */
             user_id: string;
+        };
+        /** TopicGapInput */
+        TopicGapInput: {
+            /**
+             * Current Coverage
+             * @description Existing coverage percentage (0-100)
+             */
+            current_coverage?: number | null;
+            /**
+             * Estimated Hours
+             * @description Estimated remaining study hours
+             */
+            estimated_hours?: number | null;
+            /**
+             * Notes
+             * @description Optional study notes or guidance
+             * @default
+             */
+            notes: string;
+            /**
+             * Prerequisite Ids
+             * @description Prerequisite topic IDs that should be studied first
+             */
+            prerequisite_ids?: string[];
+            /**
+             * Priority
+             * @description Priority level of the topic
+             * @default medium
+             * @enum {string}
+             */
+            priority: "high" | "medium" | "low";
+            /**
+             * Topic Id
+             * @description Unique topic ID from syllabus or custom input
+             */
+            topic_id: string;
+            /**
+             * Topic Title
+             * @description Display title of the topic
+             */
+            topic_title: string;
         };
         /** TopicStatusOverrideRequest */
         TopicStatusOverrideRequest: {
@@ -2613,6 +2867,37 @@ export interface operations {
             };
         };
     };
+    list_revision_plan_history_api_agents_planner_history_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_latest_revision_plan_api_agents_planner_latest_get: {
         parameters: {
             query?: never;
@@ -2684,6 +2969,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevisionPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_plan_block_status_api_agents_planner__plan_id__blocks__block_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockStatusPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rebalance_revision_plan_api_agents_planner__plan_id__rebalance_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RebalanceRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerRunResponse"];
                 };
             };
             /** @description Validation Error */
