@@ -233,7 +233,7 @@ class GapAgent:
                 else:
                     gaps[tid] = "missing"
 
-                traverse(t.get("subtopics") or [])
+                traverse(t.get("children") or t.get("subtopics") or [])
 
         traverse(tree)
         return {"gaps": gaps}
@@ -251,7 +251,7 @@ class GapAgent:
         def traverse(topics: list[dict[str, Any]]) -> None:
             for t in topics:
                 valid_ids.append(t["id"])
-                traverse(t.get("subtopics") or [])
+                traverse(t.get("children") or t.get("subtopics") or [])
 
         traverse(tree)
         valid_id_set = set(valid_ids)
@@ -301,7 +301,7 @@ class GapAgent:
                 for t in topics:
                     if t["id"] == tid:
                         return t["title"]
-                    res = find_title(t.get("subtopics") or [], tid)
+                    res = find_title(t.get("children") or t.get("subtopics") or [], tid)
                     if res:
                         return res
                 return None

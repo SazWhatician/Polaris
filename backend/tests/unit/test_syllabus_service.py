@@ -10,7 +10,6 @@ from app.models.document import Document, DocumentStatus, Page
 from app.models.rag import RetrievedChunk
 from app.models.syllabus import Syllabus, SyllabusCoverage, Topic
 from app.services.syllabus_service import (
-    LLMCoverageGrade,
     SyllabusService,
     SyllabusValidationError,
 )
@@ -51,6 +50,31 @@ class FakeSyllabusRepo:
 
     async def delete_coverage(self, user_id: str, syllabus_id: str) -> None:
         self.coverages.pop((user_id, syllabus_id), None)
+
+    async def update_tree(
+        self, user_id: str, syllabus_id: str, tree: list[Topic]
+    ) -> Syllabus | None:
+        existing = self.syllabi.get((user_id, syllabus_id))
+        if not existing:
+            return None
+        updated = existing.model_copy(update={"tree": tree, "updated_at": datetime.now(UTC)})
+        self.syllabi[(user_id, syllabus_id)] = updated
+        return updated
+
+    async def update_topic_manual_status(
+        self, user_id: str, syllabus_id: str, topic_id: str, manual_status: Any
+    ) -> Syllabus | None:
+        existing = self.syllabi.get((user_id, syllabus_id))
+        if not existing:
+            return None
+        from app.repositories.syllabus_repo import _set_topic_manual_status_recursive
+
+        updated_tree, found = _set_topic_manual_status_recursive(
+            existing.tree, topic_id, manual_status
+        )
+        if not found:
+            return None
+        return await self.update_tree(user_id, syllabus_id, updated_tree)
 
 
 class FakeDocRepo:
@@ -313,29 +337,29 @@ async def test_compute_coverage_scoring_and_rollup(service_setup: Any) -> None:
     # Note: Our FakeQdrant currently returns whatever is in self._chunks.
     qdrant._chunks = [chunk_xss, chunk_sqli]
 
-    # Mock LLM grades for l1 (XSS) and l2 (SQLi)
-    # Grade for XSS (high coverage score)
-    grade_l1 = LLMCoverageGrade(
-        score=90.0,
-        status="good",
-        explanation="The notes describe XSS perfectly.",
-    )
-    # Grade for SQLi (partial coverage score)
-    grade_l2 = LLMCoverageGrade(
-        score=50.0,
-        status="partial",
-        explanation="SQLi basics are covered, but no mitigation info.",
-    )
+    # Mock batched LLM grades for the module's leaves (l1=XSS, l2=SQLi)
+    batch_grade = {
+        "grades": [
+            {
+                "topic_id": "l1",
+                "score": 90.0,
+                "reason": "The notes describe XSS perfectly.",
+                "missing_concepts": [],
+            },
+            {
+                "topic_id": "l2",
+                "score": 50.0,
+                "reason": "SQLi basics are covered, but no mitigation info.",
+                "missing_concepts": ["Prepared statements"],
+            },
+        ]
+    }
+    groq.completions.append(json.dumps(batch_grade))
 
-    groq.completions.append(json.dumps(grade_l1.model_dump()))
-    groq.completions.append(json.dumps(grade_l2.model_dump()))
-
-    # Compute coverage
-    # Weights: retrieval=0.3, llm=0.7. Matching chunks for both: 2 chunks (score = 2/5 * 100 = 40.0)
-    # For XSS: combined = 0.3 * 40.0 + 0.7 * 90.0 = 12.0 + 63.0 = 75.0 (good)
-    # For SQLi: combined = 0.3 * 40.0 + 0.7 * 50.0 = 12.0 + 35.0 = 47.0 (partial)
-    # Parent roll-up score: average of 75.0 and 47.0 = 61.0 (partial)
-    # Overall score: average of leaf scores (75.0 + 47.0) / 2 = 61.0
+    # Compute coverage using quality-weighted retrieval_score ([0.85, 0.72] -> 94.22):
+    # For XSS (l1): 0.3 * 94.22 + 0.7 * 90.0 = 91.27 (good)
+    # For SQLi (l2): 0.3 * 94.22 + 0.7 * 50.0 = 63.27 (partial)
+    # Parent roll-up & overall score: (91.27 + 63.27) / 2 = 77.27 (good)
     coverage = await svc.compute_coverage(
         user_id="alice",
         syllabus_id=syllabus_id,
@@ -345,23 +369,23 @@ async def test_compute_coverage_scoring_and_rollup(service_setup: Any) -> None:
     )
 
     assert coverage.syllabus_id == syllabus_id
-    assert coverage.overall_score == pytest.approx(61.0)
+    assert coverage.overall_score == pytest.approx(77.27)
 
     # Check leaf XSS coverage details
     cov_xss = coverage.topics["l1"]
-    assert cov_xss.score == pytest.approx(75.0)
+    assert cov_xss.score == pytest.approx(91.27)
     assert cov_xss.status == "good"
     assert len(cov_xss.matched_chunks) == 2
 
     # Check leaf SQLi coverage details
     cov_sqli = coverage.topics["l2"]
-    assert cov_sqli.score == pytest.approx(47.0)
+    assert cov_sqli.score == pytest.approx(63.27)
     assert cov_sqli.status == "partial"
 
     # Check parent roll-up coverage details
     cov_parent = coverage.topics["p1"]
-    assert cov_parent.score == pytest.approx(61.0)
-    assert cov_parent.status == "partial"
+    assert cov_parent.score == pytest.approx(77.27)
+    assert cov_parent.status == "good"
     assert len(cov_parent.matched_chunks) == 0
 
 

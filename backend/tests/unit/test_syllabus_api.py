@@ -166,11 +166,16 @@ async def test_coverage_api_endpoints(api: tuple[AsyncClient, SyllabusService]) 
         )
     ]
 
-    # Set up LLM mock for compute_coverage
+    # Set up batched LLM mock for compute_coverage
     grade_json = {
-        "score": 85.0,
-        "status": "good",
-        "explanation": "Great coverage.",
+        "grades": [
+            {
+                "topic_id": "l1",
+                "score": 85.0,
+                "reason": "Great coverage.",
+                "missing_concepts": [],
+            }
+        ]
     }
     svc._groq.completions.append(json.dumps(grade_json))  # type: ignore[attr-defined]
 

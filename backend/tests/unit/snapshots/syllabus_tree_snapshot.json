@@ -3,18 +3,24 @@
     "id": "1",
     "title": "Process Management",
     "description": "Managing processes, CPU scheduling and IPC",
-    "subtopics": [
+    "estimated_hours": null,
+    "manual_status": "none",
+    "children": [
       {
         "id": "1-1",
         "title": "CPU Scheduling Algorithms",
         "description": "Scheduling strategies",
-        "subtopics": []
+        "estimated_hours": null,
+        "manual_status": "none",
+        "children": []
       },
       {
         "id": "1-2",
         "title": "Threading models and IPC",
         "description": "Inter-process communication",
-        "subtopics": []
+        "estimated_hours": null,
+        "manual_status": "none",
+        "children": []
       }
     ]
   },
@@ -22,12 +28,16 @@
     "id": "2",
     "title": "Memory Management",
     "description": "Managing memory hierarchy",
-    "subtopics": [
+    "estimated_hours": null,
+    "manual_status": "none",
+    "children": [
       {
         "id": "2-1",
         "title": "Paging and Segmentation",
         "description": "Virtual memory systems",
-        "subtopics": []
+        "estimated_hours": null,
+        "manual_status": "none",
+        "children": []
       }
     ]
   }
