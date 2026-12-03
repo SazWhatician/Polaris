@@ -153,7 +153,7 @@ export default function GapsPage() {
     if (!selectedSyllabus) return map;
     const traverse = (t: Topic) => {
       map.set(t.id, t);
-      t.subtopics?.forEach(traverse);
+      (t.children?.length ? t.children : t.subtopics)?.forEach(traverse);
     };
     selectedSyllabus.tree.forEach(traverse);
     return map;
@@ -1017,31 +1017,39 @@ export default function GapsPage() {
                     </span>
                   </div>
                   <p className="pt-1 text-sm leading-relaxed text-primary/90">
-                    {selectedTopicDetails.cov?.explanation ||
+                    {selectedTopicDetails.cov?.reason ||
+                      selectedTopicDetails.cov?.explanation ||
                       "This topic has not been computed or matched yet."}
                   </p>
                 </div>
 
                 {/* Subtopics */}
-                {selectedTopicDetails.topic?.subtopics &&
-                  selectedTopicDetails.topic.subtopics.length > 0 && (
-                    <div className="space-y-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                        Subtopics ({selectedTopicDetails.topic.subtopics.length})
-                      </span>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {selectedTopicDetails.topic.subtopics.map((sub) => (
-                          <div
-                            key={sub.id}
-                            className="flex items-center justify-between rounded border bg-card p-2.5 text-xs"
-                          >
-                            <span>{sub.title}</span>
-                            <span className="text-[10px] text-muted-foreground">ID: {sub.id}</span>
-                          </div>
-                        ))}
+                {(() => {
+                  const childTopics =
+                    selectedTopicDetails.topic?.children?.length
+                      ? selectedTopicDetails.topic.children
+                      : selectedTopicDetails.topic?.subtopics || [];
+                  return (
+                    childTopics.length > 0 && (
+                      <div className="space-y-2">
+                        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                          Subtopics ({childTopics.length})
+                        </span>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {childTopics.map((sub) => (
+                            <div
+                              key={sub.id}
+                              className="flex items-center justify-between rounded border bg-card p-2.5 text-xs"
+                            >
+                              <span>{sub.title}</span>
+                              <span className="text-[10px] text-muted-foreground">ID: {sub.id}</span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )
+                  );
+                })()}
 
                 {/* Matched Documents (Citations) */}
                 <div className="space-y-3">
@@ -1059,7 +1067,7 @@ export default function GapsPage() {
                   ) : (
                     <div className="space-y-3">
                       {selectedTopicDetails.cov.matched_chunks.map((chunkItem, idx) => {
-                        const chunk = chunkItem as Record<string, unknown>;
+                        const chunk = chunkItem as unknown as Record<string, unknown>;
                         const meta = (chunk.metadata || {}) as Record<string, unknown>;
                         const docName = String(
                           chunk.document_name || meta.document_name || "Document Link",
@@ -1067,7 +1075,7 @@ export default function GapsPage() {
                         const pageNum = String(chunk.page_number || meta.page_number || "N/A");
                         const scoreVal = typeof chunk.score === "number" ? chunk.score : 0;
                         const snippet = String(
-                          chunk.text || chunk.content || "Snippet unavailable.",
+                          chunk.snippet || chunk.text || chunk.content || "Snippet unavailable.",
                         );
                         return (
                           <div

@@ -1,196 +1,567 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  BookOpen,
-  ChevronRight,
-  ChevronDown,
-  Layers,
-  Target,
-  CheckCircle2,
+  AlertTriangle,
   ArrowRight,
-  Search,
+  Bookmark,
   BookMarked,
-  Youtube,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Eye,
   ExternalLink,
-  Upload,
   FileText,
-  X,
+  Image as ImageIcon,
+  Layers,
+  ListVideo,
   Play,
   RefreshCw,
-  ListVideo,
-  Image as ImageIcon,
+  Search,
+  Sparkles,
+  Target,
+  Upload,
+  X,
+  Youtube,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { SiteHeader } from "@/components/site-header";
+import { CourseDocsSelector } from "@/components/syllabus/course-docs-selector";
+import { CoverageInspectorDrawer } from "@/components/syllabus/coverage-inspector-drawer";
+import { InlineTopicEditor } from "@/components/syllabus/inline-topic-editor";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { useAuth } from "@/lib/auth-context";
-import { useGsapEntrance } from "@/lib/use-animation-system";
-import { cn } from "@/lib/utils";
-import {
-  listSyllabi,
-  getSyllabus,
-  uploadSyllabusFile,
-  createSyllabus,
-  deleteSyllabus,
-  SyllabusResponse,
-  Topic,
-} from "@/lib/api/syllabus";
-import { notifySuccess, notifyError } from "@/lib/notifications";
+import { ApiError } from "@/lib/api/client";
+import { listDocuments, type DocumentResponse } from "@/lib/api/documents";
 import {
   getBlockResources,
   quickDiscoverResources,
-  BlockResourcesResponse,
-  ResourceItem,
+  type BlockResourcesResponse,
+  type ResourceItem,
 } from "@/lib/api/resources";
-
-interface SubTopic {
-  id?: string;
-  title: string;
-  coverage: number;
-  status: "mastered" | "learning" | "gap";
-  notes?: string;
-}
-
-interface ModuleNode {
-  id: string;
-  code: string;
-  title: string;
-  description?: string;
-  coverage: number;
-  subtopics: SubTopic[];
-}
+import {
+  createSyllabus,
+  deleteSyllabus,
+  getSyllabus,
+  getSyllabusCoverage,
+  listSyllabi,
+  logVideoWatchedSignal,
+  mapCoverageStatusToUi,
+  patchTopicManualStatus,
+  streamSyllabusCoverage,
+  uploadSyllabusFile,
+  type ManualStatus,
+  type SyllabusCoverage,
+  type SyllabusResponse,
+  type Topic,
+  type TopicCoverage,
+} from "@/lib/api/syllabus";
+import { useAuth } from "@/lib/auth-context";
+import { notifyError, notifySuccess } from "@/lib/notifications";
+import { useGsapEntrance } from "@/lib/use-animation-system";
+import { cn } from "@/lib/utils";
 
 interface VideoDrawerContext {
   type: "module" | "subtopic";
+  topicId: string;
   title: string;
   badge: string;
-  subtopics: SubTopic[];
+  subtopics: Topic[];
 }
 
-// Default baseline curriculum if no custom syllabus has been uploaded yet
-const DEFAULT_SYLLABUS_MODULES: ModuleNode[] = [
+// Baseline preview curriculum rendered ONLY when the user has 0 saved syllabi
+const DEFAULT_SYLLABUS_MODULES: Topic[] = [
   {
     id: "mod-1",
-    code: "UNIT I",
-    title: "Tree Data Structures & Self-Balancing",
+    title: "UNIT I: Tree Data Structures & Self-Balancing",
     description:
-      "Core BST tree invariants, lookup complexity, rotational balancing algorithms, and multiway search indexing.",
-    coverage: 87,
-    subtopics: [
+      "Core BST invariants, lookup complexity, rotational balancing algorithms, and multiway search indexing.",
+    estimated_hours: 8,
+    manual_status: "none",
+    children: [
       {
         id: "sub-1-1",
         title: "Binary Search Trees (BST) & Invariants",
-        coverage: 95,
-        status: "mastered",
-        notes: "Cited in Lecture 3 PDF",
+        description: "Ordering property and traversal complexities",
+        manual_status: "none",
+        children: [],
       },
       {
         id: "sub-1-2",
         title: "AVL Trees & Self-Balancing Rotations",
-        coverage: 85,
-        status: "mastered",
-        notes: "Cited in Lecture 4 PDF",
+        description: "LL, RR, LR, RL rotations and deletion rebalancing",
+        manual_status: "none",
+        children: [],
       },
       {
         id: "sub-1-3",
         title: "Red-Black Trees & Color Properties",
-        coverage: 70,
-        status: "learning",
-        notes: "Needs review on deletion cases",
+        description: "Black-height bounds and insertion/deletion fixups",
+        manual_status: "none",
+        children: [],
       },
       {
         id: "sub-1-4",
         title: "B-Trees & Multiway Search Indexing",
-        coverage: 88,
-        status: "mastered",
-        notes: "Database indexing chapter",
+        description: "Page splits, merges, and database B+ tree indexing",
+        manual_status: "none",
+        children: [],
       },
     ],
   },
   {
     id: "mod-2",
-    code: "UNIT II",
-    title: "Advanced Graph Algorithms & Network Flows",
+    title: "UNIT II: Advanced Graph Algorithms & Network Flows",
     description:
       "Breadth-first traversals, single-source shortest paths, minimum spanning trees, and negative weight cycle relaxation.",
-    coverage: 72,
-    subtopics: [
+    estimated_hours: 10,
+    manual_status: "none",
+    children: [
       {
         id: "sub-2-1",
         title: "Breadth-First Search (BFS) & Topological Sort",
-        coverage: 100,
-        status: "mastered",
-        notes: "Fully mapped in Qdrant",
+        description: "DAG ordering and connected components",
+        manual_status: "none",
+        children: [],
       },
       {
         id: "sub-2-2",
         title: "Dijkstra's Single-Source Shortest Path",
-        coverage: 80,
-        status: "mastered",
-        notes: "Lecture 8 notes",
+        description: "Priority-queue relaxation for non-negative weights",
+        manual_status: "none",
+        children: [],
       },
       {
         id: "sub-2-3",
         title: "Minimum Spanning Trees (Prim / Kruskal)",
-        coverage: 45,
-        status: "gap",
-        notes: "Identified gap in tutorial 3",
+        description: "Cut property and union-find path compression",
+        manual_status: "none",
+        children: [],
       },
       {
         id: "sub-2-4",
         title: "Bellman-Ford & Negative Weight Cycles",
-        coverage: 65,
-        status: "learning",
-        notes: "Algorithm assignment 2",
+        description: "Edge relaxation rounds and cycle detection",
+        manual_status: "none",
+        children: [],
       },
     ],
   },
   {
     id: "mod-3",
-    code: "UNIT III",
-    title: "Dynamic Programming & Combinatorial Optimization",
+    title: "UNIT III: Dynamic Programming & Combinatorial Optimization",
     description:
       "Subproblem formulation, memoization tables, classical knapsack reductions, and sequence alignment algorithms.",
-    coverage: 64,
-    subtopics: [
+    estimated_hours: 10,
+    manual_status: "none",
+    children: [
       {
         id: "sub-3-1",
         title: "Memoization vs Bottom-up Tabulation",
-        coverage: 85,
-        status: "mastered",
-        notes: "Complete coverage in notes",
+        description: "Optimal substructure and overlapping subproblems",
+        manual_status: "none",
+        children: [],
       },
       {
         id: "sub-3-2",
         title: "0/1 Knapsack & Subset Sum Reductions",
-        coverage: 55,
-        status: "gap",
-        notes: "Recommended YT lecture queued",
+        description: "Pseudo-polynomial DP table construction",
+        manual_status: "none",
+        children: [],
       },
       {
         id: "sub-3-3",
         title: "Longest Common Subsequence (LCS) & Alignment",
-        coverage: 75,
-        status: "learning",
-        notes: "Lecture 12 notes",
+        description: "Edit distance and parent reconstruction",
+        manual_status: "none",
+        children: [],
       },
       {
         id: "sub-3-4",
         title: "Matrix Chain Multiplication & DP On Trees",
-        coverage: 40,
-        status: "gap",
-        notes: "Missing in current notes",
+        description: "Interval DP and subtree aggregation",
+        manual_status: "none",
+        children: [],
       },
     ],
   },
 ];
+
+function collectLeafTopics(topics: Topic[]): Topic[] {
+  const leaves: Topic[] = [];
+  const walk = (nodes: Topic[]) => {
+    for (const node of nodes) {
+      const kids = node.children || [];
+      if (kids.length === 0) {
+        leaves.push(node);
+      } else {
+        walk(kids);
+      }
+    }
+  };
+  walk(topics);
+  return leaves;
+}
+
+function collectDescendantLeaves(topic: Topic): Topic[] {
+  const kids = topic.children || [];
+  if (kids.length === 0) return [topic];
+  return collectLeafTopics(kids);
+}
+
+function filterTreeByQuery(topics: Topic[], query: string): Topic[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return topics;
+
+  const filterNode = (node: Topic): Topic | null => {
+    const matchesSelf =
+      node.title.toLowerCase().includes(q) ||
+      (node.description ? node.description.toLowerCase().includes(q) : false);
+    const kids = node.children || [];
+    if (matchesSelf) return node;
+    const matchedChildren = kids.map(filterNode).filter((c): c is Topic => c !== null);
+    if (matchedChildren.length > 0) {
+      return { ...node, children: matchedChildren };
+    }
+    return null;
+  };
+
+  return topics.map(filterNode).filter((n): n is Topic => n !== null);
+}
+
+function findTopicById(topics: Topic[], targetId: string): Topic | null {
+  for (const node of topics) {
+    if (node.id === targetId) return node;
+    const found = findTopicById(node.children || [], targetId);
+    if (found) return found;
+  }
+  return null;
+}
+
+function getStatusBadgeClasses(uiStatus: ReturnType<typeof mapCoverageStatusToUi>) {
+  switch (uiStatus) {
+    case "mastered":
+      return {
+        pill: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",
+        bar: "bg-emerald-500",
+        label: "Mastered",
+      };
+    case "learning":
+      return {
+        pill: "border-amber-500/20 bg-amber-500/10 text-amber-400",
+        bar: "bg-amber-500",
+        label: "In Review",
+      };
+    case "gap":
+      return {
+        pill: "border-rose-500/20 bg-rose-500/10 text-rose-400",
+        bar: "bg-rose-500",
+        label: "Gap",
+      };
+    default:
+      return {
+        pill: "border-border bg-muted/60 text-muted-foreground",
+        bar: "bg-primary/40",
+        label: "Unscanned",
+      };
+  }
+}
+
+interface TopicNodeProps {
+  topic: Topic;
+  depth: number;
+  index: number;
+  rootModuleTitle: string;
+  expandedModules: Record<string, boolean>;
+  onToggleExpand: (id: string) => void;
+  coverageMap: Record<string, TopicCoverage>;
+  activeSyllabusId: string | null;
+  fullTree: Topic[];
+  onTreeUpdate: (nextTree: Topic[]) => void;
+  onInspectTopic: (topic: Topic) => void;
+  onFindModuleVideos: (topic: Topic, index: number) => void;
+  onFindSubtopicVideo: (topic: Topic, rootTitle: string) => void;
+}
+
+function TopicNode({
+  topic,
+  depth,
+  index,
+  rootModuleTitle,
+  expandedModules,
+  onToggleExpand,
+  coverageMap,
+  activeSyllabusId,
+  fullTree,
+  onTreeUpdate,
+  onInspectTopic,
+  onFindModuleVideos,
+  onFindSubtopicVideo,
+}: TopicNodeProps) {
+  const kids = topic.children || [];
+  const cov = coverageMap[topic.id];
+  const uiStatus = mapCoverageStatusToUi(cov?.status, topic.manual_status);
+  const badgeStyle = getStatusBadgeClasses(uiStatus);
+  const hasCoverage = cov !== undefined;
+  const displayPct = hasCoverage ? Math.round(cov.score) : null;
+
+  if (depth === 0) {
+    const isExpanded = expandedModules[topic.id] ?? true;
+    const leafCount = collectDescendantLeaves(topic).length;
+
+    return (
+      <Card className="bento-card overflow-hidden rounded-2xl border border-border/80 bg-card/85 transition-colors duration-200">
+        <div
+          onClick={() => onToggleExpand(topic.id)}
+          className="flex cursor-pointer select-none flex-col justify-between gap-4 p-4 transition-colors hover:bg-muted/30 sm:p-5 md:flex-row md:items-center"
+        >
+          <div className="flex min-w-0 items-start gap-3 sm:items-center">
+            <button
+              type="button"
+              aria-label="Toggle module"
+              className="mt-0.5 rounded-lg bg-muted/60 p-1 text-muted-foreground sm:mt-0"
+            >
+              {isExpanded ? (
+                <ChevronDown className="h-4 w-4" />
+              ) : (
+                <ChevronRight className="h-4 w-4" />
+              )}
+            </button>
+
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary">
+                  UNIT {index + 1}
+                </span>
+                <h3 className="truncate text-base font-bold text-foreground sm:text-lg">
+                  {topic.title}
+                </h3>
+                {topic.estimated_hours != null && topic.estimated_hours > 0 && (
+                  <span className="rounded-md border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                    {topic.estimated_hours} hrs
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {leafCount} sub-topics
+                {topic.description ? ` • ${topic.description}` : ""}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 self-end pl-7 sm:pl-0 md:self-center">
+            {activeSyllabusId && (
+              <InlineTopicEditor
+                syllabusId={activeSyllabusId}
+                tree={fullTree}
+                topic={topic}
+                onTreeUpdate={onTreeUpdate}
+              />
+            )}
+
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={(e) => {
+                e.stopPropagation();
+                onInspectTopic(topic);
+              }}
+              className="h-8 gap-1.5 rounded-xl border-border/80 px-2.5 text-xs font-semibold"
+            >
+              <Eye className="h-3.5 w-3.5 text-primary" />
+              <span className="hidden sm:inline">Inspect</span>
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onFindModuleVideos(topic, index);
+              }}
+              className="shadow-xs h-8 shrink-0 gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-bold text-rose-500 transition-all hover:bg-rose-500/20 hover:text-rose-400"
+            >
+              <Youtube className="h-3.5 w-3.5 text-rose-500" />
+              <span>Find Videos</span>
+            </Button>
+
+            <div className="flex items-center gap-2">
+              <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted/60 sm:w-28">
+                <div
+                  className={cn("h-full rounded-full transition-all duration-500", badgeStyle.bar)}
+                  style={{ width: `${displayPct ?? 0}%` }}
+                />
+              </div>
+              <span className="w-9 text-right font-mono text-xs font-bold text-primary">
+                {displayPct !== null ? `${displayPct}%` : "—"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {isExpanded && (
+          <div className="space-y-3 border-t border-border/40 bg-muted/10 px-4 pb-5 pt-2 sm:px-6">
+            <div className="flex items-center justify-between pt-1">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Topics ({kids.length})
+              </span>
+              <span className="hidden text-[11px] text-muted-foreground sm:inline">
+                Click any topic row to inspect note citations & missing concepts
+              </span>
+            </div>
+
+            {kids.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border/60 bg-card/50 p-4 text-center text-xs text-muted-foreground">
+                No child subtopics defined. Use &quot;Add Subtopic&quot; above or inspect this module directly.
+              </div>
+            ) : (
+              <div className="shadow-xs divide-y divide-border/40 overflow-hidden rounded-2xl border border-border/60 bg-card/60">
+                {kids.map((child, cIdx) => (
+                  <TopicNode
+                    key={child.id}
+                    topic={child}
+                    depth={depth + 1}
+                    index={cIdx}
+                    rootModuleTitle={topic.title}
+                    expandedModules={expandedModules}
+                    onToggleExpand={onToggleExpand}
+                    coverageMap={coverageMap}
+                    activeSyllabusId={activeSyllabusId}
+                    fullTree={fullTree}
+                    onTreeUpdate={onTreeUpdate}
+                    onInspectTopic={onInspectTopic}
+                    onFindModuleVideos={onFindModuleVideos}
+                    onFindSubtopicVideo={onFindSubtopicVideo}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+    );
+  }
+
+  return (
+    <div>
+      <div
+        onClick={() => onInspectTopic(topic)}
+        className="group flex cursor-pointer flex-col justify-between gap-3 p-3 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:p-3.5"
+        style={{ paddingLeft: `${depth > 1 ? 14 + (depth - 1) * 18 : 14}px` }}
+      >
+        <div className="flex min-w-0 items-start gap-3 sm:items-center">
+          <span className="w-6 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground sm:pt-0">
+            {index + 1}
+          </span>
+
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h4 className="text-xs font-semibold leading-snug text-foreground sm:text-sm">
+                {topic.title}
+              </h4>
+              <span
+                className={cn(
+                  "shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold",
+                  badgeStyle.pill,
+                )}
+              >
+                {badgeStyle.label}
+                {displayPct !== null ? ` • ${displayPct}%` : ""}
+              </span>
+              {topic.manual_status === "mastered" && (
+                <span className="rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9px] font-bold text-emerald-400">
+                  Self-Marked
+                </span>
+              )}
+              {topic.manual_status === "pinned" && (
+                <span className="inline-flex items-center gap-0.5 rounded border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[9px] font-bold text-primary">
+                  <Bookmark className="h-2.5 w-2.5" />
+                  Exam Pinned
+                </span>
+              )}
+            </div>
+
+            {cov?.reason ? (
+              <p className="truncate text-[11px] text-muted-foreground">{cov.reason}</p>
+            ) : (
+              topic.description && (
+                <p className="truncate text-[11px] text-muted-foreground">{topic.description}</p>
+              )
+            )}
+          </div>
+        </div>
+
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="flex shrink-0 items-center gap-1.5 self-end sm:self-center"
+        >
+          {activeSyllabusId && (
+            <InlineTopicEditor
+              syllabusId={activeSyllabusId}
+              tree={fullTree}
+              topic={topic}
+              onTreeUpdate={onTreeUpdate}
+            />
+          )}
+
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => onInspectTopic(topic)}
+            className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
+            title="Inspect coverage & citations"
+          >
+            <Eye className="h-3 w-3" />
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => onFindSubtopicVideo(topic, rootModuleTitle)}
+            className="shadow-xs h-7 gap-1.5 rounded-lg border-rose-500/30 bg-rose-500/5 px-2.5 text-xs font-semibold text-rose-500 transition-colors hover:bg-rose-500/15 hover:text-rose-400"
+          >
+            <Youtube className="h-3 w-3 text-rose-500" />
+            <span>Find Video</span>
+          </Button>
+        </div>
+      </div>
+
+      {kids.length > 0 && (
+        <div className="divide-y divide-border/30 border-t border-border/30 bg-muted/5">
+          {kids.map((grandChild, gIdx) => (
+            <TopicNode
+              key={grandChild.id}
+              topic={grandChild}
+              depth={depth + 1}
+              index={gIdx}
+              rootModuleTitle={rootModuleTitle}
+              expandedModules={expandedModules}
+              onToggleExpand={onToggleExpand}
+              coverageMap={coverageMap}
+              activeSyllabusId={activeSyllabusId}
+              fullTree={fullTree}
+              onTreeUpdate={onTreeUpdate}
+              onInspectTopic={onInspectTopic}
+              onFindModuleVideos={onFindModuleVideos}
+              onFindSubtopicVideo={onFindSubtopicVideo}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function SyllabusPage() {
   const { user, loading, signInAsDemo } = useAuth();
@@ -206,9 +577,136 @@ export default function SyllabusPage() {
   // Syllabi State
   const [syllabusList, setSyllabusList] = useState<SyllabusResponse[]>([]);
   const [selectedSyllabusId, setSelectedSyllabusId] = useState<string | null>(null);
-  const [modules, setModules] = useState<ModuleNode[]>(DEFAULT_SYLLABUS_MODULES);
+  const [activeSyllabus, setActiveSyllabus] = useState<SyllabusResponse | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingSyllabusId, setDeletingSyllabusId] = useState<string | null>(null);
+
+  // Coverage & Document Scoping State
+  const [coverage, setCoverage] = useState<SyllabusCoverage | null>(null);
+  const [documents, setDocuments] = useState<DocumentResponse[]>([]);
+  const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
+  const [isScanningCoverage, setIsScanningCoverage] = useState(false);
+  const [scanProgress, setScanProgress] = useState<{
+    completed: number;
+    total: number;
+  } | null>(null);
+  const scanAbortRef = useRef<AbortController | null>(null);
+
+  // Inspector Drawer State
+  const [inspectorTopic, setInspectorTopic] = useState<Topic | null>(null);
+
+  // Upload Modal State
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [uploadTab, setUploadTab] = useState<"file" | "text">("file");
+  const [syllabusName, setSyllabusName] = useState("");
+  const [syllabusText, setSyllabusText] = useState("");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Video Resource Drawer & Player Modal State
+  const [videoDrawerContext, setVideoDrawerContext] = useState<VideoDrawerContext | null>(null);
+  const [blockResources, setBlockResources] = useState<BlockResourcesResponse | null>(null);
+  const [directVideos, setDirectVideos] = useState<ResourceItem[]>([]);
+  const [loadingResources, setLoadingResources] = useState(false);
+  const [activeSubtopicFilter, setActiveSubtopicFilter] = useState<string>("all");
+  const [activeVideoModal, setActiveVideoModal] = useState<ResourceItem | null>(null);
+  const [activeVideoTopic, setActiveVideoTopic] = useState<{ id: string; title: string } | null>(
+    null,
+  );
+  const [watchedVideoIds, setWatchedVideoIds] = useState<Record<string, boolean>>({});
+  const [loggingWatched, setLoggingWatched] = useState(false);
+
+  const containerRef = useGsapEntrance(".gsap-syllabus", 0.05);
+
+  useEffect(() => {
+    if (!loading && !user) {
+      signInAsDemo();
+    }
+  }, [loading, user, signInAsDemo]);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreviewUrl) {
+        URL.revokeObjectURL(imagePreviewUrl);
+      }
+    };
+  }, [imagePreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      scanAbortRef.current?.abort();
+    };
+  }, []);
+
+  // Load syllabi list + indexed documents on login
+  useEffect(() => {
+    if (!user) return;
+    const fetchInitial = async () => {
+      try {
+        const [sylRes, docsRes] = await Promise.allSettled([listSyllabi(), listDocuments()]);
+        if (sylRes.status === "fulfilled" && sylRes.value?.items?.length > 0) {
+          setSyllabusList(sylRes.value.items);
+          setSelectedSyllabusId((prev) => prev || sylRes.value.items[0]?.id || null);
+        }
+        if (docsRes.status === "fulfilled") {
+          setDocuments(docsRes.value || []);
+        }
+      } catch (err) {
+        console.warn("Could not fetch initial syllabus data:", err);
+      }
+    };
+    void fetchInitial();
+  }, [user]);
+
+  // Load selected syllabus + stored coverage (NO auto-compute on 404)
+  useEffect(() => {
+    if (!selectedSyllabusId) {
+      setActiveSyllabus(null);
+      setCoverage(null);
+      return;
+    }
+
+    scanAbortRef.current?.abort();
+    setIsScanningCoverage(false);
+    setScanProgress(null);
+
+    let cancelled = false;
+    const loadSelected = async () => {
+      try {
+        const sylData = await getSyllabus(selectedSyllabusId);
+        if (cancelled) return;
+        setActiveSyllabus(sylData);
+        const initialExp: Record<string, boolean> = {};
+        for (const mod of sylData.tree || []) {
+          initialExp[mod.id] = true;
+        }
+        setExpandedModules(initialExp);
+      } catch (err) {
+        console.warn("Failed to load syllabus details:", err);
+      }
+
+      try {
+        const covData = await getSyllabusCoverage(selectedSyllabusId);
+        if (cancelled) return;
+        setCoverage(covData);
+        setSelectedDocIds(covData.scoped_document_ids || []);
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 404) {
+          setCoverage(null);
+        } else {
+          setCoverage(null);
+        }
+      }
+    };
+
+    void loadSelected();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSyllabusId]);
 
   const handleDeleteSyllabus = async (syllabusId: string) => {
     setDeletingSyllabusId(syllabusId);
@@ -221,7 +719,8 @@ export default function SyllabusPage() {
         const nextId = remaining[0]?.id ?? null;
         setSelectedSyllabusId(nextId);
         if (!nextId) {
-          setModules(DEFAULT_SYLLABUS_MODULES);
+          setActiveSyllabus(null);
+          setCoverage(null);
         }
       }
       notifySuccess("Syllabus deleted");
@@ -232,204 +731,111 @@ export default function SyllabusPage() {
     }
   };
 
-  // Upload Modal State
-  const [showUploadModal, setShowUploadModal] = useState(false);
-  const [uploadTab, setUploadTab] = useState<"file" | "text">("file");
-  const [syllabusName, setSyllabusName] = useState("");
-  const [syllabusText, setSyllabusText] = useState("");
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const handleRunCoverageScan = useCallback(
+    async (forceRecompute = false) => {
+      if (!selectedSyllabusId || !activeSyllabus) return;
+      scanAbortRef.current?.abort();
+      const controller = new AbortController();
+      scanAbortRef.current = controller;
 
-  // Video Resource Drawer State
-  const [videoDrawerContext, setVideoDrawerContext] = useState<VideoDrawerContext | null>(null);
-  const [blockResources, setBlockResources] = useState<BlockResourcesResponse | null>(null);
-  const [directVideos, setDirectVideos] = useState<ResourceItem[]>([]);
-  const [loadingResources, setLoadingResources] = useState(false);
-  const [activeSubtopicFilter, setActiveSubtopicFilter] = useState<string>("all");
-  const [activeVideoModal, setActiveVideoModal] = useState<ResourceItem | null>(null);
+      setIsScanningCoverage(true);
+      setScanProgress({ completed: 0, total: activeSyllabus.tree.length });
 
-  const containerRef = useGsapEntrance(".gsap-syllabus", 0.05);
-
-  useEffect(() => {
-    if (!loading && !user) {
-      signInAsDemo();
-    }
-  }, [loading, user, signInAsDemo]);
-
-  // Clean up object URL when component unmounts or file changes
-  useEffect(() => {
-    return () => {
-      if (imagePreviewUrl) {
-        URL.revokeObjectURL(imagePreviewUrl);
-      }
-    };
-  }, [imagePreviewUrl]);
-
-  // Load existing syllabi from backend
-  useEffect(() => {
-    if (!user) return;
-    const fetchSyllabi = async () => {
       try {
-        const res = await listSyllabi();
-        if (res && res.items && res.items.length > 0 && res.items[0]) {
-          setSyllabusList(res.items);
-          if (!selectedSyllabusId) {
-            setSelectedSyllabusId(res.items[0].id);
-          }
-        }
-      } catch (err) {
-        // Fallback to default curriculum gracefully
-        console.warn("Could not fetch remote syllabi list:", err);
-      }
-    };
-    void fetchSyllabi();
-  }, [user, selectedSyllabusId]);
-
-  // When a syllabus is selected from remote, transform tree into Module blocks with direct subtopics
-  useEffect(() => {
-    if (!selectedSyllabusId) return;
-    const loadSelected = async () => {
-      try {
-        const data = await getSyllabus(selectedSyllabusId);
-        if (data && data.tree && data.tree.length > 0) {
-          const transformed = mapTreeToModules(data.tree);
-          setModules(transformed);
-          const initialExp: Record<string, boolean> = {};
-          transformed.forEach((m) => {
-            initialExp[m.id] = true;
-          });
-          setExpandedModules(initialExp);
-        } else if (data) {
-          setModules([
-            {
-              id: "mod-empty",
-              code: "UNIT I",
-              title: data.name || "Curriculum",
-              description: "Curriculum overview extracted from uploaded document.",
-              coverage: 0,
-              subtopics: [
-                {
-                  id: "sub-empty",
-                  title: data.name || "Course Overview",
-                  coverage: 0,
-                  status: "gap",
-                },
-              ],
-            },
-          ]);
-        }
-      } catch (err) {
-        console.warn("Failed to load syllabus details:", err);
-      }
-    };
-    void loadSelected();
-  }, [selectedSyllabusId]);
-
-  if (loading || !user) return null;
-
-  const toggleModule = (id: string) => {
-    setExpandedModules((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const ADMIN_PATTERNS = [
-    /^semester\b/i,
-    /\bsemester\s*\d+/i,
-    /^\d+(st|nd|rd|th)\s*semester\b/i,
-    /^academic\s*(year|calendar)/i,
-    /^course\s*(code|credits?|name)/i,
-    /^subject\s*(code|name)/i,
-    /^credits?\b/i,
-    /^instructor/i,
-    /^professor/i,
-    /^faculty/i,
-    /^office\s*hours/i,
-    /^grading\b/i,
-    /^evaluation\b/i,
-    /^assessment\b/i,
-    /^prerequisites?\b/i,
-    /^textbooks?\b/i,
-    /^reference\s*books?\b/i,
-    /^attendance\b/i,
-    /^essential\s+reading\b/i,
-    /^reading\s+list\b/i,
-    /^recommended\s+reading\b/i,
-    /^\d+\s*hours?\b/i,
-    /^exam\s*(schedule|scheme)/i,
-  ];
-
-  function isAdministrative(title: string): boolean {
-    if (!title) return true;
-    const t = title.trim();
-    return ADMIN_PATTERNS.some((p) => p.test(t));
-  }
-
-  // Convert raw topic tree from backend into ModuleNode blocks with direct subtopic listings
-  function mapTreeToModules(tree: Topic[]): ModuleNode[] {
-    const validTopics = tree.filter((t) => !isAdministrative(t.title));
-    return validTopics.map((modTopic, modIdx) => {
-      const code = `UNIT ${modIdx + 1}`;
-      let subtopics: SubTopic[] = [];
-
-      if (modTopic.subtopics && modTopic.subtopics.length > 0) {
-        const collected: SubTopic[] = [];
-        modTopic.subtopics.forEach((child, cIdx) => {
-          if (isAdministrative(child.title)) return;
-
-          if (child.subtopics && child.subtopics.length > 0) {
-            // Flatten nested topics into distinct subtopics
-            child.subtopics.forEach((grandChild, gIdx) => {
-              if (isAdministrative(grandChild.title)) return;
-              const idx = collected.length;
-              collected.push({
-                id: grandChild.id || `${modIdx}-${cIdx}-${gIdx}`,
-                title: `${child.title}: ${grandChild.title}`,
-                coverage: 70 + ((idx * 7) % 25),
-                status: idx % 3 === 0 ? "mastered" : idx % 3 === 1 ? "learning" : "gap",
-                notes: grandChild.description || undefined,
-              });
-            });
-          } else {
-            const idx = collected.length;
-            collected.push({
-              id: child.id || `${modIdx}-${cIdx}`,
-              title: child.title,
-              coverage: 70 + ((idx * 7) % 25),
-              status: idx % 3 === 0 ? "mastered" : idx % 3 === 1 ? "learning" : "gap",
-              notes: child.description || undefined,
-            });
-          }
-        });
-        subtopics = collected;
-      } else {
-        // Single topic with no subtopics
-        subtopics = [
+        await streamSyllabusCoverage(
+          selectedSyllabusId,
           {
-            id: modTopic.id || `topic-${modIdx}`,
-            title: modTopic.title,
-            coverage: 80,
-            status: "mastered",
-            notes: modTopic.description || undefined,
+            document_ids: selectedDocIds.length > 0 ? selectedDocIds : null,
+            force_recompute: forceRecompute || Boolean(coverage),
           },
-        ];
+          {
+            onStart: (evt) => {
+              setScanProgress({ completed: 0, total: evt.total_modules });
+            },
+            onModuleScored: (evt) => {
+              setScanProgress({
+                completed: evt.completed_modules,
+                total: evt.total_modules,
+              });
+              setCoverage((prev) => {
+                const nextTopics = { ...(prev?.topics ?? {}), ...evt.topics };
+                const leafScores = collectLeafTopics(activeSyllabus.tree)
+                  .map((leaf) => nextTopics[leaf.id]?.score)
+                  .filter((val): val is number => typeof val === "number");
+                const runningOverall =
+                  leafScores.length > 0
+                    ? Math.round(leafScores.reduce((a, b) => a + b, 0) / leafScores.length)
+                    : evt.module_score;
+                return {
+                  syllabus_id: selectedSyllabusId,
+                  overall_score: runningOverall,
+                  previous_overall_score: prev?.overall_score ?? null,
+                  score_delta: null,
+                  corpus_fingerprint: prev?.corpus_fingerprint ?? "",
+                  scoped_document_ids: selectedDocIds,
+                  is_stale: false,
+                  topics: nextTopics,
+                  computed_at: new Date().toISOString(),
+                };
+              });
+            },
+            onDone: (finalCoverage) => {
+              setCoverage(finalCoverage);
+              toast.success("Coverage scan complete");
+            },
+            onError: (message) => {
+              toast.error("Coverage scan failed", { description: message });
+            },
+          },
+          controller.signal,
+        );
+      } catch (err) {
+        if ((err as Error)?.name !== "AbortError") {
+          notifyError("Coverage scan failed", err);
+        }
+      } finally {
+        setIsScanningCoverage(false);
       }
+    },
+    [selectedSyllabusId, activeSyllabus, selectedDocIds, coverage],
+  );
 
-      const totalCoverage =
-        subtopics.reduce((acc, s) => acc + s.coverage, 0) / (subtopics.length || 1);
+  const handleTreeUpdate = useCallback(
+    (nextTree: Topic[]) => {
+      if (!selectedSyllabusId) return;
+      setActiveSyllabus((prev) => (prev ? { ...prev, tree: nextTree } : prev));
+      setSyllabusList((prev) =>
+        prev.map((item) => (item.id === selectedSyllabusId ? { ...item, tree: nextTree } : item)),
+      );
+      setInspectorTopic((prev) => (prev ? findTopicById(nextTree, prev.id) : null));
+    },
+    [selectedSyllabusId],
+  );
 
-      return {
-        id: modTopic.id || `mod-${modIdx}`,
-        code,
-        title: modTopic.title,
-        description: modTopic.description || undefined,
-        coverage: Math.round(totalCoverage),
-        subtopics,
-      };
-    });
-  }
+  const handleToggleManualStatus = useCallback(
+    async (topicId: string, next: ManualStatus) => {
+      if (!selectedSyllabusId) return;
+      try {
+        const updated = await patchTopicManualStatus(selectedSyllabusId, topicId, next);
+        setActiveSyllabus(updated);
+        setSyllabusList((prev) =>
+          prev.map((item) => (item.id === selectedSyllabusId ? updated : item)),
+        );
+        setInspectorTopic(findTopicById(updated.tree, topicId));
+        toast.success(
+          next === "mastered"
+            ? "Marked topic as mastered"
+            : next === "pinned"
+              ? "Pinned topic for exam prep"
+              : "Cleared manual status",
+        );
+      } catch (err) {
+        notifyError("Failed to update topic status", err);
+      }
+    },
+    [selectedSyllabusId],
+  );
 
-  // Handle file selection and preview
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (f) {
@@ -446,7 +852,6 @@ export default function SyllabusPage() {
     }
   };
 
-  // Handle uploading a syllabus PDF, Photo, or Text
   const handleUploadSyllabus = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!syllabusName.trim()) {
@@ -476,15 +881,8 @@ export default function SyllabusPage() {
       toast.success("Syllabus uploaded & parsed successfully!");
       setSyllabusList((prev) => [created, ...prev.filter((s) => s.id !== created.id)]);
       setSelectedSyllabusId(created.id);
-      if (created.tree && created.tree.length > 0) {
-        const transformed = mapTreeToModules(created.tree);
-        setModules(transformed);
-        const initialExp: Record<string, boolean> = {};
-        transformed.forEach((m) => {
-          initialExp[m.id] = true;
-        });
-        setExpandedModules(initialExp);
-      }
+      setActiveSyllabus(created);
+      setCoverage(null);
       setShowUploadModal(false);
       setSyllabusName("");
       setSyllabusText("");
@@ -498,13 +896,14 @@ export default function SyllabusPage() {
     }
   };
 
-  // Find videos for a MODULE (take module name and suggest videos & playlists)
-  const handleFindVideosForModule = async (module: ModuleNode) => {
+  const handleFindVideosForModule = async (moduleTopic: Topic, index: number) => {
+    const descendants = collectDescendantLeaves(moduleTopic);
     setVideoDrawerContext({
       type: "module",
-      title: module.title,
-      badge: `${module.code} • MODULE PLAYLISTS & VIDEOS`,
-      subtopics: module.subtopics,
+      topicId: moduleTopic.id,
+      title: moduleTopic.title,
+      badge: `UNIT ${index + 1} • MODULE PLAYLISTS & VIDEOS`,
+      subtopics: descendants,
     });
     setBlockResources(null);
     setDirectVideos([]);
@@ -512,8 +911,8 @@ export default function SyllabusPage() {
     setLoadingResources(true);
 
     try {
-      const subtopicTitles = module.subtopics.map((s) => s.title);
-      const data = await getBlockResources(module.title, subtopicTitles);
+      const subtopicTitles = descendants.map((s) => s.title);
+      const data = await getBlockResources(moduleTopic.title, subtopicTitles);
       setBlockResources(data);
     } catch (err) {
       toast.error("Failed to load video resources for module", {
@@ -524,10 +923,10 @@ export default function SyllabusPage() {
     }
   };
 
-  // Find video for an EXACT SUB-TOPIC (take subtopic name exactly and search videos for it)
-  const handleFindVideosForSubtopic = async (subtopic: SubTopic, moduleTitle: string) => {
+  const handleFindVideosForSubtopic = async (subtopic: Topic, moduleTitle: string) => {
     setVideoDrawerContext({
       type: "subtopic",
+      topicId: subtopic.id,
       title: subtopic.title,
       badge: moduleTitle,
       subtopics: [subtopic],
@@ -538,12 +937,10 @@ export default function SyllabusPage() {
     setLoadingResources(true);
 
     try {
-      // 1. Search videos for this exact subtopic name
       const res = await quickDiscoverResources(subtopic.title, subtopic.id);
       if (res && res.resources && res.resources.length > 0) {
         setDirectVideos(res.resources);
       } else {
-        // Fallback to block resource search
         const data = await getBlockResources(subtopic.title, [subtopic.title]);
         setBlockResources(data);
       }
@@ -556,33 +953,82 @@ export default function SyllabusPage() {
     }
   };
 
-  // Filter modules and subtopics by search query
-  const filteredModules = modules
-    .map((m) => {
-      const q = searchQuery.toLowerCase().trim();
-      if (!q) return m;
+  const openVideoModal = (video: ResourceItem) => {
+    let targetTopic: { id: string; title: string } = {
+      id: videoDrawerContext?.topicId || "syllabus-topic",
+      title: videoDrawerContext?.title || video.title,
+    };
 
-      const moduleMatches =
-        m.title.toLowerCase().includes(q) ||
-        m.code.toLowerCase().includes(q) ||
-        (m.description && m.description.toLowerCase().includes(q));
+    if (videoDrawerContext?.type === "module" && activeSubtopicFilter !== "all") {
+      const matched = videoDrawerContext.subtopics.find((s) => s.title === activeSubtopicFilter);
+      if (matched) {
+        targetTopic = { id: matched.id, title: matched.title };
+      }
+    }
 
-      const matchedSubtopics = m.subtopics.filter(
-        (s) => s.title.toLowerCase().includes(q) || (s.notes && s.notes.toLowerCase().includes(q)),
-      );
+    setActiveVideoTopic(targetTopic);
+    setActiveVideoModal(video);
+  };
 
-      return {
-        ...m,
-        subtopics: moduleMatches ? m.subtopics : matchedSubtopics,
-      };
-    })
-    .filter((m) => m.subtopics.length > 0 || !searchQuery);
+  const handleMarkVideoWatched = async () => {
+    if (!activeVideoModal || !activeVideoTopic || watchedVideoIds[activeVideoModal.video_id]) {
+      return;
+    }
+    setLoggingWatched(true);
+    try {
+      await logVideoWatchedSignal({
+        topicId: activeVideoTopic.id,
+        topicTitle: activeVideoTopic.title,
+        videoId: activeVideoModal.video_id,
+        videoTitle: activeVideoModal.title,
+      });
+      setWatchedVideoIds((prev) => ({ ...prev, [activeVideoModal.video_id]: true }));
+      toast.success("Logged to Academic Digital Twin");
+    } catch (err) {
+      notifyError("Failed to log watched video", err);
+    } finally {
+      setLoggingWatched(false);
+    }
+  };
 
-  const totalSubtopics = modules.reduce((acc, m) => acc + m.subtopics.length, 0);
-  const masteredSubtopics = modules.reduce(
-    (acc, m) => acc + m.subtopics.filter((s) => s.status === "mastered").length,
-    0,
+  const displayedTree: Topic[] = useMemo(() => {
+    if (syllabusList.length === 0) {
+      return DEFAULT_SYLLABUS_MODULES;
+    }
+    return activeSyllabus?.tree || [];
+  }, [syllabusList.length, activeSyllabus]);
+
+  const filteredTree = useMemo(
+    () => filterTreeByQuery(displayedTree, searchQuery),
+    [displayedTree, searchQuery],
   );
+
+  const leafTopics = useMemo(() => collectLeafTopics(displayedTree), [displayedTree]);
+  const coverageMap = useMemo(() => coverage?.topics ?? {}, [coverage]);
+
+  const masteredLeaves = useMemo(
+    () =>
+      leafTopics.filter(
+        (leaf) =>
+          mapCoverageStatusToUi(coverageMap[leaf.id]?.status, leaf.manual_status) === "mastered",
+      ).length,
+    [leafTopics, coverageMap],
+  );
+
+  const detectedGapLeaves = useMemo(
+    () =>
+      leafTopics.filter(
+        (leaf) =>
+          mapCoverageStatusToUi(coverageMap[leaf.id]?.status, leaf.manual_status) === "gap",
+      ).length,
+    [leafTopics, coverageMap],
+  );
+
+  if (loading || !user) return null;
+
+  const isRealSyllabusActive = syllabusList.length > 0 && Boolean(selectedSyllabusId);
+  const metadata = activeSyllabus?.metadata;
+  const overallRounded = coverage ? Math.round(coverage.overall_score) : null;
 
   return (
     <div className="min-h-screen pb-32 pt-14 text-foreground selection:bg-primary/30 selection:text-foreground sm:pt-16">
@@ -593,15 +1039,15 @@ export default function SyllabusPage() {
           <PageHeader
             category="Course Syllabus"
             title="Syllabus Intelligence"
-            description="Extract modules and sub-topics from course PDFs and photos. Discover recommended YouTube video lectures for entire modules and exact sub-topics."
+            description="Extract modules and sub-topics from course PDFs and photos. Stream Qdrant + LLM coverage analysis and discover targeted lecture videos."
             icon={BookOpen}
             badgeText={
-              syllabusList.find((s) => s.id === selectedSyllabusId)?.name ||
-              "CS 301 Active Curriculum"
+              activeSyllabus?.name ||
+              (syllabusList.length === 0 ? "Sample Curriculum Preview" : "Select a Syllabus")
             }
             badgeVariant="indigo"
             actions={
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   data-agent-target="upload-syllabus-btn"
                   onClick={() => setShowUploadModal(true)}
@@ -627,13 +1073,12 @@ export default function SyllabusPage() {
           />
         </div>
 
-        {syllabusList.length > 0 && (
+        {/* Active Syllabus Controls Toolbar */}
+        {isRealSyllabusActive && (
           <div className="gsap-syllabus bento-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card/85 p-3">
             <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
               <BookMarked className="h-4 w-4 text-primary" />
-              <span>Select Active Syllabus:</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+              <span>Active Syllabus:</span>
               <select
                 data-agent-target="syllabus-select"
                 value={selectedSyllabusId || ""}
@@ -649,6 +1094,38 @@ export default function SyllabusPage() {
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <CourseDocsSelector
+                documents={documents}
+                selectedIds={selectedDocIds}
+                onChange={setSelectedDocIds}
+              />
+
+              <Button
+                type="button"
+                size="sm"
+                data-agent-target="run-coverage-btn"
+                disabled={isScanningCoverage}
+                onClick={() => void handleRunCoverageScan(Boolean(coverage))}
+                className="h-8 gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground hover:bg-primary/90"
+              >
+                {isScanningCoverage ? (
+                  <>
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    <span>
+                      Scanning{" "}
+                      {scanProgress ? `${scanProgress.completed}/${scanProgress.total}` : "..."}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>{coverage ? "Re-scan Coverage" : "Run Coverage Scan"}</span>
+                  </>
+                )}
+              </Button>
 
               {selectedSyllabusId &&
                 (confirmDeleteId === selectedSyllabusId ? (
@@ -686,43 +1163,152 @@ export default function SyllabusPage() {
           </div>
         )}
 
+        {/* Extracted Syllabus Metadata Ribbon */}
+        {isRealSyllabusActive &&
+          metadata &&
+          (metadata.estimated_total_hours != null ||
+            metadata.exam_dates.length > 0 ||
+            metadata.recommended_textbooks.length > 0 ||
+            metadata.grading_notes) && (
+            <div className="gsap-syllabus flex flex-wrap items-center gap-2 rounded-2xl border border-border/70 bg-card/70 px-4 py-2.5 text-xs">
+              {metadata.estimated_total_hours != null && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1 font-mono text-[11px] text-foreground">
+                  <Clock className="h-3 w-3 text-primary" />
+                  {metadata.estimated_total_hours} Total Hours
+                </span>
+              )}
+              {metadata.exam_dates.map((dt) => (
+                <span
+                  key={dt}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 font-mono text-[11px] text-amber-400"
+                >
+                  <Calendar className="h-3 w-3" />
+                  Exam: {dt}
+                </span>
+              ))}
+              {metadata.recommended_textbooks.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground">
+                  <BookOpen className="h-3 w-3 text-primary" />
+                  Textbooks: {metadata.recommended_textbooks.slice(0, 2).join(" • ")}
+                  {metadata.recommended_textbooks.length > 2
+                    ? ` (+${metadata.recommended_textbooks.length - 2})`
+                    : ""}
+                </span>
+              )}
+              {metadata.grading_notes && (
+                <span className="truncate text-[11px] text-muted-foreground">
+                  Grading: {metadata.grading_notes}
+                </span>
+              )}
+            </div>
+          )}
+
+        {/* Stale Coverage Alert Banner */}
+        {isRealSyllabusActive && coverage?.is_stale && (
+          <div className="gsap-syllabus flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-300">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+              <span className="font-medium">
+                New course materials detected — re-scan to update scores.
+              </span>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              disabled={isScanningCoverage}
+              onClick={() => void handleRunCoverageScan(true)}
+              className="h-7 rounded-xl bg-amber-500 px-3 text-xs font-bold text-black hover:bg-amber-400"
+            >
+              Re-scan
+            </Button>
+          </div>
+        )}
+
+        {/* Unscanned Prompt Banner (shown only on 404 when no coverage exists yet) */}
+        {isRealSyllabusActive && coverage === null && !isScanningCoverage && (
+          <div className="gsap-syllabus flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+              <div>
+                <p className="font-semibold text-foreground">
+                  This syllabus has not been scored against your indexed notes yet.
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Select course notes above (optional) and click Run Coverage Scan to evaluate each topic.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => void handleRunCoverageScan(false)}
+              className="h-8 gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground hover:bg-primary/90"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Run Coverage Scan</span>
+            </Button>
+          </div>
+        )}
+
         {/* Telemetry Stats Grid */}
         <div className="gsap-syllabus grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <StatCard
-            label="Curriculum Coverage"
-            numericValue={82}
-            value="82%"
-            suffix="%"
-            icon={BookMarked}
-            colorScheme="emerald"
-            trend="+8% this week"
-            trendPositive
-            tag="Exam Ready"
-          />
+          {overallRounded !== null ? (
+            <StatCard
+              label="Curriculum Coverage"
+              numericValue={overallRounded}
+              value={`${overallRounded}%`}
+              suffix="%"
+              icon={BookMarked}
+              colorScheme="emerald"
+              trend={
+                coverage?.score_delta != null
+                  ? `${coverage.score_delta >= 0 ? "+" : ""}${Math.round(coverage.score_delta)}% vs prev`
+                  : "Vector + Rubric"
+              }
+              trendPositive={coverage?.score_delta == null || coverage.score_delta >= 0}
+              tag={coverage?.is_stale ? "Stale" : "Synced"}
+            />
+          ) : (
+            <StatCard
+              label="Curriculum Coverage"
+              value="—"
+              icon={BookMarked}
+              colorScheme="emerald"
+              trend={isRealSyllabusActive ? "Ready to scan" : "Preview mode"}
+              trendPositive
+              tag="Unscanned"
+            />
+          )}
+
           <StatCard
             label="Mastered Topics"
-            numericValue={masteredSubtopics}
-            value={`${masteredSubtopics}/${totalSubtopics || 1}`}
-            suffix={` / ${totalSubtopics || 1}`}
+            numericValue={masteredLeaves}
+            value={`${masteredLeaves}`}
+            suffix={` / ${leafTopics.length || 0}`}
             icon={CheckCircle2}
             colorScheme="primary"
-            trend="High Confidence"
+            trend={`${leafTopics.length} Leaf Topics`}
             trendPositive
             tag="Verified"
           />
+
           <StatCard
-            label="Modules & Units"
-            numericValue={modules.length}
-            value={modules.length.toString()}
+            label="Detected Gaps"
+            numericValue={detectedGapLeaves}
+            value={`${detectedGapLeaves}`}
             icon={Layers}
             colorScheme="purple"
-            trend={`${totalSubtopics} Sub-topics`}
-            trendPositive
-            tag="Modular Blocks"
+            trend={
+              metadata?.estimated_total_hours != null
+                ? `${metadata.estimated_total_hours} hrs est.`
+                : `${displayedTree.length} Modules`
+            }
+            trendPositive={detectedGapLeaves === 0}
+            tag="Curriculum Blocks"
           />
         </div>
 
-        {/* Search & Filter Bar */}
+        {/* Search & Legend Bar */}
         <div className="gsap-syllabus space-y-3">
           <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
             <div className="relative max-w-md flex-1">
@@ -737,173 +1323,59 @@ export default function SyllabusPage() {
               />
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <span className="font-mono text-[10px] text-muted-foreground">Legend:</span>
               <span className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[9px] font-bold text-emerald-500">
-                Mastered (&gt;80%)
+                Mastered (&gt;=70%)
               </span>
               <span className="rounded-md border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 font-mono text-[9px] font-bold text-amber-500">
-                In Review
+                In Review (30-69%)
               </span>
               <span className="rounded-md border border-rose-500/20 bg-rose-500/10 px-2 py-0.5 font-mono text-[9px] font-bold text-rose-500">
-                Gap Detected
+                Gap (&lt;30%)
               </span>
             </div>
           </div>
 
-          {/* Modules List (Each Module is the Bigger Block, with Sub-topics listed inside) */}
+          {/* Recursive Topic Tree */}
           <div className="space-y-4">
-            {filteredModules.map((module) => {
-              const isExpanded = expandedModules[module.id];
-
-              return (
-                <Card
-                  key={module.id}
-                  className="bento-card overflow-hidden rounded-2xl border border-border/80 bg-card/85 transition-colors duration-200"
-                >
-                  {/* Module Header: The Bigger Block Header with "Find Videos" Button */}
-                  <div
-                    onClick={() => toggleModule(module.id)}
-                    className="flex cursor-pointer select-none flex-col justify-between gap-4 p-4 transition-colors hover:bg-muted/30 sm:p-5 md:flex-row md:items-center"
-                  >
-                    <div className="flex min-w-0 items-start gap-3 sm:items-center">
-                      <button
-                        type="button"
-                        aria-label="Toggle module"
-                        className="mt-0.5 rounded-lg bg-muted/60 p-1 text-muted-foreground sm:mt-0"
-                      >
-                        {isExpanded ? (
-                          <ChevronDown className="h-4 w-4" />
-                        ) : (
-                          <ChevronRight className="h-4 w-4" />
-                        )}
-                      </button>
-
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary">
-                            {module.code}
-                          </span>
-                          <h3 className="truncate text-base font-bold text-foreground sm:text-lg">
-                            {module.title}
-                          </h3>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          {module.subtopics.length} sub-topics listed
-                          {module.description ? ` • ${module.description}` : ""}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Right Header Actions: Find Module Videos + Coverage */}
-                    <div className="flex items-center gap-3 self-end pl-7 sm:pl-0 md:self-center">
-                      {/* Button next to Module to find videos for the module */}
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleFindVideosForModule(module);
-                        }}
-                        className="shadow-xs h-8 shrink-0 gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-bold text-rose-500 transition-all hover:bg-rose-500/20 hover:text-rose-400"
-                      >
-                        <Youtube className="h-3.5 w-3.5 text-rose-500" />
-                        <span>Find Videos</span>
-                      </Button>
-
-                      {/* Progress Bar & Percentage */}
-                      <div className="flex items-center gap-2.5">
-                        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted/60 sm:w-32">
-                          <div
-                            className="h-full rounded-full bg-primary transition-all duration-500"
-                            style={{ width: `${module.coverage}%` }}
-                          />
-                        </div>
-                        <span className="w-9 text-right font-mono text-xs font-bold text-primary">
-                          {module.coverage}%
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Sub-topics listed directly inside the Module block */}
-                  {isExpanded && (
-                    <div className="space-y-3 border-t border-border/40 bg-muted/10 px-4 pb-5 pt-2 sm:px-6">
-                      <div className="flex items-center justify-between pt-1">
-                        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                          Sub-topics ({module.subtopics.length})
-                        </span>
-                        <span className="hidden text-[11px] text-muted-foreground sm:inline">
-                          Click &quot;Find Video&quot; next to any sub-topic for targeted lectures
-                        </span>
-                      </div>
-
-                      <div className="shadow-xs divide-y divide-border/40 overflow-hidden rounded-2xl border border-border/60 bg-card/60">
-                        {module.subtopics.map((sub, sIdx) => (
-                          <div
-                            key={sub.id || sIdx}
-                            className="group flex flex-col justify-between gap-3 p-3 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:p-3.5"
-                          >
-                            {/* Subtopic info */}
-                            <div className="flex min-w-0 items-start gap-3 sm:items-center">
-                              <span className="w-6 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground sm:pt-0">
-                                {(sIdx + 1).toString()}
-                              </span>
-
-                              <div className="min-w-0 space-y-0.5">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <h4 className="text-xs font-semibold leading-snug text-foreground sm:text-sm">
-                                    {sub.title}
-                                  </h4>
-                                  <span
-                                    className={cn(
-                                      "shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold",
-                                      sub.status === "mastered"
-                                        ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
-                                        : sub.status === "learning"
-                                          ? "border-amber-500/20 bg-amber-500/10 text-amber-400"
-                                          : "border-rose-500/20 bg-rose-500/10 text-rose-400",
-                                    )}
-                                  >
-                                    {sub.status === "mastered"
-                                      ? "Mastered"
-                                      : sub.status === "learning"
-                                        ? "In Review"
-                                        : "Gap"}
-                                  </span>
-                                </div>
-                                {sub.notes && (
-                                  <p className="truncate text-[11px] text-muted-foreground">
-                                    {sub.notes}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* Subtopic Action: "Find Video" button next to each subtopic */}
-                            <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleFindVideosForSubtopic(sub, module.title)}
-                                className="shadow-xs h-7 gap-1.5 rounded-lg border-rose-500/30 bg-rose-500/5 px-2.5 text-xs font-semibold text-rose-500 transition-colors hover:bg-rose-500/15 hover:text-rose-400"
-                              >
-                                <Youtube className="h-3 w-3 text-rose-500" />
-                                <span>Find Video</span>
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </Card>
-              );
-            })}
+            {filteredTree.length === 0 ? (
+              <Card className="rounded-2xl border border-border/80 bg-card/85 p-8 text-center text-xs text-muted-foreground">
+                No modules or subtopics matched &quot;{searchQuery}&quot;.
+              </Card>
+            ) : (
+              filteredTree.map((modTopic, modIdx) => (
+                <TopicNode
+                  key={modTopic.id}
+                  topic={modTopic}
+                  depth={0}
+                  index={modIdx}
+                  rootModuleTitle={modTopic.title}
+                  expandedModules={expandedModules}
+                  onToggleExpand={(id) =>
+                    setExpandedModules((prev) => ({ ...prev, [id]: !(prev[id] ?? true) }))
+                  }
+                  coverageMap={coverageMap}
+                  activeSyllabusId={isRealSyllabusActive ? selectedSyllabusId : null}
+                  fullTree={displayedTree}
+                  onTreeUpdate={handleTreeUpdate}
+                  onInspectTopic={setInspectorTopic}
+                  onFindModuleVideos={handleFindVideosForModule}
+                  onFindSubtopicVideo={handleFindVideosForSubtopic}
+                />
+              ))
+            )}
           </div>
         </div>
       </main>
+
+      {/* Coverage Inspector Drawer */}
+      <CoverageInspectorDrawer
+        topic={inspectorTopic}
+        coverage={inspectorTopic ? coverageMap[inspectorTopic.id] || null : null}
+        onClose={() => setInspectorTopic(null)}
+        onToggleManualStatus={handleToggleManualStatus}
+      />
 
       {/* Upload Syllabus Modal (Supports PDF, Photos/Images, and Text) */}
       {showUploadModal && (
@@ -929,7 +1401,6 @@ export default function SyllabusPage() {
               </button>
             </div>
 
-            {/* Tabs: File Upload vs Text */}
             <div className="flex gap-1 rounded-xl bg-muted/60 p-1">
               <button
                 type="button"
@@ -1087,7 +1558,6 @@ export default function SyllabusPage() {
       {videoDrawerContext && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-3 backdrop-blur-md duration-200 animate-in fade-in sm:p-6">
           <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-border/80 bg-card shadow-2xl">
-            {/* Modal Header */}
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border/80 bg-muted/20 p-4 sm:p-5">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -1113,7 +1583,6 @@ export default function SyllabusPage() {
               </button>
             </div>
 
-            {/* Modal Content Body */}
             <div className="flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
               {loadingResources ? (
                 <div className="space-y-3 py-16 text-center">
@@ -1130,7 +1599,6 @@ export default function SyllabusPage() {
                   </p>
                 </div>
               ) : videoDrawerContext.type === "subtopic" ? (
-                /* Subtopic View: Targeted videos for the exact subtopic */
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h4 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-foreground sm:text-sm">
@@ -1195,7 +1663,6 @@ export default function SyllabusPage() {
 
                               {video.why_recommended && (
                                 <p className="rounded-xl border border-border/40 bg-muted/40 p-2 font-sans text-[11px] leading-relaxed text-muted-foreground">
-                                  💡{" "}
                                   <span className="font-semibold text-foreground">
                                     Why Recommended:
                                   </span>{" "}
@@ -1206,7 +1673,7 @@ export default function SyllabusPage() {
 
                             <div className="flex items-center gap-2 pt-1">
                               <button
-                                onClick={() => setActiveVideoModal(video)}
+                                onClick={() => openVideoModal(video)}
                                 className="shadow-xs flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90"
                               >
                                 <Play className="h-3 w-3 fill-current" />
@@ -1229,9 +1696,7 @@ export default function SyllabusPage() {
                   })()}
                 </div>
               ) : blockResources ? (
-                /* Module View: Full Playlists + Subtopics Filter Tabs */
                 <>
-                  {/* Playlists for the Module */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <h4 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-foreground sm:text-sm">
@@ -1296,7 +1761,6 @@ export default function SyllabusPage() {
                     )}
                   </div>
 
-                  {/* Topic & Subtopic Video Lectures Breakdown */}
                   <div className="space-y-3 pt-2">
                     <div className="flex items-center justify-between">
                       <h4 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-foreground sm:text-sm">
@@ -1308,7 +1772,6 @@ export default function SyllabusPage() {
                       </span>
                     </div>
 
-                    {/* Subtopic Filter Pills */}
                     <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                       <button
                         onClick={() => setActiveSubtopicFilter("all")}
@@ -1322,11 +1785,11 @@ export default function SyllabusPage() {
                         All Module Videos ({blockResources.videos.length})
                       </button>
 
-                      {videoDrawerContext.subtopics.map((sub, sIdx) => {
+                      {videoDrawerContext.subtopics.map((sub) => {
                         const subVids = blockResources.subtopics_resources[sub.title] || [];
                         return (
                           <button
-                            key={sIdx}
+                            key={sub.id}
                             onClick={() => setActiveSubtopicFilter(sub.title)}
                             className={cn(
                               "flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1 text-xs font-bold transition-all",
@@ -1344,7 +1807,6 @@ export default function SyllabusPage() {
                       })}
                     </div>
 
-                    {/* Video Cards Grid */}
                     {(() => {
                       const displayedVideos =
                         activeSubtopicFilter === "all"
@@ -1397,7 +1859,6 @@ export default function SyllabusPage() {
 
                                 {video.why_recommended && (
                                   <p className="rounded-xl border border-border/40 bg-muted/40 p-2 font-sans text-[11px] leading-relaxed text-muted-foreground">
-                                    💡{" "}
                                     <span className="font-semibold text-foreground">
                                       Why Recommended:
                                     </span>{" "}
@@ -1408,7 +1869,7 @@ export default function SyllabusPage() {
 
                               <div className="flex items-center gap-2 pt-1">
                                 <button
-                                  onClick={() => setActiveVideoModal(video)}
+                                  onClick={() => openVideoModal(video)}
                                   className="shadow-xs flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90"
                                 >
                                   <Play className="h-3 w-3 fill-current" />
@@ -1437,7 +1898,7 @@ export default function SyllabusPage() {
         </div>
       )}
 
-      {/* Embedded YouTube Video Player Modal: Watch Directly on the Website */}
+      {/* Embedded YouTube Video Player Modal with Twin Signal */}
       {activeVideoModal && (
         <div className="z-60 fixed inset-0 flex items-center justify-center bg-black/85 p-3 backdrop-blur-md duration-200 animate-in fade-in sm:p-6">
           <div className="w-full max-w-3xl space-y-4 overflow-hidden rounded-3xl border border-border/80 bg-card p-4 shadow-2xl sm:p-5">
@@ -1469,19 +1930,36 @@ export default function SyllabusPage() {
               />
             </div>
 
-            <div className="flex items-center justify-between pt-1 text-xs">
-              <p className="mr-3 truncate font-sans text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+              <p className="min-w-0 flex-1 truncate font-sans text-[11px] text-muted-foreground">
                 {activeVideoModal.why_recommended}
               </p>
-              <a
-                href={activeVideoModal.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex shrink-0 items-center gap-1 font-bold text-primary hover:underline"
-              >
-                <span>Open in YouTube</span>
-                <ExternalLink className="h-3 w-3" />
-              </a>
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={watchedVideoIds[activeVideoModal.video_id] ? "secondary" : "default"}
+                  disabled={
+                    loggingWatched || Boolean(watchedVideoIds[activeVideoModal.video_id])
+                  }
+                  onClick={() => void handleMarkVideoWatched()}
+                  className="h-8 gap-1.5 rounded-xl px-3 text-xs font-bold"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>
+                    {watchedVideoIds[activeVideoModal.video_id] ? "Watched" : "Mark Watched"}
+                  </span>
+                </Button>
+                <a
+                  href={activeVideoModal.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex shrink-0 items-center gap-1 font-bold text-primary hover:underline"
+                >
+                  <span>Open in YouTube</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
             </div>
           </div>
         </div>
