@@ -1,238 +1,335 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
+import Link from "next/link";
 import {
-  ShieldCheck,
-  LogOut,
-  School,
+  Activity,
+  ArrowLeft,
+  CheckCircle2,
+  Compass,
+  Edit3,
   Flame,
-  UserPlus,
-  Shield,
-  FileText,
-  Radio,
+  GraduationCap,
+  Loader2,
+  LogIn,
+  MessageSquare,
+  Sparkles,
+  Users,
 } from "lucide-react";
-import { SiteHeader } from "@/components/site-header";
-import { Button } from "@/components/ui/button";
-import { useCommunityStore } from "@/lib/community-store";
-import { CloudflareCommunityLogin } from "@/components/community/cloudflare-community-login";
-import { PostsTab } from "@/components/community/posts-tab";
-import { FriendsTab } from "@/components/community/friends-tab";
-import { TrendingTab } from "@/components/community/trending-tab";
-import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 
-type CommunityTab = "posts" | "friends" | "trending";
+import { CommunityProfileSetupModal } from "@/components/community/cloudflare-community-login";
+import { CoStudyBar } from "@/components/community/co-study-bar";
+import { CommunityOnboardingModal } from "@/components/community/community-onboarding-modal";
+import { FriendsTab } from "@/components/community/friends-tab";
+import { PostsTab } from "@/components/community/posts-tab";
+import { TrendingTab } from "@/components/community/trending-tab";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth-context";
+import { useCommunityStore } from "@/lib/community-store";
+
+type ActiveTab = "posts" | "scholars" | "trending";
 
 export default function CommunityPage() {
-  const { communityUser, profile, logoutCloudflare, friends } = useCommunityStore();
-  const [activeTab, setActiveTab] = useState<CommunityTab>("posts");
+  const { user, loading: authLoading, signInAsDemo } = useAuth();
+  const {
+    profile,
+    profileLoaded,
+    circles,
+    friends,
+    stats,
+    selectedCircleId,
+    setSelectedCircleId,
+    toggleCircleJoin,
+  } = useCommunityStore();
 
-  const pendingRequestsCount = friends.filter((f) => f.status === "pending_received").length;
+  const [activeTab, setActiveTab] = useState<ActiveTab>("posts");
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+
+  const isDemo = Boolean(user?.is_demo ?? user?.isDemo);
+  const activeCircle = circles.find((c) => c.id === selectedCircleId);
+  const pendingCount = friends.filter((f) => f.status === "pending_received").length;
 
   return (
-    <div className="min-h-screen bg-[#0e1113] pb-24 pt-14 text-[#d7dadc] selection:bg-[#ff4500]/30 selection:text-white sm:pt-16">
-      <SiteHeader />
+    <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link
+              href="/user"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span className="hidden sm:inline">Workspace</span>
+            </Link>
 
-      <main className="mx-auto max-w-6xl px-3 py-4 sm:px-6">
-        {!communityUser ? (
-          <CloudflareCommunityLogin />
-        ) : (
-          <div className="space-y-4">
-            {/* ── Reddit-Style Subreddit / Campus Banner ── */}
-            <div className="overflow-hidden rounded-2xl border border-[#343536] bg-[#1a1a1b] shadow-md">
-              {/* Cover strip */}
-              <div className="h-14 border-b border-[#343536] bg-[#151517] sm:h-16" />
+            <span className="h-4 w-px bg-zinc-200 dark:bg-zinc-800" />
 
-              <div className="-mt-7 flex flex-col items-start justify-between gap-4 p-4 sm:-mt-8 sm:flex-row sm:items-center sm:p-5">
-                <div className="flex items-end gap-3.5">
-                  <div
-                    className={cn(
-                      "flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-4 border-[#1a1a1b] text-xl font-bold text-white shadow-sm sm:h-16 sm:w-16",
-                      profile.avatarColor || "bg-[#ff4500]",
-                    )}
-                  >
-                    {profile.alias.charAt(0)}
-                  </div>
-
-                  <div className="space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h1 className="text-base font-bold text-[#d7dadc] sm:text-lg">
-                        c/
-                        {profile.college
-                          .replace(/[^a-zA-Z0-9]/g, "")
-                          .toLowerCase()
-                          .slice(0, 16)}
-                      </h1>
-                      <span className="font-mono text-xs text-[#818384]">
-                        • u/{profile.username.replace("@", "")}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#818384]">
-                      <span className="flex items-center gap-1 font-semibold text-[#d7dadc]/90">
-                        <School className="h-3.5 w-3.5 text-indigo-400" />
-                        <span>{profile.college}</span>
-                      </span>
-                      <span>•</span>
-                      <span className="font-mono text-[11px]">{profile.course}</span>
-                      <span>•</span>
-                      <span>{profile.year}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Cloudflare Verified Badge & Switch Account */}
-                <div className="flex items-center gap-2 self-end sm:self-center">
-                  <div className="flex items-center gap-1.5 rounded-full border border-[#ff4500]/30 bg-[#ff4500]/10 px-3 py-1 font-mono text-[11px] font-semibold text-[#ff4500]">
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>Cloudflare Verified</span>
-                    <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  </div>
-
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      logoutCloudflare();
-                      toast.info("Logged out of Cloudflare Community session");
-                    }}
-                    className="h-7 gap-1 rounded-lg text-xs font-bold text-[#818384] hover:bg-[#272729] hover:text-[#d7dadc]"
-                    title="Switch Account"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    <span>Switch</span>
-                  </Button>
-                </div>
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-zinc-950">
+                <GraduationCap className="h-4 w-4" />
               </div>
-
-              {/* ── Reddit Sub-Navigation Tabs ── */}
-              <div className="no-scrollbar flex items-center gap-1 overflow-x-auto border-t border-[#343536] bg-[#151516]/60 px-4 text-xs font-bold">
-                <button
-                  onClick={() => setActiveTab("posts")}
-                  className={cn(
-                    "flex shrink-0 items-center gap-1.5 border-b-2 px-4 py-2.5 transition-colors",
-                    activeTab === "posts"
-                      ? "border-[#ff4500] text-[#d7dadc]"
-                      : "border-transparent text-[#818384] hover:text-[#d7dadc]",
-                  )}
+              <span className="truncate text-sm font-bold tracking-tight">Polaris Scholars</span>
+              {stats?.current_term && (
+                <Badge
+                  variant="secondary"
+                  className="hidden rounded-full text-[10px] font-semibold sm:inline-flex"
                 >
-                  <FileText className="h-3.5 w-3.5" />
-                  <span>Posts (Feed)</span>
-                </button>
-
-                <button
-                  onClick={() => setActiveTab("friends")}
-                  className={cn(
-                    "flex shrink-0 items-center gap-1.5 border-b-2 px-4 py-2.5 transition-colors",
-                    activeTab === "friends"
-                      ? "border-[#ff4500] text-[#d7dadc]"
-                      : "border-transparent text-[#818384] hover:text-[#d7dadc]",
-                  )}
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  <span>Find Scholars</span>
-                  {pendingRequestsCount > 0 && (
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#ff4500] font-mono text-[9px] text-white">
-                      {pendingRequestsCount}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  onClick={() => setActiveTab("trending")}
-                  className={cn(
-                    "flex shrink-0 items-center gap-1.5 border-b-2 px-4 py-2.5 transition-colors",
-                    activeTab === "trending"
-                      ? "border-[#ff4500] text-[#d7dadc]"
-                      : "border-transparent text-[#818384] hover:text-[#d7dadc]",
-                  )}
-                >
-                  <Flame className="h-3.5 w-3.5" />
-                  <span>Trending Hubs</span>
-                </button>
-              </div>
+                  {stats.current_term}
+                </Badge>
+              )}
             </div>
+          </div>
 
-            {/* ── 2-Column Reddit Layout on Wide Screens ── */}
-            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-              {/* Left Column: Active Tab Content (Span 8) */}
-              <div className="lg:col-span-8">
-                {activeTab === "posts" && <PostsTab />}
-                {activeTab === "friends" && <FriendsTab />}
-                {activeTab === "trending" && <TrendingTab />}
+          <div className="flex shrink-0 items-center gap-2">
+            {user && isDemo && (
+              <Link href="/login">
+                <Button size="sm" className="h-8 rounded-full px-3.5 text-xs font-semibold">
+                  <LogIn className="mr-1.5 h-3.5 w-3.5" />
+                  Sign In
+                </Button>
+              </Link>
+            )}
+
+            {user && !isDemo && profile && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditProfileOpen(true)}
+                className="h-8 rounded-full px-3 text-xs font-semibold"
+              >
+                <span className="max-w-[140px] truncate">@{profile.username}</span>
+                {profile.is_edu_verified && (
+                  <CheckCircle2 className="ml-1.5 h-3.5 w-3.5 text-emerald-500" />
+                )}
+                <Edit3 className="ml-1.5 h-3 w-3 text-zinc-400" />
+              </Button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        {authLoading ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-24 text-zinc-500">
+            <Loader2 className="h-6 w-6 animate-spin" />
+            <span className="text-xs font-medium">Connecting to Polaris Scholars...</span>
+          </div>
+        ) : !user ? (
+          <div className="mx-auto my-12 max-w-lg space-y-4 rounded-2xl border border-zinc-200 bg-white p-7 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-white dark:bg-white dark:text-zinc-950">
+              <GraduationCap className="h-6 w-6" />
+            </div>
+            <div className="space-y-1.5">
+              <h1 className="text-lg font-bold">Welcome to Polaris Scholars</h1>
+              <p className="text-xs leading-relaxed text-zinc-500">
+                Share course notes and interactive syllabi, join Silent Co-Study Pomodoro rooms, and
+                connect with peers across campuses.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <Link href="/login">
+                <Button className="rounded-full px-5 text-xs font-semibold">
+                  <LogIn className="mr-1.5 h-3.5 w-3.5" />
+                  Sign In with Polaris
+                </Button>
+              </Link>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void signInAsDemo()}
+                className="rounded-full px-5 text-xs font-semibold"
+              >
+                <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                Preview Read-Only Demo
+              </Button>
+            </div>
+          </div>
+        ) : !isDemo && !profileLoaded ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-24 text-zinc-500">
+            <Loader2 className="h-6 w-6 animate-spin" />
+            <span className="text-xs font-medium">Loading your scholar profile...</span>
+          </div>
+        ) : !isDemo && !profile ? (
+          <CommunityProfileSetupModal />
+        ) : (
+          <div className="space-y-5">
+            {isDemo && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+                <span>
+                  Demo Mode — Sign in with your Polaris account to post, vote, or join circles.
+                </span>
+                <Link
+                  href="/login"
+                  className="font-bold underline underline-offset-2 hover:opacity-80"
+                >
+                  Sign In Now
+                </Link>
               </div>
+            )}
 
-              {/* Right Column: About Community Sidebar (Span 4) */}
-              <aside className="space-y-4 lg:col-span-4">
-                {/* About Community Box */}
-                <div className="shadow-xs space-y-3.5 rounded-xl border border-[#343536] bg-[#1a1a1b] p-4">
-                  <div className="flex items-center justify-between border-b border-[#343536] pb-2.5">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-[#818384]">
-                      About Community
-                    </h2>
-                    <span className="flex items-center gap-1 font-mono text-[10px] font-semibold text-emerald-400">
-                      <Radio className="h-2.5 w-2.5" />
-                      <span>Online</span>
+            {/* Silent Co-Study Bar */}
+            <CoStudyBar circleId={selectedCircleId || undefined} circleName={activeCircle?.name} />
+
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+              {/* Left Sidebar */}
+              <aside className="space-y-4 lg:col-span-3">
+                {/* Primary Navigation Tabs */}
+                <nav className="space-y-1 rounded-2xl border border-zinc-200 bg-white p-2 dark:border-zinc-800/80 dark:bg-zinc-950">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("posts")}
+                    data-agent-target="community-tab-posts"
+                    className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                      activeTab === "posts"
+                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
+                        : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                    }`}
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                    Academic Feed
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("scholars")}
+                    data-agent-target="community-tab-scholars"
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                      activeTab === "scholars"
+                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
+                        : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Users className="h-4 w-4" />
+                      Scholars & Network
                     </span>
+                    {pendingCount > 0 && (
+                      <Badge className="h-4 rounded-full bg-amber-500 px-1.5 text-[10px] text-white">
+                        {pendingCount}
+                      </Badge>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("trending")}
+                    data-agent-target="community-tab-trending"
+                    className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                      activeTab === "trending"
+                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
+                        : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                    }`}
+                  >
+                    <Flame className="h-4 w-4" />
+                    Trending & Circles
+                  </button>
+                </nav>
+
+                {/* Academic Circles Filter */}
+                <div className="space-y-2.5 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800/80 dark:bg-zinc-950">
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                    <Compass className="h-3.5 w-3.5" />
+                    Circles
                   </div>
 
-                  <p className="text-xs leading-relaxed text-[#d7dadc]">
-                    Verified academic forum for {profile.college}. Share exam prep, study notes,
-                    derivations, and collaborate on coursework with peer scholars.
-                  </p>
+                  <div className="space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCircleId("");
+                        setActiveTab("posts");
+                      }}
+                      className={`w-full rounded-xl px-3 py-1.5 text-left text-xs font-semibold transition-colors ${
+                        selectedCircleId === ""
+                          ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
+                          : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                      }`}
+                    >
+                      All Circles
+                    </button>
 
-                  <div className="grid grid-cols-2 gap-2 border-t border-[#343536] pt-1 text-center">
-                    <div className="rounded-lg bg-[#272729] p-2">
-                      <p className="font-mono text-sm font-bold tabular-nums text-[#d7dadc]">
-                        1.4k
-                      </p>
-                      <p className="text-[10px] uppercase text-[#818384]">Verified Scholars</p>
-                    </div>
-                    <div className="rounded-lg bg-[#272729] p-2">
-                      <p className="font-mono text-sm font-bold tabular-nums text-emerald-400">
-                        84
-                      </p>
-                      <p className="text-[10px] uppercase text-[#818384]">Active Now</p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 border-t border-[#343536] pt-2 text-xs text-[#818384]">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span>Created:</span>
-                      <span className="font-mono text-[#d7dadc]">Fall 2024</span>
-                    </div>
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span>Security Gate:</span>
-                      <span className="font-mono text-[#ff4500]">Cloudflare Zero Trust</span>
-                    </div>
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span>Your University:</span>
-                      <span className="max-w-[140px] truncate font-semibold text-[#d7dadc]">
-                        {profile.college}
-                      </span>
-                    </div>
+                    {circles.map((circle) => (
+                      <div key={circle.id} className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCircleId(circle.id);
+                            setActiveTab("posts");
+                          }}
+                          className={`flex-1 truncate rounded-xl px-3 py-1.5 text-left text-xs font-medium transition-colors ${
+                            selectedCircleId === circle.id
+                              ? "bg-zinc-900 font-semibold text-white dark:bg-white dark:text-zinc-950"
+                              : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                          }`}
+                        >
+                          c/{circle.name}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void toggleCircleJoin(circle.id)}
+                          className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-semibold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                        >
+                          {circle.is_joined ? "Joined" : "Join"}
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                {/* Circle Rules */}
-                <div className="shadow-xs space-y-2.5 rounded-xl border border-[#343536] bg-[#1a1a1b] p-4">
-                  <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#818384]">
-                    <Shield className="h-3.5 w-3.5 text-primary" />
-                    <span>Circle Rules</span>
-                  </h2>
+                {/* Live Community Stats */}
+                <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800/80 dark:bg-zinc-950">
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                    <Activity className="h-3.5 w-3.5 text-emerald-500" />
+                    Live Network Stats
+                  </div>
 
-                  <ol className="list-inside list-decimal space-y-1.5 text-[11px] text-[#d7dadc]/80">
-                    <li>Cite problem sets & lecture references.</li>
-                    <li>Be respectful & collaborative.</li>
-                    <li>No plagiarism or unauthorized test leaks.</li>
-                    <li>Use descriptive titles and relevant flairs.</li>
-                  </ol>
+                  <div className="grid grid-cols-2 gap-2.5 text-xs">
+                    <div className="rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-900/60">
+                      <p className="text-[10px] text-zinc-500">Scholars</p>
+                      <p className="text-base font-bold">{stats?.total_scholars ?? 0}</p>
+                    </div>
+                    <div className="rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-900/60">
+                      <p className="text-[10px] text-zinc-500">Active Now</p>
+                      <p className="text-base font-bold text-emerald-600 dark:text-emerald-400">
+                        {stats?.active_now ?? 0}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-900/60">
+                      <p className="text-[10px] text-zinc-500">Total Posts</p>
+                      <p className="text-base font-bold">{stats?.total_posts ?? 0}</p>
+                    </div>
+                    <div className="rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-900/60">
+                      <p className="text-[10px] text-zinc-500">Academic Term</p>
+                      <p className="truncate pt-0.5 text-xs font-bold">
+                        {stats?.current_term ?? "—"}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </aside>
+
+              {/* Main Tab Workspace */}
+              <main className="lg:col-span-9">
+                {activeTab === "posts" && <PostsTab />}
+                {activeTab === "scholars" && <FriendsTab />}
+                {activeTab === "trending" && (
+                  <TrendingTab
+                    onSelectTag={() => setActiveTab("posts")}
+                    onSelectCircle={() => setActiveTab("posts")}
+                  />
+                )}
+              </main>
             </div>
           </div>
         )}
-      </main>
+      </div>
+
+      {/* Edit Profile Modal */}
+      <CommunityOnboardingModal open={editProfileOpen} onOpenChange={setEditProfileOpen} />
     </div>
   );
 }
