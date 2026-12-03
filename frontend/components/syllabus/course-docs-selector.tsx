@@ -15,11 +15,7 @@ interface CourseDocsSelectorProps {
   onChange: (ids: string[]) => void;
 }
 
-export function CourseDocsSelector({
-  documents,
-  selectedIds,
-  onChange,
-}: CourseDocsSelectorProps) {
+export function CourseDocsSelector({ documents, selectedIds, onChange }: CourseDocsSelectorProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -56,8 +52,7 @@ export function CourseDocsSelector({
     }
   };
 
-  const label =
-    selectedIds.length === 0 ? "All Ready Docs" : `${selectedIds.length} Course Docs`;
+  const label = selectedIds.length === 0 ? "All Ready Docs" : `${selectedIds.length} Course Docs`;
 
   return (
     <div ref={containerRef} className="relative">

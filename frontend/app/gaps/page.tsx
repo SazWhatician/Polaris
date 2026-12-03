@@ -1025,10 +1025,9 @@ export default function GapsPage() {
 
                 {/* Subtopics */}
                 {(() => {
-                  const childTopics =
-                    selectedTopicDetails.topic?.children?.length
-                      ? selectedTopicDetails.topic.children
-                      : selectedTopicDetails.topic?.subtopics || [];
+                  const childTopics = selectedTopicDetails.topic?.children?.length
+                    ? selectedTopicDetails.topic.children
+                    : selectedTopicDetails.topic?.subtopics || [];
                   return (
                     childTopics.length > 0 && (
                       <div className="space-y-2">
@@ -1042,7 +1041,9 @@ export default function GapsPage() {
                               className="flex items-center justify-between rounded border bg-card p-2.5 text-xs"
                             >
                               <span>{sub.title}</span>
-                              <span className="text-[10px] text-muted-foreground">ID: {sub.id}</span>
+                              <span className="text-[10px] text-muted-foreground">
+                                ID: {sub.id}
+                              </span>
                             </div>
                           ))}
                         </div>

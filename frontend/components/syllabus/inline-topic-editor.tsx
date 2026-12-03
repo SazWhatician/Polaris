@@ -210,10 +210,7 @@ export function InlineTopicEditor({
   }
 
   return (
-    <div
-      onClick={(e) => e.stopPropagation()}
-      className="flex items-center gap-1"
-    >
+    <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-1">
       <button
         type="button"
         disabled={saving}

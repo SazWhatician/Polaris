@@ -167,8 +167,8 @@ export function CoverageInspectorDrawer({
               </>
             ) : (
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Run a coverage scan on this syllabus to inspect vector retrieval hits, rubric grading
-                rationale, and missing concepts.
+                Run a coverage scan on this syllabus to inspect vector retrieval hits, rubric
+                grading rationale, and missing concepts.
               </p>
             )}
           </div>

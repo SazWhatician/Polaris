@@ -421,7 +421,8 @@ function TopicNode({
 
             {kids.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border/60 bg-card/50 p-4 text-center text-xs text-muted-foreground">
-                No child subtopics defined. Use &quot;Add Subtopic&quot; above or inspect this module directly.
+                No child subtopics defined. Use &quot;Add Subtopic&quot; above or inspect this
+                module directly.
               </div>
             ) : (
               <div className="shadow-xs divide-y divide-border/40 overflow-hidden rounded-2xl border border-border/60 bg-card/60">
@@ -1018,8 +1019,7 @@ export default function SyllabusPage() {
   const detectedGapLeaves = useMemo(
     () =>
       leafTopics.filter(
-        (leaf) =>
-          mapCoverageStatusToUi(coverageMap[leaf.id]?.status, leaf.manual_status) === "gap",
+        (leaf) => mapCoverageStatusToUi(coverageMap[leaf.id]?.status, leaf.manual_status) === "gap",
       ).length,
     [leafTopics, coverageMap],
   );
@@ -1234,7 +1234,8 @@ export default function SyllabusPage() {
                   This syllabus has not been scored against your indexed notes yet.
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  Select course notes above (optional) and click Run Coverage Scan to evaluate each topic.
+                  Select course notes above (optional) and click Run Coverage Scan to evaluate each
+                  topic.
                 </p>
               </div>
             </div>
@@ -1939,9 +1940,7 @@ export default function SyllabusPage() {
                   type="button"
                   size="sm"
                   variant={watchedVideoIds[activeVideoModal.video_id] ? "secondary" : "default"}
-                  disabled={
-                    loggingWatched || Boolean(watchedVideoIds[activeVideoModal.video_id])
-                  }
+                  disabled={loggingWatched || Boolean(watchedVideoIds[activeVideoModal.video_id])}
                   onClick={() => void handleMarkVideoWatched()}
                   className="h-8 gap-1.5 rounded-xl px-3 text-xs font-bold"
                 >
