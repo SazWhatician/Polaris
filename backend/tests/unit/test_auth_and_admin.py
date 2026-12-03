@@ -154,3 +154,34 @@ async def test_register_login_username_and_admin_ban_flow(client: AsyncClient, m
     restored = await client.get("/api/me", headers={"Authorization": f"Bearer {alice_token}"})
     assert restored.status_code == 200
     assert restored.json()["username"] == "alice_scholar"
+
+
+async def test_quoted_admin_emails_and_existing_user_promotion(
+    client: AsyncClient, monkeypatch
+) -> None:
+    _mem_users.clear()
+    monkeypatch.setenv("APP_ENV", "prod")
+    monkeypatch.setenv("AUTH_SECRET", "prod-test-secret-0123456789abcdef")
+    monkeypatch.setenv("ADMIN_EMAILS", "")
+    get_settings.cache_clear()
+
+    # Register before ADMIN_EMAILS includes this account -> initially student
+    reg = await client.post(
+        "/api/auth/register",
+        json={"email": "Saswat@Example.com", "password": "StrongPassword123!"},
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    assert reg.json()["user"]["role"] == "student"
+
+    # Configure quoted/whitespace ADMIN_EMAILS -> existing token gains admin role
+    monkeypatch.setenv("ADMIN_EMAILS", ' "saswat@example.com" ; other@example.com ')
+    get_settings.cache_clear()
+
+    me_res = await client.get("/api/me", headers={"Authorization": f"Bearer {token}"})
+    assert me_res.status_code == 200
+    assert me_res.json()["role"] == "admin"
+
+    users_res = await client.get("/api/admin/users", headers={"Authorization": f"Bearer {token}"})
+    assert users_res.status_code == 200
+    assert users_res.json()["items"][0]["role"] == "admin"

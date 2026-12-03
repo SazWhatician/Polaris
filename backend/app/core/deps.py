@@ -186,11 +186,13 @@ async def verify_id_token(request: Request) -> AuthenticatedUser:
 
     # Enrich with persisted role, username, and enforce ban status
     repo = UserRepository()
-    email_lower = (resolved.email or "").lower()
-    is_admin_email = bool(email_lower and email_lower in settings.parsed_admin_emails)
 
     if not resolved.is_demo:
         existing = await repo.get(resolved.uid)
+        email_lower = (
+            (resolved.email or (existing.email if existing else None) or "").strip().lower()
+        )
+        is_admin_email = bool(email_lower and email_lower in settings.parsed_admin_emails)
         if existing is None:
             existing = await repo.upsert_user(
                 uid=resolved.uid,
@@ -205,6 +207,8 @@ async def verify_id_token(request: Request) -> AuthenticatedUser:
                 status.HTTP_403_FORBIDDEN,
                 detail=f"Account suspended.{reason_msg}",
             )
+        elif is_admin_email and existing.role != "admin":
+            existing = await repo.upsert_user(uid=resolved.uid, role="admin")
 
         effective_role = "admin" if (is_admin_email or existing.role == "admin") else existing.role
         return AuthenticatedUser(

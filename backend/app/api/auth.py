@@ -215,7 +215,7 @@ async def exchange_google_oauth(body: GoogleOAuthExchangeRequest) -> AuthTokenRe
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Invalid Google token") from exc
 
     sub = str(id_info.get("sub") or "")
-    email = str(id_info.get("email") or "").lower()
+    email = str(id_info.get("email") or "").strip().lower()
     if not sub or not email:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Google profile incomplete")
 
@@ -261,7 +261,7 @@ async def set_username(body: UsernameUpdateRequest, user: CurrentUser) -> Authen
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="User record not found")
 
     settings = get_settings()
-    is_admin = bool(updated.email and updated.email.lower() in settings.parsed_admin_emails)
+    is_admin = bool(updated.email and updated.email.strip().lower() in settings.parsed_admin_emails)
     return _to_auth_user(updated, is_admin_email=is_admin)
 
 
@@ -276,5 +276,5 @@ async def update_profile(body: ProfileUpdateRequest, user: CurrentUser) -> Authe
         photo_url=body.picture,
     )
     settings = get_settings()
-    is_admin = bool(updated.email and updated.email.lower() in settings.parsed_admin_emails)
+    is_admin = bool(updated.email and updated.email.strip().lower() in settings.parsed_admin_emails)
     return _to_auth_user(updated, is_admin_email=is_admin)

@@ -1,16 +1,18 @@
 import hashlib
 import secrets
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PROCESS_FALLBACK_SECRET = secrets.token_urlsafe(32)
+_BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(str(_BACKEND_ENV_FILE), ".env"),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
@@ -111,7 +113,11 @@ class Settings(BaseSettings):
 
     @property
     def parsed_admin_emails(self) -> set[str]:
-        return {e.strip().lower() for e in self.admin_emails.split(",") if e.strip()}
+        return {
+            cleaned
+            for raw in self.admin_emails.replace(";", ",").split(",")
+            if (cleaned := raw.strip().strip("\"'").strip().lower())
+        }
 
     @property
     def effective_auth_secret(self) -> str:

@@ -30,7 +30,7 @@ export default function AdminPortalPage() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "banned">("all");
   const [fetching, setFetching] = useState(true);
-  const [forbidden, setForbidden] = useState(false);
+  const [authError, setAuthError] = useState<"unauthorized" | "forbidden" | null>(null);
   const [banTarget, setBanTarget] = useState<AdminUserRecord | null>(null);
   const [banReason, setBanReason] = useState("");
   const [busyUid, setBusyUid] = useState<string | null>(null);
@@ -42,10 +42,12 @@ export default function AdminPortalPage() {
       const res = await listAdminUsers(query, statusFilter);
       setUsers(res.items);
       setCounts({ total: res.total, active: res.active_count, banned: res.banned_count });
-      setForbidden(false);
+      setAuthError(null);
     } catch (err) {
-      if (err instanceof ApiError && (err.status === 403 || err.status === 401)) {
-        setForbidden(true);
+      if (err instanceof ApiError && err.status === 401) {
+        setAuthError("unauthorized");
+      } else if (err instanceof ApiError && err.status === 403) {
+        setAuthError("forbidden");
       } else {
         toast.error("Failed to load user directory", {
           description: err instanceof Error ? err.message : String(err),
@@ -150,7 +152,26 @@ export default function AdminPortalPage() {
               <Button className="mt-2 w-full rounded-xl text-xs font-bold">Go to Sign In</Button>
             </Link>
           </div>
-        ) : forbidden ? (
+        ) : authError === "unauthorized" ? (
+          <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-8 text-center">
+            <Lock className="mx-auto h-8 w-8 text-amber-500" />
+            <h2 className="text-base font-bold text-foreground">Session expired</h2>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Your session for <span className="font-mono text-foreground">{user?.email}</span>{" "}
+              could not be verified by the backend. Please sign in again.
+            </p>
+            <Button
+              size="sm"
+              onClick={async () => {
+                await signOut();
+                window.location.assign("/login");
+              }}
+              className="mt-2 w-full rounded-xl text-xs font-bold"
+            >
+              Sign In Again
+            </Button>
+          </div>
+        ) : authError === "forbidden" ? (
           <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-destructive/30 bg-destructive/5 p-8 text-center">
             <ShieldAlert className="mx-auto h-8 w-8 text-destructive" />
             <h2 className="text-base font-bold text-foreground">Access restricted</h2>
