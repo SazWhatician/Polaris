@@ -674,7 +674,7 @@ export interface paths {
         put?: never;
         /**
          * Upload Syllabus
-         * @description Uploads a syllabus file (PDF, TXT, MD) and extracts structured module blocks.
+         * @description Uploads a syllabus file (PDF, TXT, MD, or image) and extracts structured module blocks.
          */
         post: operations["upload_syllabus_api_syllabus_upload_post"];
         delete?: never;
@@ -717,6 +717,57 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/syllabus/{syllabus_id}/coverage/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stream Coverage Route */
+        post: operations["stream_coverage_route_api_syllabus__syllabus_id__coverage_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/syllabus/{syllabus_id}/topics/{topic_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Topic Status */
+        patch: operations["patch_topic_status_api_syllabus__syllabus_id__topics__topic_id__status_patch"];
+        trace?: never;
+    };
+    "/api/syllabus/{syllabus_id}/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Syllabus Tree */
+        patch: operations["patch_syllabus_tree_api_syllabus__syllabus_id__tree_patch"];
         trace?: never;
     };
     "/api/twin": {
@@ -1108,6 +1159,12 @@ export interface components {
             /** Videos */
             videos: components["schemas"]["ResourceItem"][];
         };
+        /** Body_compute_coverage_api_syllabus__syllabus_id__coverage_post */
+        Body_compute_coverage_api_syllabus__syllabus_id__coverage_post: {
+            body?: components["schemas"]["CoverageComputeRequest"] | null;
+            /** Document Ids */
+            document_ids?: string[] | null;
+        };
         /** Body_upload_direct_api_documents__document_id__upload_post */
         Body_upload_direct_api_documents__document_id__upload_post: {
             /** File */
@@ -1243,6 +1300,31 @@ export interface components {
             source_concept_id: string;
             /** Target Concept Id */
             target_concept_id: string;
+        };
+        /** CoverageComputeRequest */
+        CoverageComputeRequest: {
+            /** Document Ids */
+            document_ids?: string[] | null;
+            /**
+             * Force Recompute
+             * @default false
+             */
+            force_recompute: boolean;
+            /**
+             * Llm Weight
+             * @default 0.7
+             */
+            llm_weight: number;
+            /**
+             * Retrieval Weight
+             * @default 0.3
+             */
+            retrieval_weight: number;
+            /**
+             * Similarity Threshold
+             * @default 0.4
+             */
+            similarity_threshold: number;
         };
         /** DaySchedule */
         DaySchedule: {
@@ -1538,6 +1620,28 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** MatchedChunkRef */
+        MatchedChunkRef: {
+            /** Document Id */
+            document_id: string;
+            /**
+             * Document Name
+             * @default Untitled Document
+             */
+            document_name: string;
+            /**
+             * Page Number
+             * @default 1
+             */
+            page_number: number;
+            /** Score */
+            score: number;
+            /**
+             * Snippet
+             * @default
+             */
+            snippet: string;
         };
         /**
          * Page
@@ -1946,10 +2050,28 @@ export interface components {
         /** SyllabusCoverage */
         SyllabusCoverage: {
             /**
-             * Overall Score
-             * @description Average coverage score across all leaf topics
+             * Computed At
+             * Format: date-time
              */
+            computed_at?: string;
+            /**
+             * Corpus Fingerprint
+             * @default
+             */
+            corpus_fingerprint: string;
+            /**
+             * Is Stale
+             * @default false
+             */
+            is_stale: boolean;
+            /** Overall Score */
             overall_score: number;
+            /** Previous Overall Score */
+            previous_overall_score?: number | null;
+            /** Scoped Document Ids */
+            scoped_document_ids?: string[];
+            /** Score Delta */
+            score_delta?: number | null;
             /**
              * Syllabus Id
              * @description The ID of the syllabus
@@ -1963,11 +2085,10 @@ export interface components {
                 [key: string]: components["schemas"]["TopicCoverage"];
             };
             /**
-             * Updated At
-             * Format: date-time
-             * @description Timestamp when the coverage was computed
+             * User Id
+             * @default
              */
-            updated_at: string;
+            user_id: string;
         };
         /** SyllabusCreateRequest */
         SyllabusCreateRequest: {
@@ -1992,6 +2113,17 @@ export interface components {
             /** Items */
             items: components["schemas"]["SyllabusResponse"][];
         };
+        /** SyllabusMetadata */
+        SyllabusMetadata: {
+            /** Estimated Total Hours */
+            estimated_total_hours?: number | null;
+            /** Exam Dates */
+            exam_dates?: string[];
+            /** Grading Notes */
+            grading_notes?: string | null;
+            /** Recommended Textbooks */
+            recommended_textbooks?: string[];
+        };
         /** SyllabusResponse */
         SyllabusResponse: {
             /**
@@ -2001,10 +2133,11 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
+            metadata?: components["schemas"]["SyllabusMetadata"];
             /** Name */
             name: string;
             /** Tree */
-            tree: components["schemas"]["Topic"][];
+            tree: components["schemas"]["Topic-Output"][];
             /**
              * Updated At
              * Format: date-time
@@ -2012,22 +2145,61 @@ export interface components {
             updated_at: string;
         };
         /** Topic */
-        Topic: {
+        "Topic-Input": {
+            /**
+             * Children
+             * @description Subtopics nested under this topic
+             */
+            children?: components["schemas"]["Topic-Input"][];
             /**
              * Description
              * @description Detailed description of what is covered in this topic
              */
             description?: string | null;
+            /** Estimated Hours */
+            estimated_hours?: number | null;
             /**
              * Id
              * @description Unique identifier for the topic (e.g. slug or code)
              */
             id: string;
             /**
-             * Subtopics
+             * Manual Status
+             * @default none
+             * @enum {string}
+             */
+            manual_status: "mastered" | "pinned" | "none";
+            /**
+             * Title
+             * @description Short title of the topic
+             */
+            title: string;
+        };
+        /** Topic */
+        "Topic-Output": {
+            /**
+             * Children
              * @description Subtopics nested under this topic
              */
-            subtopics?: components["schemas"]["Topic"][];
+            children?: components["schemas"]["Topic-Output"][];
+            /**
+             * Description
+             * @description Detailed description of what is covered in this topic
+             */
+            description?: string | null;
+            /** Estimated Hours */
+            estimated_hours?: number | null;
+            /**
+             * Id
+             * @description Unique identifier for the topic (e.g. slug or code)
+             */
+            id: string;
+            /**
+             * Manual Status
+             * @default none
+             * @enum {string}
+             */
+            manual_status: "mastered" | "pinned" | "none";
             /**
              * Title
              * @description Short title of the topic
@@ -2037,27 +2209,35 @@ export interface components {
         /** TopicCoverage */
         TopicCoverage: {
             /**
-             * Explanation
-             * @description Short explanation of how the score was calculated or what notes cover this topic
+             * Llm Score
+             * @default 0
              */
-            explanation: string;
+            llm_score: number;
             /**
              * Matched Chunks
              * @description List of matched notes chunk citations
              */
-            matched_chunks?: {
-                [key: string]: unknown;
-            }[];
+            matched_chunks?: components["schemas"]["MatchedChunkRef"][];
+            /** Missing Concepts */
+            missing_concepts?: string[];
             /**
-             * Score
-             * @description Combined coverage score between 0.0 and 100.0
+             * Reason
+             * @default
              */
+            reason: string;
+            /**
+             * Retrieval Score
+             * @default 0
+             */
+            retrieval_score: number;
+            /** Score */
             score: number;
             /**
              * Status
-             * @description Coverage status: 'good' (>=70), 'partial' (>=30), or 'none'
+             * @default none
+             * @enum {string}
              */
-            status: string;
+            status: "good" | "partial" | "none";
             /**
              * Topic Id
              * @description The ID of the topic
@@ -2081,6 +2261,19 @@ export interface components {
             topics?: components["schemas"]["TopicEmbeddingItem"][];
             /** User Id */
             user_id: string;
+        };
+        /** TopicStatusOverrideRequest */
+        TopicStatusOverrideRequest: {
+            /**
+             * Manual Status
+             * @enum {string}
+             */
+            manual_status: "mastered" | "pinned" | "none";
+        };
+        /** TreePatchRequest */
+        TreePatchRequest: {
+            /** Tree */
+            tree: components["schemas"]["Topic-Input"][];
         };
         /**
          * TwinSignal
@@ -3450,9 +3643,10 @@ export interface operations {
     compute_coverage_api_syllabus__syllabus_id__coverage_post: {
         parameters: {
             query?: {
-                similarity_threshold?: number;
-                retrieval_weight?: number;
-                llm_weight?: number;
+                similarity_threshold?: number | null;
+                retrieval_weight?: number | null;
+                llm_weight?: number | null;
+                force_recompute?: boolean;
             };
             header?: never;
             path: {
@@ -3462,7 +3656,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": string[] | null;
+                "application/json": components["schemas"]["Body_compute_coverage_api_syllabus__syllabus_id__coverage_post"];
             };
         };
         responses: {
@@ -3473,6 +3667,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyllabusCoverage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_coverage_route_api_syllabus__syllabus_id__coverage_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                syllabus_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CoverageComputeRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_topic_status_api_syllabus__syllabus_id__topics__topic_id__status_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                syllabus_id: string;
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopicStatusOverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyllabusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_syllabus_tree_api_syllabus__syllabus_id__tree_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                syllabus_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreePatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyllabusResponse"];
                 };
             };
             /** @description Validation Error */
