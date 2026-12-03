@@ -58,29 +58,6 @@ function mapUser(u: PolarisUser): AuthUser {
   };
 }
 
-function syncCommunityHandle(u: AuthUser): void {
-  if (typeof window === "undefined" || !u.username) return;
-  try {
-    const cleanHandle = u.username.startsWith("@") ? u.username : `@${u.username}`;
-    const raw = localStorage.getItem("polaris_cf_community_auth_v2");
-    const current = raw ? JSON.parse(raw) : {};
-    const next = {
-      college: "Stanford University",
-      course: "B.S. Computer Science & AI",
-      year: "3rd Year (Junior)",
-      bio: "Scholar collaborating via Polaris Community.",
-      ...current,
-      alias: u.displayName || current.alias || cleanHandle.replace("@", ""),
-      username: cleanHandle,
-      avatarUrl: u.photoURL || current.avatarUrl,
-      isSetupComplete: true,
-    };
-    localStorage.setItem("polaris_cf_community_auth_v2", JSON.stringify(next));
-    localStorage.setItem("polaris_comm_profile_v2", JSON.stringify(next));
-    window.dispatchEvent(new Event("polaris:community-updated"));
-  } catch {}
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -97,7 +74,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       expiresAt: payload.expires_at,
     });
     setUser(mapped);
-    syncCommunityHandle(mapped);
   }, []);
 
   const performSignOut = useCallback(async (message?: string) => {
@@ -116,11 +92,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async function hydrate() {
       const existing = getStoredSession();
+      const isOAuthCallback =
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("oauth") === "complete";
+
+      // Check same-origin HttpOnly cookie set by /api/auth/google/callback
+      if (!existing || isOAuthCallback) {
+        try {
+          const res = await fetch("/api/auth/session");
+          if (res.ok) {
+            const data = (await res.json()) as { session?: AuthTokenPayload | null };
+            if (data.session && active) {
+              applySession(data.session);
+              setLoading(false);
+              return;
+            }
+          }
+        } catch {}
+      }
+
       if (existing) {
         if (!active) return;
         const mapped = mapUser(existing.user);
         setUser(mapped);
-        syncCommunityHandle(mapped);
         setLoading(false);
 
         try {
@@ -133,7 +127,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             expiresAt: existing.expiresAt,
           });
           setUser(updated);
-          syncCommunityHandle(updated);
         } catch (err) {
           if (err instanceof ApiError && err.status === 403) {
             await performSignOut("Your account has been suspended by an administrator.");
@@ -150,17 +143,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         return;
       }
-
-      // Check same-origin HttpOnly cookie set by /api/auth/google/callback
-      try {
-        const res = await fetch("/api/auth/session");
-        if (res.ok) {
-          const data = (await res.json()) as { session?: AuthTokenPayload | null };
-          if (data.session && active) {
-            applySession(data.session);
-          }
-        }
-      } catch {}
 
       if (active) setLoading(false);
     }
@@ -291,7 +273,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         saveStoredSession({ token: existing.token, user: mapped, expiresAt: existing.expiresAt });
       }
       setUser(mapped);
-      syncCommunityHandle(mapped);
     },
     updateProfileFields: async (params) => {
       const updated = await updateUserProfile(params);
@@ -301,7 +282,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         saveStoredSession({ token: existing.token, user: mapped, expiresAt: existing.expiresAt });
       }
       setUser(mapped);
-      syncCommunityHandle(mapped);
     },
     signOut: async () => {
       await performSignOut("Signed out");
