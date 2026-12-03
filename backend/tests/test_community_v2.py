@@ -1,0 +1,248 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from app.api import community as community_api
+from app.core.deps import verify_id_token
+from app.models.community import (
+    CommunityPost,
+    PresenceHeartbeatRequest,
+    SharedArtifactRef,
+)
+from app.models.syllabus import Syllabus, Topic
+from app.models.user import AuthenticatedUser
+from app.repositories.community_repo import CommunityRepository, clear_community_caches
+from app.repositories.syllabus_repo import SyllabusRepository
+from app.services.community_service import (
+    CommunityService,
+    build_friendship_pair_id,
+    check_rate_limit,
+    clear_service_caches,
+    enforce_write_access,
+    get_active_presence,
+    record_presence,
+    sort_posts,
+)
+from fastapi import FastAPI, HTTPException
+from httpx import ASGITransport, AsyncClient
+
+
+@pytest.fixture(autouse=True)
+def _reset_community_state() -> None:
+    clear_community_caches()
+    clear_service_caches()
+
+
+def _make_post(
+    post_id: str,
+    *,
+    created_at: datetime,
+    net_score: int = 0,
+    comments_count: int = 0,
+) -> CommunityPost:
+    up = max(0, net_score)
+    down = max(0, -net_score)
+    return CommunityPost(
+        id=post_id,
+        circle_id="comm-global-cs",
+        circle_name="Global Algorithms & Systems Nexus",
+        author_id="u1",
+        author_username="elena_ml",
+        author_display_name="Elena",
+        title=f"Post {post_id}",
+        body="Body text for testing ranking.",
+        flair="Discussions",
+        upvotes=up,
+        downvotes=down,
+        net_score=net_score,
+        comments_count=comments_count,
+        created_at=created_at,
+    )
+
+
+def test_hot_ranking_time_decay() -> None:
+    now = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
+    stale_post = _make_post("old", created_at=now - timedelta(hours=48), net_score=10)
+    fresh_post = _make_post("new", created_at=now - timedelta(hours=1), net_score=5)
+
+    ranked = sort_posts([stale_post, fresh_post], "hot", now=now)
+    assert [p.id for p in ranked] == ["new", "old"]
+
+
+def test_new_sort_uses_created_at_not_id() -> None:
+    now = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
+    post_z = _make_post("post_z", created_at=now - timedelta(minutes=5))
+    post_a = _make_post("post_a", created_at=now - timedelta(hours=2))
+
+    ranked = sort_posts([post_a, post_z], "new", now=now)
+    assert [p.id for p in ranked] == ["post_z", "post_a"]
+
+
+async def test_vote_transitions_preserve_exact_counts() -> None:
+    repo = CommunityRepository()
+    post = _make_post("post_vote_1", created_at=datetime.now(UTC), net_score=0)
+    await repo.create_post(post)
+
+    r1 = await repo.set_vote("post_vote_1", "user_1", 1)
+    assert r1 is not None
+    assert (r1.upvotes, r1.downvotes, r1.net_score, r1.user_vote) == (1, 0, 1, 1)
+
+    r2 = await repo.set_vote("post_vote_1", "user_1", -1)
+    assert r2 is not None
+    assert (r2.upvotes, r2.downvotes, r2.net_score, r2.user_vote) == (0, 1, -1, -1)
+
+    r3 = await repo.set_vote("post_vote_1", "user_1", -1)
+    assert r3 is not None
+    assert (r3.upvotes, r3.downvotes, r3.net_score, r3.user_vote) == (0, 1, -1, -1)
+
+    r4 = await repo.set_vote("post_vote_1", "user_1", 0)
+    assert r4 is not None
+    assert (r4.upvotes, r4.downvotes, r4.net_score, r4.user_vote) == (0, 0, 0, 0)
+
+
+def test_demo_and_banned_users_blocked_from_writes() -> None:
+    demo_user = AuthenticatedUser(uid="demo-1", is_demo=True, role="demo")
+    with pytest.raises(HTTPException) as demo_exc:
+        enforce_write_access(demo_user)
+    assert demo_exc.value.status_code == 403
+
+    banned_user = AuthenticatedUser(uid="u-ban", is_banned=True, role="student")
+    with pytest.raises(HTTPException) as ban_exc:
+        enforce_write_access(banned_user)
+    assert ban_exc.value.status_code == 403
+
+
+def test_rate_limiter_blocks_post_spam() -> None:
+    for _ in range(5):
+        check_rate_limit("u1", "post")
+
+    with pytest.raises(HTTPException) as exc_info:
+        check_rate_limit("u1", "post")
+    assert exc_info.value.status_code == 429
+
+
+async def test_fork_syllabus_creates_independent_copy() -> None:
+    repo = CommunityRepository()
+    syllabus_repo = SyllabusRepository()
+    service = CommunityService(repo=repo, syllabus_repo=syllabus_repo)
+
+    user_a = AuthenticatedUser(uid="user_a", username="alice", name="Alice", role="student")
+    user_b = AuthenticatedUser(uid="user_b", username="bob", name="Bob", role="student")
+
+    source_tree = [
+        Topic(
+            id="mod-1",
+            title="Graph Algorithms",
+            manual_status="mastered",
+            children=[Topic(id="sub-1", title="Dijkstra", manual_status="pinned")],
+        )
+    ]
+    syl = Syllabus(id="syl_orig", user_id="user_a", name="CS301 Algorithms", tree=source_tree)
+    await syllabus_repo.create(syl)
+
+    post = CommunityPost(
+        id="post_fork_1",
+        circle_id="comm-global-cs",
+        circle_name="Global Algorithms & Systems Nexus",
+        author_id=user_a.uid,
+        author_username="alice",
+        author_display_name="Alice",
+        title="CS301 Syllabus Tree",
+        body="Full syllabus structure for CS301.",
+        flair="Notes & Cheatsheets",
+        artifact=SharedArtifactRef(
+            kind="syllabus",
+            source_id=syl.id,
+            title=syl.name,
+            subtitle="1 modules",
+            snapshot_payload={
+                "name": syl.name,
+                "tree": [t.model_dump(mode="json") for t in syl.tree],
+                "metadata": syl.metadata.model_dump(mode="json"),
+            },
+            fork_count=0,
+        ),
+    )
+    await repo.create_post(post)
+
+    result = await service.fork_post_artifact(user_b, post.id)
+    assert result["kind"] == "syllabus"
+    assert result["redirect_url"] == "/syllabus"
+
+    forked = await syllabus_repo.get(user_b.uid, result["created_id"])
+    assert forked is not None
+    assert forked.user_id == user_b.uid
+    assert "via @alice" in forked.name
+    assert forked.tree[0].manual_status == "none"
+    assert forked.tree[0].children[0].manual_status == "none"
+
+    updated_post = await repo.get_post(post.id)
+    assert updated_post is not None
+    assert updated_post.artifact is not None
+    assert updated_post.artifact.fork_count == 1
+
+
+async def test_friendship_pair_id_symmetric_and_self_blocked() -> None:
+    assert build_friendship_pair_id("u1", "u2") == build_friendship_pair_id("u2", "u1")
+
+    app = FastAPI()
+    app.include_router(community_api.router)
+    caller = AuthenticatedUser(uid="u1", username="alice", name="Alice", role="student")
+    app.dependency_overrides[verify_id_token] = lambda: caller
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as ac:
+        res = await ac.post("/api/community/friends/request", json={"target_username": "alice"})
+        assert res.status_code == 400
+
+        # Also confirm end-to-end post -> vote -> comment router round-trip
+        post_res = await ac.post(
+            "/api/community/posts",
+            json={
+                "circle_id": "comm-global-cs",
+                "title": "Router Integration Check",
+                "body": "Verifying community router persistence.",
+                "flair": "Discussions",
+                "tags": ["#Systems"],
+            },
+        )
+        assert post_res.status_code == 201
+        created = post_res.json()
+        assert created["tags"] == ["systems"]
+        vote_res = await ac.post(f"/api/community/posts/{created['id']}/vote", json={"value": 1})
+        assert vote_res.status_code == 200
+        assert vote_res.json()["net_score"] == 1
+        cmt_res = await ac.post(
+            f"/api/community/posts/{created['id']}/comments",
+            json={"body": "Looks good!"},
+        )
+        assert cmt_res.status_code == 201
+        list_res = await ac.get("/api/community/posts")
+        assert list_res.status_code == 200
+        assert len(list_res.json()["items"]) == 1
+
+
+def test_presence_cache_tracks_active_without_firestore() -> None:
+    record_presence(
+        "u1",
+        "alice",
+        "Alice",
+        PresenceHeartbeatRequest(circle_id="comm-global-cs", activity="pomodoro_focus"),
+    )
+    record_presence(
+        "u2",
+        "bob",
+        "Bob",
+        PresenceHeartbeatRequest(circle_id="comm-global-cs", activity="studying"),
+    )
+    record_presence(
+        "u3",
+        "carol",
+        "Carol",
+        PresenceHeartbeatRequest(circle_id="comm-mit-eecs", activity="browsing"),
+    )
+
+    summary = get_active_presence()
+    assert summary.total_active == 3
+    assert summary.by_circle["comm-global-cs"] == 2
+    assert summary.by_circle["comm-mit-eecs"] == 1
