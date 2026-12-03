@@ -37,9 +37,7 @@ class StudyBlock(BaseModel):
     allocated_minutes: int = Field(
         ge=15, description="Duration in minutes allocated to this topic block"
     )
-    priority: PriorityLevel = Field(
-        default="medium", description="Priority level of the topic"
-    )
+    priority: PriorityLevel = Field(default="medium", description="Priority level of the topic")
     block_type: BlockType = Field(
         default="learn", description="Session type: learn, review, or mock"
     )
@@ -72,9 +70,7 @@ class RevisionPlan(BaseModel):
     rest_weekdays: list[int] = Field(
         default_factory=list, description="Weekday indices (0=Mon .. 6=Sun) marked as rest days"
     )
-    syllabus_id: str | None = Field(
-        default=None, description="Optional linked syllabus ID"
-    )
+    syllabus_id: str | None = Field(default=None, description="Optional linked syllabus ID")
     parent_plan_id: str | None = Field(
         default=None, description="Parent plan ID if created via rebalance"
     )

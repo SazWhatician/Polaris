@@ -181,7 +181,9 @@ class PlanRepository:
             return None
 
         total_mins = sum(b.allocated_minutes for d in plan.schedules for b in d.blocks)
-        done_mins = sum(b.allocated_minutes for d in plan.schedules for b in d.blocks if b.completed)
+        done_mins = sum(
+            b.allocated_minutes for d in plan.schedules for b in d.blocks if b.completed
+        )
         plan.completion_percent = (
             round((done_mins / total_mins) * 100.0, 1) if total_mins > 0 else 0.0
         )

@@ -6,8 +6,6 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any, TypedDict
 
-from langgraph.graph import END, START, StateGraph
-
 from app.core.logging import get_logger
 from app.models.planner import DaySchedule, RevisionPlan, TopicGapInput
 from app.models.syllabus import Topic
@@ -19,6 +17,7 @@ from app.services.scheduling_engine import (
     build_day_slots,
     topological_sort_gaps,
 )
+from langgraph.graph import END, START, StateGraph
 
 log = get_logger(__name__)
 
@@ -106,17 +105,14 @@ class PlannerAgent:
         user_id = state["user_id"]
         raw_gaps = state.get("topic_gaps") or []
         gaps: list[TopicGapInput] = [
-            g if isinstance(g, TopicGapInput) else TopicGapInput.model_validate(g)
-            for g in raw_gaps
+            g if isinstance(g, TopicGapInput) else TopicGapInput.model_validate(g) for g in raw_gaps
         ]
 
         if not gaps and not state.get("parent_plan_id") and self.syllabus_repo is not None:
             try:
                 syllabus_id = state.get("syllabus_id")
                 syllabus = (
-                    await self.syllabus_repo.get(user_id, syllabus_id)
-                    if syllabus_id
-                    else None
+                    await self.syllabus_repo.get(user_id, syllabus_id) if syllabus_id else None
                 )
                 if syllabus is None and not syllabus_id:
                     syllabi = await self.syllabus_repo.list(user_id, limit=1)
@@ -129,7 +125,11 @@ class PlannerAgent:
                             continue
                         if coverage is not None:
                             tc = coverage.topics.get(leaf.id)
-                            if tc is not None and tc.status == "good" and leaf.manual_status != "pinned":
+                            if (
+                                tc is not None
+                                and tc.status == "good"
+                                and leaf.manual_status != "pinned"
+                            ):
                                 continue
                             if tc is None:
                                 priority = "high" if leaf.manual_status == "pinned" else "medium"
@@ -247,11 +247,7 @@ class PlannerAgent:
             raw = await self.groq_client.complete(prompt, json_mode=True, temperature=0.2)
             parsed = json.loads(raw)
             if isinstance(parsed, dict):
-                notes_map = (
-                    parsed["notes"]
-                    if isinstance(parsed.get("notes"), dict)
-                    else parsed
-                )
+                notes_map = parsed["notes"] if isinstance(parsed.get("notes"), dict) else parsed
                 for day in days:
                     for block in day.blocks:
                         if block.block_type == "learn":
@@ -295,9 +291,7 @@ class PlannerAgent:
         total_mins = sum(b.allocated_minutes for d in all_days for b in d.blocks)
         done_mins = sum(b.allocated_minutes for d in all_days for b in d.blocks if b.completed)
         total_hours_allocated = round(total_mins / 60.0, 2)
-        completion_percent = (
-            round((done_mins / total_mins) * 100.0, 1) if total_mins > 0 else 0.0
-        )
+        completion_percent = round((done_mins / total_mins) * 100.0, 1) if total_mins > 0 else 0.0
 
         plan_obj = RevisionPlan(
             plan_id=f"plan_{uuid.uuid4().hex[:12]}",
