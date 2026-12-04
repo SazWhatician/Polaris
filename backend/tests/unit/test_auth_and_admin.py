@@ -15,7 +15,7 @@ async def test_prod_rejects_spoof_tokens_and_unverified_jwt(
     client: AsyncClient, monkeypatch
 ) -> None:
     monkeypatch.setenv("APP_ENV", "prod")
-    monkeypatch.setenv("AUTH_SECRET", "prod-test-secret-0123456789abcdef")
+    monkeypatch.setenv("AUTH_SECRET", "test-secret-00000000000000000000")  # gitleaks:allow
     get_settings.cache_clear()
 
     r1 = await client.get("/api/me", headers={"Authorization": "Bearer demo-token-123"})
@@ -40,7 +40,7 @@ async def test_prod_rejects_spoof_tokens_and_unverified_jwt(
 async def test_demo_session_expires_and_enforces_quota(client: AsyncClient, monkeypatch) -> None:
     _demo_usage.clear()
     monkeypatch.setenv("APP_ENV", "prod")
-    monkeypatch.setenv("AUTH_SECRET", "prod-test-secret-0123456789abcdef")
+    monkeypatch.setenv("AUTH_SECRET", "test-secret-00000000000000000000")  # gitleaks:allow
     monkeypatch.setenv("DEMO_DURATION_SECONDS", "900")
     monkeypatch.setenv("DEMO_MAX_UPLOADS", "1")
     get_settings.cache_clear()
@@ -73,7 +73,7 @@ async def test_demo_session_expires_and_enforces_quota(client: AsyncClient, monk
 async def test_register_login_username_and_admin_ban_flow(client: AsyncClient, monkeypatch) -> None:
     _mem_users.clear()
     monkeypatch.setenv("APP_ENV", "prod")
-    monkeypatch.setenv("AUTH_SECRET", "prod-test-secret-0123456789abcdef")
+    monkeypatch.setenv("AUTH_SECRET", "test-secret-00000000000000000000")  # gitleaks:allow
     monkeypatch.setenv("ADMIN_EMAILS", "admin@polaris.edu")
     get_settings.cache_clear()
 
@@ -161,7 +161,7 @@ async def test_quoted_admin_emails_and_existing_user_promotion(
 ) -> None:
     _mem_users.clear()
     monkeypatch.setenv("APP_ENV", "prod")
-    monkeypatch.setenv("AUTH_SECRET", "prod-test-secret-0123456789abcdef")
+    monkeypatch.setenv("AUTH_SECRET", "test-secret-00000000000000000000")  # gitleaks:allow
     monkeypatch.setenv("ADMIN_EMAILS", "")
     get_settings.cache_clear()
 
