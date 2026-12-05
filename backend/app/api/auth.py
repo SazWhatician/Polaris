@@ -5,7 +5,7 @@ import secrets
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
@@ -45,6 +45,13 @@ class GoogleOAuthExchangeRequest(BaseModel):
     code: str | None = None
     redirect_uri: str | None = None
     id_token: str | None = None
+    username: str | None = Field(default=None, max_length=32)
+
+
+class UsernameAvailabilityResponse(BaseModel):
+    username: str
+    available: bool
+    reason: str | None = None
 
 
 class UsernameUpdateRequest(BaseModel):
@@ -226,11 +233,25 @@ async def exchange_google_oauth(body: GoogleOAuthExchangeRequest) -> AuthTokenRe
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Account suspended")
 
     is_admin = email in settings.parsed_admin_emails
+    clean_google_username: str | None = None
+    if body.username and body.username.strip() and (existing is None or not existing.username):
+        try:
+            clean_google_username = normalize_username(body.username)
+        except ValueError as exc:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        owner = await repo.get_by_username(clean_google_username)
+        if owner is not None and owner.uid != uid:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                detail=f"Username @{clean_google_username} is already taken",
+            )
+
     rec = await repo.upsert_user(
         uid=uid,
         email=email,
         display_name=id_info.get("name") or email.split("@")[0],
         photo_url=id_info.get("picture"),
+        username=clean_google_username,
         role="admin" if is_admin else (existing.role if existing else "student"),
     )
     auth_user = _to_auth_user(rec, is_admin_email=is_admin)
@@ -241,6 +262,25 @@ async def exchange_google_oauth(body: GoogleOAuthExchangeRequest) -> AuthTokenRe
         needs_username=auth_user.username is None,
         user=auth_user,
     )
+
+
+@router.get("/username-available", response_model=UsernameAvailabilityResponse)
+async def check_username_available(
+    username: str = Query(min_length=1, max_length=32),
+) -> UsernameAvailabilityResponse:
+    raw = username.strip().lstrip("@").lower()
+    try:
+        clean = normalize_username(raw)
+    except ValueError as exc:
+        return UsernameAvailabilityResponse(username=raw, available=False, reason=str(exc))
+    owner = await UserRepository().get_by_username(clean)
+    if owner is not None:
+        return UsernameAvailabilityResponse(
+            username=clean,
+            available=False,
+            reason=f"@{clean} is already taken.",
+        )
+    return UsernameAvailabilityResponse(username=clean, available=True, reason=None)
 
 
 @router.post("/username", response_model=AuthenticatedUser)

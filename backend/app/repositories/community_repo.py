@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import os
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -9,6 +12,7 @@ from cachetools import TTLCache
 from google.cloud.firestore import Client as FirestoreClient
 from google.cloud.firestore import Increment, Query, transactional
 
+from app.core.config import get_settings
 from app.core.firebase import get_firestore
 from app.core.logging import get_logger
 from app.models.community import (
@@ -35,6 +39,62 @@ _mem_fallback_votes: TTLCache[str, int] = TTLCache(maxsize=2048, ttl=1800)
 _mem_fallback_bookmarks: TTLCache[str, set[str]] = TTLCache(maxsize=512, ttl=1800)
 _mem_fallback_friendships: TTLCache[str, dict[str, Any]] = TTLCache(maxsize=512, ttl=1800)
 _mem_fallback_reports: TTLCache[str, dict[str, Any]] = TTLCache(maxsize=256, ttl=1800)
+_profiles_disk_loaded: bool = False
+
+
+def _profiles_disk_path() -> Path | None:
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return None
+    settings = get_settings()
+    if settings.app_env == "test":
+        return None
+    base = (
+        Path(settings.storage_dir)
+        if settings.storage_dir
+        else Path(__file__).resolve().parents[2] / "storage"
+    )
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+        return base / "_community_profiles.json"
+    except OSError:
+        return None
+
+
+def _ensure_profiles_disk_loaded() -> None:
+    global _profiles_disk_loaded
+    if _profiles_disk_loaded:
+        return
+    _profiles_disk_loaded = True
+    path = _profiles_disk_path()
+    if path is None or not path.is_file():
+        return
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            for uid, payload in raw.items():
+                if uid not in _profile_cache and isinstance(payload, dict):
+                    _profile_cache[uid] = payload
+    except Exception as exc:
+        log.warning("community_repo.profiles_disk_load_failed", error=str(exc))
+
+
+def _persist_profile_to_disk(user_id: str, payload: dict[str, Any]) -> None:
+    path = _profiles_disk_path()
+    if path is None:
+        return
+    try:
+        existing: dict[str, Any] = {}
+        if path.is_file():
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                existing = loaded
+        existing[user_id] = payload
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(existing), encoding="utf-8")
+        tmp.replace(path)
+    except Exception as exc:
+        log.warning("community_repo.profiles_disk_save_failed", error=str(exc))
+
 
 DEFAULT_CIRCLES: list[Circle] = [
     Circle(
@@ -227,6 +287,7 @@ class CommunityRepository:
     async def upsert_profile(self, profile: CommunityProfile) -> CommunityProfile:
         payload = profile.model_dump(mode="json")
         _profile_cache[profile.user_id] = payload
+        await asyncio.to_thread(_persist_profile_to_disk, profile.user_id, payload)
         db = self._client()
         if db is not None:
             try:
@@ -241,6 +302,7 @@ class CommunityRepository:
         return snap.to_dict() if snap.exists else None
 
     async def get_profile(self, user_id: str) -> CommunityProfile | None:
+        _ensure_profiles_disk_loaded()
         cached = _profile_cache.get(user_id)
         if cached is not None:
             return CommunityProfile.model_validate(cached)
@@ -250,6 +312,7 @@ class CommunityRepository:
                 data = await asyncio.to_thread(self._get_profile_sync, db, user_id)
                 if data is not None:
                     _profile_cache[user_id] = data
+                    await asyncio.to_thread(_persist_profile_to_disk, user_id, data)
                     return CommunityProfile.model_validate(data)
             except Exception as exc:
                 log.warning("community_repo.get_profile_fallback", error=str(exc))
@@ -264,6 +327,7 @@ class CommunityRepository:
         return docs[0].to_dict() if docs and docs[0].exists else None
 
     async def get_profile_by_username(self, username: str) -> CommunityProfile | None:
+        _ensure_profiles_disk_loaded()
         clean = username.strip().lstrip("@").lower()
         for cached in list(_profile_cache.values()):
             if str(cached.get("username") or "").lower() == clean:
@@ -293,6 +357,7 @@ class CommunityRepository:
         college: str | None = None,
         limit: int = 30,
     ) -> list[CommunityProfile]:
+        _ensure_profiles_disk_loaded()
         raw_items: list[dict[str, Any]] = []
         db = self._client()
         if db is not None:

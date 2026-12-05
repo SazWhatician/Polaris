@@ -69,7 +69,7 @@ async def get_community_stats(_request: Request, service: CommService) -> Commun
 
 @router.get("/profile/me", response_model=CommunityProfile)
 async def get_my_profile(user: CurrentUser, service: CommService) -> CommunityProfile:
-    return await service.get_profile(user.uid)
+    return await service.get_or_create_profile(user)
 
 
 @router.put("/profile/me", response_model=CommunityProfile)

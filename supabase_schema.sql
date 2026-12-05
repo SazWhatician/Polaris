@@ -13,6 +13,7 @@ create table if not exists public.user_profiles (
     display_name text,
     username text unique,
     photo_url text,
+    password_hash text,
     role text default 'student',
     is_banned boolean not null default false,
     banned_reason text,
@@ -20,6 +21,13 @@ create table if not exists public.user_profiles (
     created_at timestamptz default timezone('utc'::text, now()) not null,
     last_login_at timestamptz default timezone('utc'::text, now()) not null
 );
+
+-- Safe migrations when upgrading an existing Polaris Supabase project
+alter table public.user_profiles add column if not exists username text unique;
+alter table public.user_profiles add column if not exists password_hash text;
+alter table public.user_profiles add column if not exists is_banned boolean not null default false;
+alter table public.user_profiles add column if not exists banned_reason text;
+alter table public.user_profiles add column if not exists banned_at timestamptz;
 
 alter table public.user_profiles enable row level security;
 

@@ -246,3 +246,24 @@ def test_presence_cache_tracks_active_without_firestore() -> None:
     assert summary.total_active == 3
     assert summary.by_circle["comm-global-cs"] == 2
     assert summary.by_circle["comm-mit-eecs"] == 1
+
+
+async def test_profile_me_auto_provisions_when_username_already_set() -> None:
+    app = FastAPI()
+    app.include_router(community_api.router)
+    caller = AuthenticatedUser(
+        uid="u_auto_1",
+        email="alex@stanford.edu",
+        username="alex_cs",
+        name="Alex Vance",
+        role="student",
+    )
+    app.dependency_overrides[verify_id_token] = lambda: caller
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as ac:
+        res = await ac.get("/api/community/profile/me")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["username"] == "alex_cs"
+        assert body["is_edu_verified"] is True
+        assert body["joined_circle_ids"] == ["comm-global-cs"]

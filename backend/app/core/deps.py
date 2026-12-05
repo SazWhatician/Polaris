@@ -40,6 +40,7 @@ def mint_polaris_token(
         "email_verified": user.email_verified,
         "name": user.name,
         "picture": user.picture,
+        "username": user.username,
         "role": user.role,
         "is_demo": user.is_demo,
         "iat": int(now.timestamp()),
@@ -75,6 +76,7 @@ def _verify_polaris_jwt(token: str, settings: Settings) -> AuthenticatedUser | N
         email_verified=bool(decoded.get("email_verified", False)),
         name=decoded.get("name"),
         picture=decoded.get("picture"),
+        username=decoded.get("username"),
         role="demo" if is_demo else (decoded.get("role") or "student"),
         is_demo=is_demo,
         demo_expires_at=exp_iso if is_demo else None,
@@ -199,6 +201,7 @@ async def verify_id_token(request: Request) -> AuthenticatedUser:
                 email=resolved.email,
                 display_name=resolved.name,
                 photo_url=resolved.picture,
+                username=resolved.username,
                 role="admin" if is_admin_email else "student",
             )
         elif existing.is_banned:
@@ -207,8 +210,14 @@ async def verify_id_token(request: Request) -> AuthenticatedUser:
                 status.HTTP_403_FORBIDDEN,
                 detail=f"Account suspended.{reason_msg}",
             )
-        elif is_admin_email and existing.role != "admin":
-            existing = await repo.upsert_user(uid=resolved.uid, role="admin")
+        elif (is_admin_email and existing.role != "admin") or (
+            not existing.username and resolved.username
+        ):
+            existing = await repo.upsert_user(
+                uid=resolved.uid,
+                username=resolved.username,
+                role="admin" if is_admin_email else existing.role,
+            )
 
         effective_role = "admin" if (is_admin_email or existing.role == "admin") else existing.role
         return AuthenticatedUser(
@@ -217,7 +226,7 @@ async def verify_id_token(request: Request) -> AuthenticatedUser:
             email_verified=resolved.email_verified,
             name=existing.display_name or resolved.name,
             picture=existing.photo_url if existing.photo_url is not None else resolved.picture,
-            username=existing.username,
+            username=existing.username or resolved.username,
             role=effective_role,
             is_banned=existing.is_banned,
             is_demo=False,

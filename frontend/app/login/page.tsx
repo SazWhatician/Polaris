@@ -4,9 +4,22 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Mail, Lock, Clock, ArrowRight, UserPlus, LogIn, Eye, EyeOff, AtSign } from "lucide-react";
+import {
+  Mail,
+  Lock,
+  Clock,
+  ArrowRight,
+  UserPlus,
+  LogIn,
+  Eye,
+  EyeOff,
+  AtSign,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 
+import { checkUsernameAvailability } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth-context";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -17,6 +30,8 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   token_exchange_failed: "Could not complete Google authentication. Please try again.",
   account_suspended: "Your account has been suspended by an administrator.",
   backend_auth_failed: "Unable to verify session with the Polaris backend.",
+  username_taken:
+    "That community username is already taken. Choose another handle or sign in directly.",
 };
 
 function LoginContent() {
@@ -35,8 +50,49 @@ function LoginContent() {
 
   const [alias, setAlias] = useState("");
   const [username, setUsername] = useState("");
+  const [usernameStatus, setUsernameStatus] = useState<
+    "idle" | "checking" | "available" | "unavailable"
+  >("idle");
+  const [usernameReason, setUsernameReason] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  const cleanUsername = username.trim().replace(/^@/, "").toLowerCase();
+  const isUsernameFormatValid = /^[a-z0-9_]{3,24}$/.test(cleanUsername);
+
+  useEffect(() => {
+    if (mode !== "signup" || !cleanUsername) {
+      setUsernameStatus("idle");
+      setUsernameReason(null);
+      return;
+    }
+    if (!isUsernameFormatValid) {
+      setUsernameStatus("unavailable");
+      setUsernameReason("Use 3–24 chars: lowercase letters, numbers, or _.");
+      return;
+    }
+
+    let cancelled = false;
+    setUsernameStatus("checking");
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await checkUsernameAvailability(cleanUsername);
+        if (cancelled) return;
+        setUsernameStatus(res.available ? "available" : "unavailable");
+        setUsernameReason(res.reason);
+      } catch {
+        if (!cancelled) {
+          setUsernameStatus("idle");
+          setUsernameReason(null);
+        }
+      }
+    }, 280);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [cleanUsername, isUsernameFormatValid, mode]);
 
   useEffect(() => {
     if (queryMode === "signup" || queryMode === "login") {
@@ -68,9 +124,17 @@ function LoginContent() {
   }, []);
 
   const handleGoogleSignIn = async () => {
+    if (mode === "signup" && cleanUsername && !isUsernameFormatValid) {
+      toast.error("Username must be 3–24 chars using lowercase letters, numbers, or _.");
+      return;
+    }
+    if (mode === "signup" && usernameStatus === "unavailable") {
+      toast.error(usernameReason || "Please choose an available username.");
+      return;
+    }
     setIsSubmitting(true);
     try {
-      await signIn();
+      await signIn(mode === "signup" && isUsernameFormatValid ? cleanUsername : undefined);
     } finally {
       setIsSubmitting(false);
     }
@@ -96,9 +160,19 @@ function LoginContent() {
     setIsSubmitting(true);
     try {
       if (mode === "signup") {
+        if (!isUsernameFormatValid) {
+          toast.error("Choose a community username (3–24 lowercase letters, numbers, or _).");
+          setIsSubmitting(false);
+          return;
+        }
+        if (usernameStatus === "unavailable") {
+          toast.error(usernameReason || "That username is already taken.");
+          setIsSubmitting(false);
+          return;
+        }
         await signUpWithEmail(email, password, {
           displayName: alias.trim() || undefined,
-          username: username.trim() || undefined,
+          username: cleanUsername,
         });
       } else {
         await signInWithEmail(email, password);
@@ -282,18 +356,37 @@ function LoginContent() {
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-foreground">
-                    Community Username
+                    Community Username <span className="text-destructive">*</span>
                   </label>
                   <div className="relative flex items-center">
                     <AtSign className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground" />
                     <input
                       type="text"
                       value={username}
-                      onChange={(e) => setUsername(e.target.value)}
+                      onChange={(e) =>
+                        setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))
+                      }
                       placeholder="alex_vance"
-                      className="h-10 w-full rounded-xl border border-border/60 bg-muted/30 pl-8 pr-3 font-mono text-xs text-foreground outline-none transition-all focus:border-primary/50 focus:ring-2 focus:ring-primary/40"
+                      minLength={3}
+                      maxLength={24}
+                      required={mode === "signup"}
+                      className="h-10 w-full rounded-xl border border-border/60 bg-muted/30 pl-8 pr-8 font-mono text-xs text-foreground outline-none transition-all focus:border-primary/50 focus:ring-2 focus:ring-primary/40"
                     />
+                    {usernameStatus === "available" && (
+                      <CheckCircle2 className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-emerald-500" />
+                    )}
+                    {usernameStatus === "unavailable" && (
+                      <AlertCircle className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-destructive" />
+                    )}
                   </div>
+                  {usernameStatus === "available" && (
+                    <p className="text-[11px] font-medium text-emerald-500">
+                      @{cleanUsername} is available
+                    </p>
+                  )}
+                  {usernameStatus === "unavailable" && usernameReason && (
+                    <p className="text-[11px] font-medium text-destructive">{usernameReason}</p>
+                  )}
                 </div>
               </div>
             )}

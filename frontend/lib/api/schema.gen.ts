@@ -452,6 +452,332 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/community/circles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Circles */
+        get: operations["list_circles_api_community_circles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/circles/{circle_id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Toggle Join Circle */
+        post: operations["toggle_join_circle_api_community_circles__circle_id__join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/friends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Friends */
+        get: operations["list_friends_api_community_friends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/friends/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Friend Request */
+        post: operations["send_friend_request_api_community_friends_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/friends/{pair_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Friend */
+        delete: operations["remove_friend_api_community_friends__pair_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/friends/{pair_id}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Respond Friend Request */
+        post: operations["respond_friend_request_api_community_friends__pair_id__respond_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Posts */
+        get: operations["list_posts_api_community_posts_get"];
+        put?: never;
+        /** Create Post */
+        post: operations["create_post_api_community_posts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/posts/{post_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Post */
+        delete: operations["delete_post_api_community_posts__post_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/posts/{post_id}/bookmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Toggle Bookmark */
+        post: operations["toggle_bookmark_api_community_posts__post_id__bookmark_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/posts/{post_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Comments */
+        get: operations["list_comments_api_community_posts__post_id__comments_get"];
+        put?: never;
+        /** Add Comment */
+        post: operations["add_comment_api_community_posts__post_id__comments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/posts/{post_id}/fork": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fork Post Artifact */
+        post: operations["fork_post_artifact_api_community_posts__post_id__fork_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/posts/{post_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report Post */
+        post: operations["report_post_api_community_posts__post_id__report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/posts/{post_id}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Vote Post */
+        post: operations["vote_post_api_community_posts__post_id__vote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/presence/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active Presence */
+        get: operations["active_presence_api_community_presence_active_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/presence/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Presence Heartbeat */
+        post: operations["presence_heartbeat_api_community_presence_heartbeat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/profile/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get My Profile */
+        get: operations["get_my_profile_api_community_profile_me_get"];
+        /** Upsert My Profile */
+        put: operations["upsert_my_profile_api_community_profile_me_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/scholars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Scholars */
+        get: operations["list_scholars_api_community_scholars_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Community Stats */
+        get: operations["get_community_stats_api_community_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/trending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Trending */
+        get: operations["get_trending_api_community_trending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents": {
         parameters: {
             query?: never;
@@ -925,6 +1251,19 @@ export interface components {
             /** Weak Concepts */
             weak_concepts?: string[];
         };
+        /** ActivePresenceSummary */
+        ActivePresenceSummary: {
+            /** Active Peers */
+            active_peers?: {
+                [key: string]: unknown;
+            }[];
+            /** By Circle */
+            by_circle?: {
+                [key: string]: number;
+            };
+            /** Total Active */
+            total_active: number;
+        };
         /** AdminUserItem */
         AdminUserItem: {
             /** Banned At */
@@ -1236,6 +1575,13 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** BookmarkResponse */
+        BookmarkResponse: {
+            /** Is Bookmarked */
+            is_bookmarked: boolean;
+            /** Post Id */
+            post_id: string;
+        };
         /** CareerGoal */
         CareerGoal: {
             /** Description */
@@ -1286,6 +1632,209 @@ export interface components {
             question: string;
             /** Top K */
             top_k?: number | null;
+        };
+        /** Circle */
+        Circle: {
+            /** Campus */
+            campus?: string | null;
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /**
+             * Is Joined
+             * @default false
+             */
+            is_joined: boolean;
+            /**
+             * Members Count
+             * @default 0
+             */
+            members_count: number;
+            /** Name */
+            name: string;
+            /**
+             * Posts Count
+             * @default 0
+             */
+            posts_count: number;
+            /** Slug */
+            slug: string;
+        };
+        /** Comment */
+        Comment: {
+            /** Author Avatar Url */
+            author_avatar_url?: string | null;
+            /** Author Display Name */
+            author_display_name: string;
+            /** Author Id */
+            author_id: string;
+            /** Author Username */
+            author_username: string;
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /** Id */
+            id: string;
+            /** Post Id */
+            post_id: string;
+        };
+        /** CommentCreateRequest */
+        CommentCreateRequest: {
+            /** Body */
+            body: string;
+        };
+        /** CommunityPost */
+        CommunityPost: {
+            artifact?: components["schemas"]["SharedArtifactRef"] | null;
+            /** Author Avatar Url */
+            author_avatar_url?: string | null;
+            /**
+             * Author College
+             * @default
+             */
+            author_college: string;
+            /** Author Display Name */
+            author_display_name: string;
+            /** Author Id */
+            author_id: string;
+            /** Author Username */
+            author_username: string;
+            /** Body */
+            body: string;
+            /** Circle Id */
+            circle_id: string;
+            /**
+             * Circle Name
+             * @default
+             */
+            circle_name: string;
+            /**
+             * Comments Count
+             * @default 0
+             */
+            comments_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /**
+             * Downvotes
+             * @default 0
+             */
+            downvotes: number;
+            /**
+             * Flair
+             * @enum {string}
+             */
+            flair: "Notes & Cheatsheets" | "Study Groups" | "Exam Prep" | "Discussions" | "Q&A";
+            /** Id */
+            id: string;
+            /**
+             * Is Bookmarked
+             * @default false
+             */
+            is_bookmarked: boolean;
+            /**
+             * Is Deleted
+             * @default false
+             */
+            is_deleted: boolean;
+            /**
+             * Net Score
+             * @default 0
+             */
+            net_score: number;
+            /** Tags */
+            tags?: string[];
+            /** Title */
+            title: string;
+            /**
+             * Upvotes
+             * @default 0
+             */
+            upvotes: number;
+            /**
+             * User Vote
+             * @default 0
+             * @enum {integer}
+             */
+            user_vote: -1 | 0 | 1;
+        };
+        /** CommunityProfile */
+        CommunityProfile: {
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /**
+             * Bio
+             * @default
+             */
+            bio: string;
+            /**
+             * College
+             * @default Independent Scholar
+             */
+            college: string;
+            /**
+             * Course
+             * @default Computer Science
+             */
+            course: string;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Is Edu Verified
+             * @default false
+             */
+            is_edu_verified: boolean;
+            /** Joined Circle Ids */
+            joined_circle_ids?: string[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at?: string;
+            /** User Id */
+            user_id: string;
+            /** Username */
+            username: string;
+            /**
+             * Year
+             * @default Undergraduate
+             */
+            year: string;
+        };
+        /** CommunityProfileUpsertRequest */
+        CommunityProfileUpsertRequest: {
+            /**
+             * Bio
+             * @default
+             */
+            bio: string;
+            /** College */
+            college: string;
+            /** Course */
+            course: string;
+            /** Display Name */
+            display_name: string;
+            /** Year */
+            year: string;
+        };
+        /** CommunityStatsResponse */
+        CommunityStatsResponse: {
+            /** Active Now */
+            active_now: number;
+            /** Current Term */
+            current_term: string;
+            /** Total Posts */
+            total_posts: number;
+            /** Total Scholars */
+            total_scholars: number;
         };
         /**
          * ConceptCluster
@@ -1519,6 +2068,52 @@ export interface components {
          * @enum {string}
          */
         DocumentStatus: "requested" | "uploaded" | "queued" | "processing" | "ocr_complete" | "indexing" | "indexed" | "failed";
+        /** FriendConnection */
+        FriendConnection: {
+            /** Pair Id */
+            pair_id: string;
+            /** Peer Avatar Url */
+            peer_avatar_url?: string | null;
+            /**
+             * Peer College
+             * @default
+             */
+            peer_college: string;
+            /**
+             * Peer Course
+             * @default
+             */
+            peer_course: string;
+            /** Peer Display Name */
+            peer_display_name: string;
+            /** Peer User Id */
+            peer_user_id: string;
+            /** Peer Username */
+            peer_username: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "friends" | "pending_sent" | "pending_received";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** FriendRequestCreate */
+        FriendRequestCreate: {
+            /** Target Username */
+            target_username: string;
+        };
+        /** FriendRespondRequest */
+        FriendRespondRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "accept" | "decline";
+        };
         /** GapAnalysisResponse */
         GapAnalysisResponse: {
             /**
@@ -1935,6 +2530,62 @@ export interface components {
             /** Video Count */
             video_count: string;
         };
+        /** PostCreateRequest */
+        PostCreateRequest: {
+            /**
+             * Artifact Kind
+             * @default none
+             * @enum {string}
+             */
+            artifact_kind: "syllabus" | "document" | "none";
+            /** Artifact Source Id */
+            artifact_source_id?: string | null;
+            /** Body */
+            body: string;
+            /** Circle Id */
+            circle_id: string;
+            /**
+             * Flair
+             * @default Discussions
+             * @enum {string}
+             */
+            flair: "Notes & Cheatsheets" | "Study Groups" | "Exam Prep" | "Discussions" | "Q&A";
+            /** Tags */
+            tags?: string[];
+            /** Title */
+            title: string;
+        };
+        /** PostListResponse */
+        PostListResponse: {
+            /**
+             * Has More
+             * @default false
+             */
+            has_more: boolean;
+            /** Items */
+            items?: components["schemas"]["CommunityPost"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** PresenceHeartbeatRequest */
+        PresenceHeartbeatRequest: {
+            /**
+             * Activity
+             * @default studying
+             * @enum {string}
+             */
+            activity: "studying" | "pomodoro_focus" | "pomodoro_break" | "browsing";
+            /**
+             * Circle Id
+             * @default comm-global-cs
+             */
+            circle_id: string;
+            /**
+             * Topic Label
+             * @default
+             */
+            topic_label: string;
+        };
         /** ProfileUpdateRequest */
         ProfileUpdateRequest: {
             /** Display Name */
@@ -2006,6 +2657,11 @@ export interface components {
             password: string;
             /** Username */
             username?: string | null;
+        };
+        /** ReportCreateRequest */
+        ReportCreateRequest: {
+            /** Reason */
+            reason: string;
         };
         /** ResourceDiscoveryResponse */
         ResourceDiscoveryResponse: {
@@ -2195,6 +2851,87 @@ export interface components {
              * @description Optional override for Saturday/Sunday study hours
              */
             weekend_hours?: number | null;
+        };
+        /** ScholarListItem */
+        ScholarListItem: {
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /**
+             * Bio
+             * @default
+             */
+            bio: string;
+            /**
+             * College
+             * @default Independent Scholar
+             */
+            college: string;
+            /**
+             * Connection Status
+             * @default none
+             * @enum {string}
+             */
+            connection_status: "none" | "friends" | "pending_sent" | "pending_received";
+            /**
+             * Course
+             * @default Computer Science
+             */
+            course: string;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Is Edu Verified
+             * @default false
+             */
+            is_edu_verified: boolean;
+            /** Joined Circle Ids */
+            joined_circle_ids?: string[];
+            /** Pair Id */
+            pair_id?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at?: string;
+            /** User Id */
+            user_id: string;
+            /** Username */
+            username: string;
+            /**
+             * Year
+             * @default Undergraduate
+             */
+            year: string;
+        };
+        /** SharedArtifactRef */
+        SharedArtifactRef: {
+            /**
+             * Fork Count
+             * @default 0
+             */
+            fork_count: number;
+            /**
+             * Kind
+             * @default none
+             * @enum {string}
+             */
+            kind: "syllabus" | "document" | "none";
+            /** Snapshot Payload */
+            snapshot_payload?: {
+                [key: string]: unknown;
+            } | null;
+            /** Source Id */
+            source_id?: string | null;
+            /**
+             * Subtitle
+             * @default
+             */
+            subtitle: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
         };
         /** SkillGap */
         SkillGap: {
@@ -2529,6 +3266,17 @@ export interface components {
             /** Tree */
             tree: components["schemas"]["Topic-Input"][];
         };
+        /** TrendingResponse */
+        TrendingResponse: {
+            /** Ranked Posts */
+            ranked_posts?: components["schemas"]["CommunityPost"][];
+            /** Tags */
+            tags?: {
+                [key: string]: unknown;
+            }[];
+            /** Top Circles */
+            top_circles?: components["schemas"]["Circle"][];
+        };
         /**
          * TwinSignal
          * @description A passive study signal from the extension or internal events.
@@ -2595,6 +3343,30 @@ export interface components {
             concepts_learned: number;
             /** Week */
             week: string;
+        };
+        /** VoteRequest */
+        VoteRequest: {
+            /**
+             * Value
+             * @enum {integer}
+             */
+            value: -1 | 0 | 1;
+        };
+        /** VoteResponse */
+        VoteResponse: {
+            /** Downvotes */
+            downvotes: number;
+            /** Net Score */
+            net_score: number;
+            /** Post Id */
+            post_id: string;
+            /** Upvotes */
+            upvotes: number;
+            /**
+             * User Vote
+             * @enum {integer}
+             */
+            user_vote: -1 | 0 | 1;
         };
     };
     responses: never;
@@ -3428,6 +4200,671 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_circles_api_community_circles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Circle"][];
+                };
+            };
+        };
+    };
+    toggle_join_circle_api_community_circles__circle_id__join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                circle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_friends_api_community_friends_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendConnection"][];
+                };
+            };
+        };
+    };
+    send_friend_request_api_community_friends_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FriendRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendConnection"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_friend_api_community_friends__pair_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pair_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    respond_friend_request_api_community_friends__pair_id__respond_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pair_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FriendRespondRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_posts_api_community_posts_get: {
+        parameters: {
+            query?: {
+                circle_id?: string | null;
+                flair?: string | null;
+                tag?: string | null;
+                search?: string | null;
+                bookmarked?: boolean;
+                sort?: "hot" | "new" | "top";
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_post_api_community_posts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPost"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_post_api_community_posts__post_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    toggle_bookmark_api_community_posts__post_id__bookmark_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookmarkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_comments_api_community_posts__post_id__comments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_comment_api_community_posts__post_id__comments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fork_post_artifact_api_community_posts__post_id__fork_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_post_api_community_posts__post_id__report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vote_post_api_community_posts__post_id__vote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    active_presence_api_community_presence_active_get: {
+        parameters: {
+            query?: {
+                circle_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivePresenceSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    presence_heartbeat_api_community_presence_heartbeat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresenceHeartbeatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivePresenceSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_profile_api_community_profile_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityProfile"];
+                };
+            };
+        };
+    };
+    upsert_my_profile_api_community_profile_me_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityProfileUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_scholars_api_community_scholars_get: {
+        parameters: {
+            query?: {
+                search?: string | null;
+                college?: string | null;
+                my_campus?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScholarListItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_community_stats_api_community_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityStatsResponse"];
+                };
+            };
+        };
+    };
+    get_trending_api_community_trending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrendingResponse"];
                 };
             };
         };

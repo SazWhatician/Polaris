@@ -185,3 +185,54 @@ async def test_quoted_admin_emails_and_existing_user_promotion(
     users_res = await client.get("/api/admin/users", headers={"Authorization": f"Bearer {token}"})
     assert users_res.status_code == 200
     assert users_res.json()["items"][0]["role"] == "admin"
+
+
+async def test_signup_username_availability_and_login_persistence(
+    client: AsyncClient, monkeypatch
+) -> None:
+    _mem_users.clear()
+    monkeypatch.setenv("APP_ENV", "prod")
+    monkeypatch.setenv("AUTH_SECRET", "test-secret-00000000000000000000")  # gitleaks:allow
+    get_settings.cache_clear()
+
+    avail = await client.get("/api/auth/username-available", params={"username": "New_Scholar"})
+    assert avail.status_code == 200
+    assert avail.json()["available"] is True
+    assert avail.json()["username"] == "new_scholar"
+
+    invalid = await client.get("/api/auth/username-available", params={"username": "a!"})
+    assert invalid.status_code == 200
+    assert invalid.json()["available"] is False
+
+    # Assign username directly during sign-up
+    reg = await client.post(
+        "/api/auth/register",
+        json={
+            "email": "scholar@univ.edu",
+            "password": "StrongPassword123!",
+            "display_name": "Scholar",
+            "username": "@New_Scholar",
+        },
+    )
+    assert reg.status_code == 201
+    assert reg.json()["needs_username"] is False
+    assert reg.json()["user"]["username"] == "new_scholar"
+
+    taken = await client.get("/api/auth/username-available", params={"username": "new_scholar"})
+    assert taken.status_code == 200
+    assert taken.json()["available"] is False
+
+    # Subsequent login must retain username and set needs_username=False
+    login = await client.post(
+        "/api/auth/login",
+        json={"email": "scholar@univ.edu", "password": "StrongPassword123!"},
+    )
+    assert login.status_code == 200
+    assert login.json()["needs_username"] is False
+    assert login.json()["user"]["username"] == "new_scholar"
+
+    me = await client.get(
+        "/api/me", headers={"Authorization": f"Bearer {login.json()['access_token']}"}
+    )
+    assert me.status_code == 200
+    assert me.json()["username"] == "new_scholar"

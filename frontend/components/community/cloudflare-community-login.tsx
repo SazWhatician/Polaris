@@ -166,16 +166,19 @@ export function CommunityProfileSetupModal({
             <AtSign className="h-3.5 w-3.5 text-zinc-400" />
             Polaris Handle
           </label>
-          <Input
-            value={username}
-            onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
-            placeholder="e.g. aarav_cs"
-            disabled={Boolean(authUser?.username)}
-            maxLength={24}
-            className="h-9 rounded-lg text-sm"
-          />
-          {authUser?.username && (
-            <p className="text-[10px] text-zinc-500">Handle is linked to your Polaris account.</p>
+          {authUser?.username ? (
+            <div className="flex h-9 items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-3 font-mono text-sm text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-300">
+              <span>@{authUser.username}</span>
+              <span className="font-sans text-[10px] font-medium text-zinc-500">Permanent</span>
+            </div>
+          ) : (
+            <Input
+              value={username}
+              onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
+              placeholder="e.g. aarav_cs"
+              maxLength={24}
+              className="h-9 rounded-lg text-sm"
+            />
           )}
         </div>
 

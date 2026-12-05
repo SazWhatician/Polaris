@@ -45,12 +45,23 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(new URL("/login?oauth_error=missing_id_token", origin));
     }
 
+    const pendingUsername = req.cookies.get("polaris_oauth_username")?.value?.trim();
     const apiRes = await fetch(`${BACKEND_URL}/api/auth/google`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id_token: tokenJson.id_token }),
+      body: JSON.stringify({
+        id_token: tokenJson.id_token,
+        ...(pendingUsername ? { username: pendingUsername } : {}),
+      }),
     });
 
+    if (apiRes.status === 409) {
+      const conflict = NextResponse.redirect(
+        new URL("/login?mode=signup&oauth_error=username_taken", origin),
+      );
+      conflict.cookies.delete("polaris_oauth_username");
+      return conflict;
+    }
     if (apiRes.status === 403) {
       return NextResponse.redirect(new URL("/login?oauth_error=account_suspended", origin));
     }
@@ -61,6 +72,7 @@ export async function GET(req: NextRequest) {
     const sessionPayload = await apiRes.json();
     const res = NextResponse.redirect(new URL("/login?oauth=complete", origin));
     res.cookies.delete("polaris_oauth_state");
+    res.cookies.delete("polaris_oauth_username");
     res.cookies.set("polaris_session", JSON.stringify(sessionPayload), {
       httpOnly: true,
       sameSite: "lax",

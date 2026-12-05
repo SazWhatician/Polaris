@@ -27,7 +27,7 @@ interface AuthState {
   loading: boolean;
   needsUsername: boolean;
   demoSecondsLeft: number | null;
-  signIn: () => Promise<boolean>;
+  signIn: (username?: string) => Promise<boolean>;
   signInWithEmail: (
     email: string,
     pass: string,
@@ -104,6 +104,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const data = (await res.json()) as { session?: AuthTokenPayload | null };
             if (data.session && active) {
               applySession(data.session);
+              // Clear one-time OAuth handoff cookie so stale payloads never linger
+              await fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
               setLoading(false);
               return;
             }
@@ -213,11 +215,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthState = {
     user,
     loading,
-    needsUsername: Boolean(user && !user.is_demo && !user.username),
+    needsUsername: Boolean(!loading && user && !user.is_demo && !user.username),
     demoSecondsLeft,
-    signIn: async (): Promise<boolean> => {
+    signIn: async (username?: string): Promise<boolean> => {
       if (typeof window !== "undefined") {
-        window.location.assign("/api/auth/google/start");
+        const clean = username?.trim().replace(/^@/, "").toLowerCase();
+        const url = clean
+          ? `/api/auth/google/start?username=${encodeURIComponent(clean)}`
+          : "/api/auth/google/start";
+        window.location.assign(url);
       }
       return false;
     },
@@ -271,6 +277,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const mapped = mapUser(updated);
       if (existing) {
         saveStoredSession({ token: existing.token, user: mapped, expiresAt: existing.expiresAt });
+      }
+      if (typeof window !== "undefined") {
+        await fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
       }
       setUser(mapped);
     },

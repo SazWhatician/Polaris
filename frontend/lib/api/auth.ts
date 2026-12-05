@@ -87,6 +87,21 @@ export async function claimCommunityUsername(username: string): Promise<PolarisU
   });
 }
 
+export interface UsernameAvailabilityPayload {
+  username: string;
+  available: boolean;
+  reason: string | null;
+}
+
+export async function checkUsernameAvailability(
+  username: string,
+): Promise<UsernameAvailabilityPayload> {
+  return api<UsernameAvailabilityPayload>(
+    `/api/auth/username-available?username=${encodeURIComponent(username)}`,
+    { auth: false },
+  );
+}
+
 export async function updateUserProfile(params: {
   display_name?: string;
   picture?: string;

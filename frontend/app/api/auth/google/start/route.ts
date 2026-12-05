@@ -11,6 +11,7 @@ export async function GET(req: NextRequest) {
 
   const state = crypto.randomUUID();
   const redirectUri = `${origin}/api/auth/google/callback`;
+  const rawUsername = req.nextUrl.searchParams.get("username")?.trim() || "";
 
   const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   authUrl.searchParams.set("client_id", clientId);
@@ -28,5 +29,17 @@ export async function GET(req: NextRequest) {
     path: "/",
     maxAge: 600,
   });
+
+  if (rawUsername) {
+    res.cookies.set("polaris_oauth_username", rawUsername, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 600,
+    });
+  } else {
+    res.cookies.delete("polaris_oauth_username");
+  }
   return res;
 }

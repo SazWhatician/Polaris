@@ -215,6 +215,32 @@ class CommunityService:
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Community profile not found")
         return profile
 
+    async def get_or_create_profile(self, user: AuthenticatedUser) -> CommunityProfile:
+        """Return existing CommunityProfile, or auto-provision one when username is already set."""
+        profile = await self.repo.get_profile(user.uid)
+        if profile is not None:
+            return profile
+        if user.is_demo or not user.username:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Community profile not found")
+
+        email_lower = (user.email or "").strip().lower()
+        is_edu = bool(email_lower and email_lower.endswith(_EDU_SUFFIXES))
+        clean_username = user.username.lstrip("@").lower()
+        seeded = CommunityProfile(
+            user_id=user.uid,
+            username=clean_username,
+            display_name=(user.name or clean_username).strip(),
+            avatar_url=user.picture,
+            college="Other / Global Academy",
+            course="B.S. Computer Science & AI",
+            year="Scholar",
+            bio="",
+            is_edu_verified=is_edu,
+            joined_circle_ids=["comm-global-cs"],
+            updated_at=datetime.now(UTC),
+        )
+        return await self.repo.upsert_profile(seeded)
+
     async def upsert_profile(
         self, user: AuthenticatedUser, body: CommunityProfileUpsertRequest
     ) -> CommunityProfile:

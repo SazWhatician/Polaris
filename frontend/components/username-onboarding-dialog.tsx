@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AtSign, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
+
+import { checkUsernameAvailability } from "@/lib/api/auth";
 
 import {
   Dialog,
@@ -16,14 +18,40 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth-context";
 
 export function UsernameOnboardingDialog() {
-  const { user, needsUsername, saveCommunityUsername } = useAuth();
+  const { user, loading, needsUsername, saveCommunityUsername } = useAuth();
   const [username, setUsername] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  if (!user || user.is_demo || !needsUsername) return null;
+  const [availability, setAvailability] = useState<
+    "idle" | "checking" | "available" | "unavailable"
+  >("idle");
 
   const cleanPreview = username.trim().replace(/^@/, "").toLowerCase();
+
+  useEffect(() => {
+    if (!cleanPreview || !/^[a-z0-9_]{3,24}$/.test(cleanPreview)) {
+      setAvailability("idle");
+      return;
+    }
+    let cancelled = false;
+    setAvailability("checking");
+    const t = window.setTimeout(async () => {
+      try {
+        const res = await checkUsernameAvailability(cleanPreview);
+        if (cancelled) return;
+        setAvailability(res.available ? "available" : "unavailable");
+        if (!res.available && res.reason) setError(res.reason);
+      } catch {
+        if (!cancelled) setAvailability("idle");
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [cleanPreview]);
+
+  if (loading || !user || user.is_demo || !needsUsername) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,7 +91,8 @@ export function UsernameOnboardingDialog() {
             </DialogTitle>
           </div>
           <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
-            Pick a unique handle for Polaris Community posts, study circles, and replies.
+            Set a permanent @handle for Polaris Community posts and study circles — once set, you
+            will not be asked again.
           </DialogDescription>
         </DialogHeader>
 
@@ -80,7 +109,7 @@ export function UsernameOnboardingDialog() {
                 id="onboarding-username"
                 value={username}
                 onChange={(e) => {
-                  setUsername(e.target.value);
+                  setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""));
                   setError(null);
                 }}
                 placeholder="alex_vance"
@@ -92,12 +121,15 @@ export function UsernameOnboardingDialog() {
             <p className="text-[11px] text-muted-foreground">
               3–24 characters: lowercase letters, numbers, or underscores.
             </p>
+            {availability === "available" && !error && (
+              <p className="text-xs font-medium text-emerald-500">@{cleanPreview} is available</p>
+            )}
             {error && <p className="text-xs font-medium text-destructive">{error}</p>}
           </div>
 
           <Button
             type="submit"
-            disabled={saving || cleanPreview.length < 3}
+            disabled={saving || cleanPreview.length < 3 || availability === "unavailable"}
             className="h-10 w-full gap-2 rounded-xl text-xs font-bold"
           >
             <CheckCircle2 className="h-4 w-4" />
