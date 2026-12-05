@@ -424,6 +424,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/username-available": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check Username Available */
+        get: operations["check_username_available_api_auth_username_available_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/stream": {
         parameters: {
             query?: never;
@@ -2208,6 +2225,8 @@ export interface components {
             id_token?: string | null;
             /** Redirect Uri */
             redirect_uri?: string | null;
+            /** Username */
+            username?: string | null;
         };
         /**
          * GraphExtractionRequest
@@ -3313,6 +3332,15 @@ export interface components {
              */
             recommendations: components["schemas"]["GapRecommendation"][];
         };
+        /** UsernameAvailabilityResponse */
+        UsernameAvailabilityResponse: {
+            /** Available */
+            available: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Username */
+            username: string;
+        };
         /** UsernameUpdateRequest */
         UsernameUpdateRequest: {
             /** Username */
@@ -4158,6 +4186,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthenticatedUser"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_username_available_api_auth_username_available_get: {
+        parameters: {
+            query: {
+                username: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsernameAvailabilityResponse"];
                 };
             };
             /** @description Validation Error */
