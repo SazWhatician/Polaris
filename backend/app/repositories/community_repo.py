@@ -40,9 +40,17 @@ _mem_fallback_bookmarks: TTLCache[str, set[str]] = TTLCache(maxsize=512, ttl=180
 _mem_fallback_friendships: TTLCache[str, dict[str, Any]] = TTLCache(maxsize=512, ttl=1800)
 _mem_fallback_reports: TTLCache[str, dict[str, Any]] = TTLCache(maxsize=256, ttl=1800)
 _profiles_disk_loaded: bool = False
+_circles_disk_loaded: bool = False
+_LEGACY_CIRCLE_IDS: set[str] = {
+    "comm-global-cs",
+    "comm-stanford-ai",
+    "comm-mit-eecs",
+    "comm-berkeley-os",
+    "comm-iit-algorithms",
+}
 
 
-def _profiles_disk_path() -> Path | None:
+def _storage_file_path(filename: str) -> Path | None:
     if os.environ.get("PYTEST_CURRENT_TEST"):
         return None
     settings = get_settings()
@@ -55,9 +63,51 @@ def _profiles_disk_path() -> Path | None:
     )
     try:
         base.mkdir(parents=True, exist_ok=True)
-        return base / "_community_profiles.json"
+        return base / filename
     except OSError:
         return None
+
+
+def _profiles_disk_path() -> Path | None:
+    return _storage_file_path("_community_profiles.json")
+
+
+def _circles_disk_path() -> Path | None:
+    return _storage_file_path("_community_circles.json")
+
+
+def _ensure_circles_disk_loaded() -> None:
+    global _circles_disk_loaded
+    if _circles_disk_loaded:
+        return
+    _circles_disk_loaded = True
+    path = _circles_disk_path()
+    if path is None or not path.is_file():
+        return
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(raw, list):
+            cleaned = [
+                item
+                for item in raw
+                if isinstance(item, dict) and str(item.get("id") or "") not in _LEGACY_CIRCLE_IDS
+            ]
+            if "all" not in _circles_cache:
+                _circles_cache["all"] = cleaned
+    except Exception as exc:
+        log.warning("community_repo.circles_disk_load_failed", error=str(exc))
+
+
+def _persist_circles_to_disk(circles_list: list[dict[str, Any]]) -> None:
+    path = _circles_disk_path()
+    if path is None:
+        return
+    try:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(circles_list), encoding="utf-8")
+        tmp.replace(path)
+    except Exception as exc:
+        log.warning("community_repo.circles_disk_save_failed", error=str(exc))
 
 
 def _ensure_profiles_disk_loaded() -> None:
@@ -96,53 +146,7 @@ def _persist_profile_to_disk(user_id: str, payload: dict[str, Any]) -> None:
         log.warning("community_repo.profiles_disk_save_failed", error=str(exc))
 
 
-DEFAULT_CIRCLES: list[Circle] = [
-    Circle(
-        id="comm-global-cs",
-        slug="global-cs",
-        name="Global Algorithms & Systems Nexus",
-        description="Multi-university study circle for distributed systems, algorithms, and graph theory.",
-        campus="Global Academy",
-        members_count=0,
-        posts_count=0,
-    ),
-    Circle(
-        id="comm-stanford-ai",
-        slug="stanford-ai",
-        name="Stanford CS224N & CS229 AI Circle",
-        description="Deep learning transformer architectures, attention derivations, and agent workflows.",
-        campus="Stanford University",
-        members_count=0,
-        posts_count=0,
-    ),
-    Circle(
-        id="comm-mit-eecs",
-        slug="mit-eecs",
-        name="MIT 6.004 / 6.033 EECS Lab",
-        description="Computation structures, digital systems hardware, and distributed networking notes.",
-        campus="Massachusetts Institute of Technology (MIT)",
-        members_count=0,
-        posts_count=0,
-    ),
-    Circle(
-        id="comm-berkeley-os",
-        slug="berkeley-os",
-        name="UC Berkeley CS162 Operating Systems",
-        description="Pintos kernel projects, concurrency synchronization, virtual memory paging, and file systems.",
-        campus="UC Berkeley",
-        members_count=0,
-        posts_count=0,
-    ),
-    Circle(
-        id="comm-iit-algorithms",
-        slug="iit-algorithms",
-        name="IIT Bombay Advanced Graph Theory",
-        description="Max-Flow Min-Cut, dynamic programming proofs, and randomized algorithms study group.",
-        campus="IIT Bombay",
-        members_count=0,
-        posts_count=0,
-    ),
-]
+DEFAULT_CIRCLES: list[Circle] = []
 
 
 def _extract_agg_count(agg_res: Any) -> int:
@@ -190,17 +194,23 @@ class CommunityRepository:
 
     def _ensure_circles_sync(self, db: FirestoreClient) -> list[dict[str, Any]]:
         col = db.collection("community_circles")
-        docs = [d.to_dict() or {} for d in col.limit(50).stream() if d.exists]
-        if docs:
-            return docs
-        for c in DEFAULT_CIRCLES:
-            payload = c.model_dump(mode="json")
-            payload.pop("is_joined", None)
-            col.document(c.id).set(payload)
-            docs.append(payload)
+        docs: list[dict[str, Any]] = []
+        for snap in col.limit(100).stream():
+            if not snap.exists:
+                continue
+            data = snap.to_dict() or {}
+            cid = str(data.get("id") or snap.id)
+            if cid in _LEGACY_CIRCLE_IDS and not data.get("created_by"):
+                try:
+                    col.document(snap.id).delete()
+                except Exception:
+                    pass
+                continue
+            docs.append(data)
         return docs
 
     async def ensure_default_circles(self) -> list[Circle]:
+        _ensure_circles_disk_loaded()
         cached = _circles_cache.get("all")
         if cached is not None:
             return [Circle.model_validate(d) for d in cached]
@@ -210,13 +220,87 @@ class CommunityRepository:
             try:
                 raw_list = await asyncio.to_thread(self._ensure_circles_sync, db)
                 _circles_cache["all"] = raw_list
+                await asyncio.to_thread(_persist_circles_to_disk, raw_list)
                 return [Circle.model_validate(d) for d in raw_list]
             except Exception as exc:
                 log.warning("community_repo.ensure_circles_fallback", error=str(exc))
 
-        seeded = [c.model_dump(mode="json") for c in DEFAULT_CIRCLES]
-        _circles_cache["all"] = seeded
-        return [Circle.model_validate(d) for d in seeded]
+        _circles_cache["all"] = []
+        return []
+
+    def _create_circle_sync(
+        self, db: FirestoreClient, payload: dict[str, Any], creator_id: str, circle_id: str
+    ) -> None:
+        db.collection("community_circles").document(circle_id).set(payload)
+        prof_ref = db.collection("community_profiles").document(creator_id)
+        prof_snap = prof_ref.get()
+        if prof_snap.exists:
+            joined = list((prof_snap.to_dict() or {}).get("joined_circle_ids") or [])
+            if circle_id not in joined:
+                joined.append(circle_id)
+                prof_ref.set({"joined_circle_ids": joined}, merge=True)
+
+    async def create_circle(self, circle: Circle) -> Circle:
+        existing = await self.ensure_default_circles()
+        payload = circle.model_dump(mode="json")
+        payload.pop("is_joined", None)
+        payload.pop("is_admin", None)
+
+        db = self._client()
+        if db is not None:
+            try:
+                await asyncio.to_thread(
+                    self._create_circle_sync, db, payload, circle.created_by, circle.id
+                )
+            except Exception as exc:
+                log.warning("community_repo.create_circle_fallback", error=str(exc))
+
+        updated_list = [payload] + [
+            {
+                k: v
+                for k, v in c.model_dump(mode="json").items()
+                if k not in ("is_joined", "is_admin")
+            }
+            for c in existing
+        ]
+        _circles_cache["all"] = updated_list
+        await asyncio.to_thread(_persist_circles_to_disk, updated_list)
+
+        profile = await self.get_profile(circle.created_by)
+        if profile is not None and circle.id not in profile.joined_circle_ids:
+            updated_prof = profile.model_copy(
+                update={"joined_circle_ids": [*profile.joined_circle_ids, circle.id]}
+            )
+            await self.upsert_profile(updated_prof)
+
+        return circle
+
+    async def delete_circle(self, circle_id: str) -> bool:
+        existing = await self.ensure_default_circles()
+        if not any(c.id == circle_id for c in existing):
+            return False
+
+        db = self._client()
+        if db is not None:
+            try:
+                await asyncio.to_thread(
+                    lambda: db.collection("community_circles").document(circle_id).delete()
+                )
+            except Exception as exc:
+                log.warning("community_repo.delete_circle_fallback", error=str(exc))
+
+        remaining = [
+            {
+                k: v
+                for k, v in c.model_dump(mode="json").items()
+                if k not in ("is_joined", "is_admin")
+            }
+            for c in existing
+            if c.id != circle_id
+        ]
+        _circles_cache["all"] = remaining
+        await asyncio.to_thread(_persist_circles_to_disk, remaining)
+        return True
 
     def _toggle_join_circle_sync(
         self, db: FirestoreClient, user_id: str, circle_id: str, join: bool

@@ -50,9 +50,20 @@ class Circle(BaseModel):
     name: str
     description: str
     campus: str | None = None
+    created_by: str = ""
+    created_by_username: str = ""
+    admin_ids: list[str] = Field(default_factory=list)
     members_count: int = 0
     posts_count: int = 0
     is_joined: bool = False
+    is_admin: bool = False
+
+
+class CircleCreateRequest(BaseModel):
+    name: str = Field(min_length=3, max_length=80)
+    description: str = Field(min_length=4, max_length=500)
+    campus: str | None = Field(default=None, max_length=100)
+    slug: str | None = Field(default=None, max_length=40)
 
 
 class SharedArtifactRef(BaseModel):

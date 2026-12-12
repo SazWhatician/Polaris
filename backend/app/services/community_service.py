@@ -14,6 +14,7 @@ from app.models.community import (
     ActivePresenceSummary,
     BookmarkResponse,
     Circle,
+    CircleCreateRequest,
     Comment,
     CommunityPost,
     CommunityProfile,
@@ -236,7 +237,7 @@ class CommunityService:
             year="Scholar",
             bio="",
             is_edu_verified=is_edu,
-            joined_circle_ids=["comm-global-cs"],
+            joined_circle_ids=[],
             updated_at=datetime.now(UTC),
         )
         return await self.repo.upsert_profile(seeded)
@@ -255,7 +256,7 @@ class CommunityService:
 
         email_lower = (user.email or "").strip().lower()
         is_edu = bool(email_lower and email_lower.endswith(_EDU_SUFFIXES))
-        joined = existing.joined_circle_ids if existing else ["comm-global-cs"]
+        joined = existing.joined_circle_ids if existing else []
 
         profile = CommunityProfile(
             user_id=user.uid,
@@ -276,7 +277,70 @@ class CommunityService:
         circles = await self.repo.ensure_default_circles()
         profile = await self.repo.get_profile(user_id) if user_id else None
         joined = set(profile.joined_circle_ids) if profile else set()
-        return [c.model_copy(update={"is_joined": c.id in joined}) for c in circles]
+        return [
+            c.model_copy(
+                update={
+                    "is_joined": c.id in joined,
+                    "is_admin": bool(
+                        user_id and (user_id in c.admin_ids or c.created_by == user_id)
+                    ),
+                }
+            )
+            for c in circles
+        ]
+
+    async def create_circle(self, user: AuthenticatedUser, req: CircleCreateRequest) -> Circle:
+        enforce_write_access(user)
+        existing = await self.repo.ensure_default_circles()
+
+        name_clean = req.name.strip()
+        raw_slug = (req.slug or name_clean).strip().lower()
+        slug = re.sub(r"[^a-z0-9]+", "-", raw_slug).strip("-")[:40]
+        if len(slug) < 2:
+            slug = f"circle-{uuid4().hex[:6]}"
+
+        if any(c.slug.lower() == slug or c.name.lower() == name_clean.lower() for c in existing):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                detail="A circle with this name or slug already exists.",
+            )
+
+        profile = await self.repo.get_profile(user.uid)
+        creator_username = (
+            (profile.username if profile else None)
+            or user.username
+            or (user.email.split("@")[0] if user.email else "scholar")
+        ).lstrip("@")
+
+        circle = Circle(
+            id=f"circle-{uuid4().hex[:10]}",
+            slug=slug,
+            name=name_clean,
+            description=req.description.strip(),
+            campus=req.campus.strip() if req.campus and req.campus.strip() else None,
+            created_by=user.uid,
+            created_by_username=creator_username,
+            admin_ids=[user.uid],
+            members_count=1,
+            posts_count=0,
+            is_joined=True,
+            is_admin=True,
+        )
+        return await self.repo.create_circle(circle)
+
+    async def delete_circle(self, user: AuthenticatedUser, circle_id: str) -> None:
+        enforce_write_access(user)
+        circles = await self.repo.ensure_default_circles()
+        target = next((c for c in circles if c.id == circle_id), None)
+        if target is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Circle not found")
+        is_circle_admin = user.uid in target.admin_ids or target.created_by == user.uid
+        if not is_circle_admin and user.role != "admin":
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                detail="Only the circle admin can delete this circle",
+            )
+        await self.repo.delete_circle(circle_id)
 
     async def toggle_join_circle(self, user: AuthenticatedUser, circle_id: str) -> dict[str, Any]:
         enforce_write_access(user)
@@ -436,7 +500,12 @@ class CommunityService:
         post = await self.repo.get_post(post_id)
         if post is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Post not found")
-        if post.author_id != user.uid and user.role != "admin":
+        circles = await self.repo.ensure_default_circles()
+        circle = next((c for c in circles if c.id == post.circle_id), None)
+        is_circle_admin = bool(
+            circle and (user.uid in circle.admin_ids or circle.created_by == user.uid)
+        )
+        if post.author_id != user.uid and user.role != "admin" and not is_circle_admin:
             raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Not authorized to delete post")
         await self.repo.soft_delete_post(post_id)
 

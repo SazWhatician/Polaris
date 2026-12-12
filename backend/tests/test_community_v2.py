@@ -195,11 +195,21 @@ async def test_friendship_pair_id_symmetric_and_self_blocked() -> None:
         res = await ac.post("/api/community/friends/request", json={"target_username": "alice"})
         assert res.status_code == 400
 
+        circle_res = await ac.post(
+            "/api/community/circles",
+            json={
+                "name": "Systems Seminar",
+                "description": "Distributed consensus and operating systems discussions.",
+            },
+        )
+        assert circle_res.status_code == 201
+        circle_id = circle_res.json()["id"]
+
         # Also confirm end-to-end post -> vote -> comment router round-trip
         post_res = await ac.post(
             "/api/community/posts",
             json={
-                "circle_id": "comm-global-cs",
+                "circle_id": circle_id,
                 "title": "Router Integration Check",
                 "body": "Verifying community router persistence.",
                 "flair": "Discussions",
@@ -266,4 +276,59 @@ async def test_profile_me_auto_provisions_when_username_already_set() -> None:
         body = res.json()
         assert body["username"] == "alex_cs"
         assert body["is_edu_verified"] is True
-        assert body["joined_circle_ids"] == ["comm-global-cs"]
+        assert body["joined_circle_ids"] == []
+
+
+async def test_create_circle_assigns_maker_as_admin_and_allows_others_to_join() -> None:
+    app = FastAPI()
+    app.include_router(community_api.router)
+    maker = AuthenticatedUser(uid="u_maker", username="maker", name="Maker", role="student")
+    joiner = AuthenticatedUser(uid="u_joiner", username="joiner", name="Joiner", role="student")
+
+    current_caller = {"user": maker}
+    app.dependency_overrides[verify_id_token] = lambda: current_caller["user"]
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as ac:
+        # Initially no default starter circles exist
+        empty_res = await ac.get("/api/community/circles")
+        assert empty_res.status_code == 200
+        assert empty_res.json() == []
+
+        # Maker creates a circle -> maker is automatically admin and joined
+        create_res = await ac.post(
+            "/api/community/circles",
+            json={
+                "name": "ML Research Group",
+                "description": "Paper reading group for diffusion and transformers.",
+                "campus": "MIT",
+            },
+        )
+        assert create_res.status_code == 201
+        created = create_res.json()
+        assert created["created_by"] == "u_maker"
+        assert created["admin_ids"] == ["u_maker"]
+        assert created["is_admin"] is True
+        assert created["is_joined"] is True
+        assert created["members_count"] == 1
+
+        # Another user lists and joins the circle (is_admin=False for joiner)
+        current_caller["user"] = joiner
+        list_res = await ac.get("/api/community/circles")
+        assert list_res.status_code == 200
+        assert len(list_res.json()) == 1
+        assert list_res.json()[0]["is_admin"] is False
+        assert list_res.json()[0]["is_joined"] is False
+
+        join_res = await ac.post(f"/api/community/circles/{created['id']}/join")
+        assert join_res.status_code == 200
+        assert join_res.json()["is_joined"] is True
+        assert join_res.json()["members_count"] == 2
+
+        # Joiner cannot delete maker's circle
+        forbid_del = await ac.delete(f"/api/community/circles/{created['id']}")
+        assert forbid_del.status_code == 403
+
+        # Maker can delete their circle
+        current_caller["user"] = maker
+        del_res = await ac.delete(f"/api/community/circles/{created['id']}")
+        assert del_res.status_code == 204

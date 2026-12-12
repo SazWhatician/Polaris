@@ -11,6 +11,7 @@ from app.models.community import (
     ActivePresenceSummary,
     BookmarkResponse,
     Circle,
+    CircleCreateRequest,
     Comment,
     CommentCreateRequest,
     CommunityPost,
@@ -84,6 +85,24 @@ async def upsert_my_profile(
 @router.get("/circles", response_model=list[Circle])
 async def list_circles(user: CurrentUser, service: CommService) -> list[Circle]:
     return await service.list_circles(None if user.is_demo else user.uid)
+
+
+@router.post("/circles", response_model=Circle, status_code=status.HTTP_201_CREATED)
+async def create_circle(
+    body: CircleCreateRequest,
+    user: CurrentUser,
+    service: CommService,
+) -> Circle:
+    return await service.create_circle(user, body)
+
+
+@router.delete("/circles/{circle_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_circle(
+    circle_id: str,
+    user: CurrentUser,
+    service: CommService,
+) -> None:
+    await service.delete_circle(user, circle_id)
 
 
 @router.post("/circles/{circle_id}/join")
