@@ -479,8 +479,26 @@ export interface paths {
         /** List Circles */
         get: operations["list_circles_api_community_circles_get"];
         put?: never;
-        post?: never;
+        /** Create Circle */
+        post: operations["create_circle_api_community_circles_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/circles/{circle_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Circle */
+        delete: operations["delete_circle_api_community_circles__circle_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1652,12 +1670,29 @@ export interface components {
         };
         /** Circle */
         Circle: {
+            /** Admin Ids */
+            admin_ids?: string[];
             /** Campus */
             campus?: string | null;
+            /**
+             * Created By
+             * @default
+             */
+            created_by: string;
+            /**
+             * Created By Username
+             * @default
+             */
+            created_by_username: string;
             /** Description */
             description: string;
             /** Id */
             id: string;
+            /**
+             * Is Admin
+             * @default false
+             */
+            is_admin: boolean;
             /**
              * Is Joined
              * @default false
@@ -1677,6 +1712,17 @@ export interface components {
             posts_count: number;
             /** Slug */
             slug: string;
+        };
+        /** CircleCreateRequest */
+        CircleCreateRequest: {
+            /** Campus */
+            campus?: string | null;
+            /** Description */
+            description: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug?: string | null;
         };
         /** Comment */
         Comment: {
@@ -4279,6 +4325,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Circle"][];
+                };
+            };
+        };
+    };
+    create_circle_api_community_circles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CircleCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Circle"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_circle_api_community_circles__circle_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                circle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

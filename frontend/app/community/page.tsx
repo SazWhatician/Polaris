@@ -13,13 +13,17 @@ import {
   Loader2,
   LogIn,
   MessageSquare,
+  Plus,
+  ShieldCheck,
   Sparkles,
+  Trash2,
   Users,
 } from "lucide-react";
 
 import { CommunityProfileSetupModal } from "@/components/community/cloudflare-community-login";
 import { CoStudyBar } from "@/components/community/co-study-bar";
 import { CommunityOnboardingModal } from "@/components/community/community-onboarding-modal";
+import { CreateCircleDialog } from "@/components/community/create-circle-dialog";
 import { FriendsTab } from "@/components/community/friends-tab";
 import { PostsTab } from "@/components/community/posts-tab";
 import { TrendingTab } from "@/components/community/trending-tab";
@@ -41,10 +45,12 @@ export default function CommunityPage() {
     selectedCircleId,
     setSelectedCircleId,
     toggleCircleJoin,
+    removeCircle,
   } = useCommunityStore();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("posts");
   const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [createCircleOpen, setCreateCircleOpen] = useState(false);
 
   const isDemo = Boolean(user?.is_demo ?? user?.isDemo);
   const activeCircle = circles.find((c) => c.id === selectedCircleId);
@@ -231,9 +237,23 @@ export default function CommunityPage() {
 
                 {/* Academic Circles Filter */}
                 <div className="space-y-2.5 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800/80 dark:bg-zinc-950">
-                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
-                    <Compass className="h-3.5 w-3.5" />
-                    Circles
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                      <Compass className="h-3.5 w-3.5" />
+                      Circles
+                    </div>
+                    {!isDemo && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCreateCircleOpen(true)}
+                        className="h-6 rounded-full px-2 text-[10px] font-semibold"
+                      >
+                        <Plus className="mr-1 h-3 w-3" />
+                        New
+                      </Button>
+                    )}
                   </div>
 
                   <div className="space-y-1">
@@ -252,31 +272,64 @@ export default function CommunityPage() {
                       All Circles
                     </button>
 
-                    {circles.map((circle) => (
-                      <div key={circle.id} className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedCircleId(circle.id);
-                            setActiveTab("posts");
-                          }}
-                          className={`flex-1 truncate rounded-xl px-3 py-1.5 text-left text-xs font-medium transition-colors ${
-                            selectedCircleId === circle.id
-                              ? "bg-zinc-900 font-semibold text-white dark:bg-white dark:text-zinc-950"
-                              : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
-                          }`}
-                        >
-                          c/{circle.name}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void toggleCircleJoin(circle.id)}
-                          className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-semibold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                        >
-                          {circle.is_joined ? "Joined" : "Join"}
-                        </button>
+                    {circles.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-zinc-200 p-3 text-center text-[11px] text-zinc-500 dark:border-zinc-800">
+                        <p className="mb-2">No circles yet. Create one to start a study group!</p>
+                        {!isDemo && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setCreateCircleOpen(true)}
+                            className="h-7 rounded-full px-3 text-[11px] font-semibold"
+                          >
+                            <Plus className="mr-1 h-3 w-3" />
+                            Create Circle
+                          </Button>
+                        )}
                       </div>
-                    ))}
+                    ) : (
+                      circles.map((circle) => (
+                        <div key={circle.id} className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedCircleId(circle.id);
+                              setActiveTab("posts");
+                            }}
+                            className={`flex flex-1 items-center gap-1.5 truncate rounded-xl px-3 py-1.5 text-left text-xs font-medium transition-colors ${
+                              selectedCircleId === circle.id
+                                ? "bg-zinc-900 font-semibold text-white dark:bg-white dark:text-zinc-950"
+                                : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                            }`}
+                          >
+                            <span className="truncate">{circle.name}</span>
+                            {circle.is_admin && (
+                              <span title="Circle Admin">
+                                <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-500" />
+                              </span>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void toggleCircleJoin(circle.id)}
+                            className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-semibold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                          >
+                            {circle.is_joined ? "Joined" : "Join"}
+                          </button>
+                          {(circle.is_admin || user?.role === "admin") && (
+                            <button
+                              type="button"
+                              title="Delete circle"
+                              onClick={() => void removeCircle(circle.id)}
+                              className="shrink-0 rounded-lg p-1 text-zinc-400 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
 
@@ -330,6 +383,16 @@ export default function CommunityPage() {
 
       {/* Edit Profile Modal */}
       <CommunityOnboardingModal open={editProfileOpen} onOpenChange={setEditProfileOpen} />
+
+      {/* Create Circle Modal */}
+      <CreateCircleDialog
+        open={createCircleOpen}
+        onOpenChange={setCreateCircleOpen}
+        onCreated={(circle) => {
+          setSelectedCircleId(circle.id);
+          setActiveTab("posts");
+        }}
+      />
     </div>
   );
 }

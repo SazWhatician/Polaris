@@ -34,6 +34,7 @@ import { SyllabusResponse, listSyllabi } from "@/lib/api/syllabus";
 import { ArtifactKind, PostFlair, SortMode, useCommunityStore } from "@/lib/community-store";
 
 import { ArtifactAttachmentCard } from "./artifact-attachment-card";
+import { CreateCircleDialog } from "./create-circle-dialog";
 
 const FLAIRS: Array<"All" | PostFlair> = [
   "All",
@@ -112,6 +113,7 @@ export function PostsTab() {
 
   // Composer modal state
   const [composerOpen, setComposerOpen] = useState(false);
+  const [createCircleOpen, setCreateCircleOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [flair, setFlair] = useState<PostFlair>("Discussions");
@@ -145,7 +147,7 @@ export function PostsTab() {
   // Load user's Syllabi and Ready Documents when opening composer
   useEffect(() => {
     if (!composerOpen) return;
-    setCircleId(selectedCircleId || circles[0]?.id || "comm-global-cs");
+    setCircleId(selectedCircleId || circles[0]?.id || "");
     if (!authUser || isDemo) return;
 
     let cancelled = false;
@@ -178,7 +180,7 @@ export function PostsTab() {
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !body.trim()) return;
+    if (!circleId || !title.trim() || !body.trim()) return;
 
     let artifact_kind: ArtifactKind = "none";
     let artifact_source_id: string | null = null;
@@ -197,7 +199,7 @@ export function PostsTab() {
       .slice(0, 6);
 
     const created = await publishPost({
-      circle_id: circleId || circles[0]?.id || "comm-global-cs",
+      circle_id: circleId,
       title: title.trim(),
       body: body.trim(),
       flair,
@@ -656,17 +658,30 @@ export function PostsTab() {
                 <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                   Circle
                 </label>
-                <select
-                  value={circleId}
-                  onChange={(e) => setCircleId(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950"
-                >
-                  {circles.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                {circles.length === 0 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setCreateCircleOpen(true)}
+                    className="h-9 w-full rounded-lg text-xs font-semibold"
+                  >
+                    <Plus className="mr-1.5 h-3.5 w-3.5" />
+                    Create First Circle
+                  </Button>
+                ) : (
+                  <select
+                    value={circleId}
+                    onChange={(e) => setCircleId(e.target.value)}
+                    required
+                    className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950"
+                  >
+                    {circles.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div className="space-y-1">
@@ -765,7 +780,7 @@ export function PostsTab() {
               </Button>
               <Button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || !circleId}
                 className="rounded-full bg-zinc-900 px-5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950"
               >
                 {isSubmitting ? (
@@ -822,6 +837,12 @@ export function PostsTab() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <CreateCircleDialog
+        open={createCircleOpen}
+        onOpenChange={setCreateCircleOpen}
+        onCreated={(circle) => setCircleId(circle.id)}
+      />
     </div>
   );
 }

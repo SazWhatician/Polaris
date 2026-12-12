@@ -39,9 +39,19 @@ export interface Circle {
   name: string;
   description: string;
   campus: string | null;
+  created_by: string;
+  created_by_username: string;
+  admin_ids: string[];
   members_count: number;
   posts_count: number;
   is_joined: boolean;
+  is_admin: boolean;
+}
+
+export interface CircleCreatePayload {
+  name: string;
+  description: string;
+  campus?: string | null;
 }
 
 export interface SharedArtifactRef {
@@ -233,6 +243,19 @@ export async function upsertMyCommunityProfile(
 
 export async function listCircles(): Promise<Circle[]> {
   return api<Circle[]>("/api/community/circles");
+}
+
+export async function createCircle(payload: CircleCreatePayload): Promise<Circle> {
+  return api<Circle>("/api/community/circles", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteCircle(circleId: string): Promise<void> {
+  await api<void>(`/api/community/circles/${encodeURIComponent(circleId)}`, {
+    method: "DELETE",
+  });
 }
 
 export async function toggleJoinCircle(

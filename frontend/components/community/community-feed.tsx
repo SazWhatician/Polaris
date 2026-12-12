@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -10,6 +10,8 @@ import {
   Edit3,
   Flame,
   GraduationCap,
+  Plus,
+  ShieldCheck,
   Users,
 } from "lucide-react";
 
@@ -18,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { useCommunityStore } from "@/lib/community-store";
 
 import { CoStudyBar } from "./co-study-bar";
+import { CreateCircleDialog } from "./create-circle-dialog";
 import { PostsTab } from "./posts-tab";
 
 export interface CommunityFeedProps {
@@ -39,6 +42,8 @@ export function CommunityFeed({ onOpenIdentityModal, onOpenFriendsDrawer }: Comm
     toggleCircleJoin,
     fetchTrending,
   } = useCommunityStore();
+
+  const [createCircleOpen, setCreateCircleOpen] = useState(false);
 
   useEffect(() => {
     if (!authUser) return;
@@ -128,18 +133,30 @@ export function CommunityFeed({ onOpenIdentityModal, onOpenFriendsDrawer }: Comm
 
         {/* Circles List */}
         <div className="space-y-2.5 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800/80 dark:bg-zinc-950">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
               <Compass className="h-3.5 w-3.5" />
-              Academic Circles
+              Circles
             </h3>
-            <Link
-              href="/community"
-              className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
-            >
-              Full view
-              <ArrowUpRight className="h-3 w-3" />
-            </Link>
+            <div className="flex items-center gap-2">
+              {!authUser?.is_demo && (
+                <button
+                  type="button"
+                  onClick={() => setCreateCircleOpen(true)}
+                  className="inline-flex items-center gap-0.5 rounded-full border border-zinc-200 px-2 py-0.5 text-[10px] font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                >
+                  <Plus className="h-2.5 w-2.5" />
+                  New
+                </button>
+              )}
+              <Link
+                href="/community"
+                className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+              >
+                Full view
+                <ArrowUpRight className="h-3 w-3" />
+              </Link>
+            </div>
           </div>
 
           <div className="space-y-1">
@@ -155,30 +172,44 @@ export function CommunityFeed({ onOpenIdentityModal, onOpenFriendsDrawer }: Comm
               All Circles
             </button>
 
-            {circles.map((circle) => (
-              <div key={circle.id} className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setSelectedCircleId(circle.id)}
-                  className={`flex-1 truncate rounded-xl px-3 py-1.5 text-left text-xs font-medium transition-colors ${
-                    selectedCircleId === circle.id
-                      ? "bg-zinc-900 font-semibold text-white dark:bg-white dark:text-zinc-950"
-                      : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
-                  }`}
-                >
-                  c/{circle.name}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void toggleCircleJoin(circle.id)}
-                  className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-semibold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                >
-                  {circle.is_joined ? "Joined" : "Join"}
-                </button>
-              </div>
-            ))}
+            {circles.length === 0 ? (
+              <p className="px-2 py-2 text-[11px] text-zinc-500">
+                No circles yet. Create one to begin!
+              </p>
+            ) : (
+              circles.map((circle) => (
+                <div key={circle.id} className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCircleId(circle.id)}
+                    className={`flex flex-1 items-center gap-1.5 truncate rounded-xl px-3 py-1.5 text-left text-xs font-medium transition-colors ${
+                      selectedCircleId === circle.id
+                        ? "bg-zinc-900 font-semibold text-white dark:bg-white dark:text-zinc-950"
+                        : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                    }`}
+                  >
+                    <span className="truncate">{circle.name}</span>
+                    {circle.is_admin && (
+                      <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-500" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void toggleCircleJoin(circle.id)}
+                    className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-semibold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                  >
+                    {circle.is_joined ? "Joined" : "Join"}
+                  </button>
+                </div>
+              ))
+            )}
           </div>
         </div>
+        <CreateCircleDialog
+          open={createCircleOpen}
+          onOpenChange={setCreateCircleOpen}
+          onCreated={(circle) => setSelectedCircleId(circle.id)}
+        />
       </aside>
 
       {/* Center Column: Co-Study Room + Live Feed */}

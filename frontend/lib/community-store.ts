@@ -11,6 +11,7 @@ import {
   COLLEGES,
   COURSES,
   Circle,
+  CircleCreatePayload,
   Comment,
   CommunityPost,
   CommunityProfile,
@@ -29,7 +30,9 @@ import {
   VoteResponse,
   YEARS,
   addComment,
+  createCircle,
   createPost,
+  deleteCircle,
   deletePost,
   forkPostArtifact,
   getActivePresence,
@@ -59,6 +62,7 @@ export type {
   ArtifactKind,
   BookmarkResponse,
   Circle,
+  CircleCreatePayload,
   Comment,
   CommunityPost,
   CommunityProfile,
@@ -395,6 +399,60 @@ export function useCommunityStore() {
     },
     [saveCommunityUsername, user?.username],
   );
+
+  const addCircle = useCallback(async (payload: CircleCreatePayload): Promise<Circle | null> => {
+    setStoreState({ isSubmitting: true });
+    try {
+      const created = await createCircle(payload);
+      setStoreState((prev) => ({
+        ...prev,
+        circles: [created, ...prev.circles],
+        trending: prev.trending
+          ? { ...prev.trending, top_circles: [created, ...prev.trending.top_circles] }
+          : null,
+        profile: prev.profile
+          ? {
+              ...prev.profile,
+              joined_circle_ids: Array.from(
+                new Set([...prev.profile.joined_circle_ids, created.id]),
+              ),
+            }
+          : prev.profile,
+        isSubmitting: false,
+      }));
+      toast.success(`Circle "${created.name}" created — you are Admin.`);
+      return created;
+    } catch (err) {
+      setStoreState({ isSubmitting: false });
+      handleApiError(err, "Failed to create circle.");
+      return null;
+    }
+  }, []);
+
+  const removeCircle = useCallback(async (circleId: string): Promise<boolean> => {
+    const prevCircles = storeState.circles;
+    const prevSelected = storeState.selectedCircleId;
+    setStoreState((prev) => ({
+      ...prev,
+      circles: prev.circles.filter((c) => c.id !== circleId),
+      selectedCircleId: prev.selectedCircleId === circleId ? "" : prev.selectedCircleId,
+      trending: prev.trending
+        ? {
+            ...prev.trending,
+            top_circles: prev.trending.top_circles.filter((c) => c.id !== circleId),
+          }
+        : null,
+    }));
+    try {
+      await deleteCircle(circleId);
+      toast.success("Circle deleted.");
+      return true;
+    } catch (err) {
+      setStoreState({ circles: prevCircles, selectedCircleId: prevSelected });
+      handleApiError(err, "Could not delete circle.");
+      return false;
+    }
+  }, []);
 
   const toggleCircleJoin = useCallback(async (circleId: string) => {
     const prevCircles = storeState.circles;
@@ -800,6 +858,8 @@ export function useCommunityStore() {
     setSearchQuery,
     setBookmarkedOnly,
     saveProfile,
+    addCircle,
+    removeCircle,
     toggleCircleJoin,
     publishPost,
     removePost,
