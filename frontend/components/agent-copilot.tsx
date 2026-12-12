@@ -762,7 +762,10 @@ export function AgentCopilot() {
   };
 
   // Autonomous Multi-Step DOM Execution Engine
-  const executeAutonomousSequence = async (steps: DOMActionStep[]) => {
+  const executeAutonomousSequence = async (
+    steps: DOMActionStep[],
+    options?: { sourceQuery?: string; allowDashboardFallback?: boolean },
+  ) => {
     if (!steps.length) return;
 
     const getLivePathname = () =>
@@ -778,6 +781,25 @@ export function AgentCopilot() {
       await new Promise((r) => setTimeout(r, Math.max(220, 420 / speedMultiplier)));
       pageController.scan();
     };
+
+    const triggerDashboardRecovery = async (): Promise<boolean> => {
+      if (
+        options?.allowDashboardFallback === false ||
+        !options?.sourceQuery ||
+        getLivePathname() === "/dashboard" ||
+        stopExecutionRef.current
+      ) {
+        return false;
+      }
+      setActionStatus("Target missing on this page — returning to /dashboard to re-plan...");
+      virtualCursor.setBadge("FAILSAFE → /dashboard");
+      router.push("/dashboard" as Parameters<typeof router.push>[0]);
+      await waitForRouteSettle("/dashboard");
+      return true;
+    };
+
+    let recoveredToDashboard = false;
+    let stepFailed = false;
 
     setExecuting(true);
     setIsPaused(false);
@@ -851,12 +873,16 @@ export function AgentCopilot() {
 
           if (!result.success) {
             setActionStatus(result.message);
-          }
-
-          if (step.targetRoute && getLivePathname() !== step.targetRoute) {
-            if (!result.success) {
+            if (step.targetRoute && getLivePathname() !== step.targetRoute) {
               router.push(step.targetRoute as Parameters<typeof router.push>[0]);
+              await waitForRouteSettle(step.targetRoute);
+            } else if (await triggerDashboardRecovery()) {
+              recoveredToDashboard = true;
+              break;
+            } else {
+              stepFailed = true;
             }
+          } else if (step.targetRoute && getLivePathname() !== step.targetRoute) {
             await waitForRouteSettle(step.targetRoute);
           }
           await new Promise((r) => setTimeout(r, stepDelay));
@@ -871,6 +897,11 @@ export function AgentCopilot() {
           });
           if (!result.success) {
             setActionStatus(result.message);
+            if (await triggerDashboardRecovery()) {
+              recoveredToDashboard = true;
+              break;
+            }
+            stepFailed = true;
           }
           await new Promise((r) => setTimeout(r, stepDelay));
         }
@@ -883,23 +914,38 @@ export function AgentCopilot() {
       }
     }
 
-    if (!stopExecutionRef.current) {
-      setActionStatus("Sequence complete.");
-      toast.success("Autonomous action completed");
-      await new Promise((r) => setTimeout(r, 320));
-    }
-
     setExecuting(false);
     virtualCursor.hide();
     setCurrentStepIndex(null);
     setCurrentStepDesc(null);
     setTotalStepsCount(null);
+
+    if (recoveredToDashboard && options?.sourceQuery && !stopExecutionRef.current) {
+      toast.info("Returned to /dashboard to re-plan from full navigation.");
+      await handleRunTask(options.sourceQuery, { allowDashboardFallback: false });
+      return;
+    }
+
+    if (!stopExecutionRef.current) {
+      if (stepFailed) {
+        toast.warning("Could not locate one or more UI targets on this page.");
+      } else {
+        setActionStatus("Sequence complete.");
+        toast.success("Autonomous action completed");
+      }
+      await new Promise((r) => setTimeout(r, 320));
+    }
   };
 
   // Pure LLM Agent Planner & Runner
-  const handleRunTask = async (taskText: string) => {
+  const handleRunTask = async (
+    taskText: string,
+    runOptions?: { allowDashboardFallback?: boolean },
+  ) => {
     const query = taskText.trim();
     if (!query) return;
+    const allowDashboardFallback = runOptions?.allowDashboardFallback ?? true;
+    const liveRoute = typeof window !== "undefined" ? window.location.pathname : pathname;
 
     const currentStoredTodos = getStoredTodos();
     const liveNodes = pageController.scan();
@@ -912,7 +958,11 @@ export function AgentCopilot() {
     setCurrentStepDesc(null);
     setTotalStepsCount(null);
     stopExecutionRef.current = false;
-    setActionStatus("Resolving DOM topology & semantic graph...");
+    setActionStatus(
+      allowDashboardFallback
+        ? "Resolving DOM topology & semantic graph..."
+        : "Re-planning from /dashboard DOM topology...",
+    );
 
     try {
       const token = getStoredToken();
@@ -926,7 +976,7 @@ export function AgentCopilot() {
           },
           body: JSON.stringify({
             prompt: query,
-            current_page: pathname,
+            current_page: liveRoute,
             dom_summary: pageController.getDomPromptContext(),
             dom_targets: liveNodes.map((n) => n.dataAgentTarget).filter(Boolean),
             existing_todos: currentStoredTodos.map((t) => ({
@@ -973,7 +1023,10 @@ export function AgentCopilot() {
       setAiPlanSummary(data.text || null);
 
       if (data.steps && data.steps.length > 0) {
-        await executeAutonomousSequence(data.steps);
+        await executeAutonomousSequence(data.steps, {
+          sourceQuery: query,
+          allowDashboardFallback,
+        });
       } else {
         setActionStatus("State synchronized.");
       }
@@ -1345,7 +1398,10 @@ export function AgentCopilot() {
         }
 
         if (fallbackSteps.length > 0) {
-          await executeAutonomousSequence(fallbackSteps);
+          await executeAutonomousSequence(fallbackSteps, {
+            sourceQuery: query,
+            allowDashboardFallback,
+          });
         }
       }
     }

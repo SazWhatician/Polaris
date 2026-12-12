@@ -613,7 +613,7 @@ System agent-target selectors across Polaris:
   Study Tasks Drawer:
     todo-search-input, todo-add-toggle, todo-title-input, todo-save-btn
 
-Note: /graph and /user do not live directly in the center top bar; use actionType "navigate" with targetRoute "/graph" or "/user" directly.
+Note: /graph and /user do not live directly in the center top bar; use actionType "navigate" with targetRoute "/graph" or "/user" directly. Also /community uses a standalone header without nav-menu-btn or account-btn, so when active_page is "/community" and the user wants another page (e.g. /user, /dashboard, /chat), emit actionType "navigate" with targetRoute directly.
 
 ═══════════════════════════════════════════
  STUDENT COMMAND
