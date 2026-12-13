@@ -5,6 +5,7 @@ import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { CheckCircle2, Smartphone } from "lucide-react";
+import { SectionReveal } from "./reveal";
 
 export function CascadeHandScrollSection() {
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -43,7 +44,7 @@ export function CascadeHandScrollSection() {
           end: "+=220%",
           pin: true,
           pinSpacing: true,
-          scrub: 0.3,
+          scrub: 1,
           anticipatePin: 1,
           onUpdate: (self) => {
             // Trigger wall impact pulse when reaching bottom
@@ -76,24 +77,24 @@ export function CascadeHandScrollSection() {
         );
       }
 
-      // 2. Hand STRICTLY VERTICAL descent down the cascade (NO ROTATION)
+      // 2. Grounded hand ascent into resting dock alignment (viewport-relative, zero floating cut)
       tl.fromTo(
         handEl,
         {
-          y: -100,
-          scale: 1.02,
+          yPercent: 10,
+          scale: 1.03,
           rotation: 0,
           rotationZ: 0,
           rotationX: 0,
           force3D: true,
         },
         {
-          y: 420,
-          scale: 0.96,
+          yPercent: 0,
+          scale: 0.98,
           rotation: 0,
           rotationZ: 0,
           rotationX: 0,
-          ease: "power1.inOut",
+          ease: "power2.out",
           force3D: true,
         },
         0,
@@ -128,9 +129,13 @@ export function CascadeHandScrollSection() {
       data-testid="cascade-hand-scroll-section"
       className="relative z-10 flex h-screen min-h-screen w-full select-none flex-col items-center justify-between overflow-hidden bg-black text-white"
     >
-      {/* Top Dissolve Gradient seamlessly blending with Hero 3D scene above */}
+      {/* Top & bottom obsidian dissolves blending smoothly with adjacent sections */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-16 bg-gradient-to-b from-black via-black/70 to-transparent sm:h-24"
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-28 bg-gradient-to-b from-black via-black/75 to-transparent sm:h-40"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-t from-black via-black/80 to-transparent sm:h-40"
         aria-hidden="true"
       />
 
@@ -159,7 +164,10 @@ export function CascadeHandScrollSection() {
       </div>
 
       {/* 2. Top Header Text */}
-      <div className="pointer-events-none relative z-20 max-w-3xl space-y-2.5 px-4 pt-16 text-center sm:pt-20">
+      <SectionReveal
+        y={18}
+        className="pointer-events-none relative z-30 max-w-3xl space-y-2.5 px-4 pt-16 text-center sm:pt-20"
+      >
         <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur-xl">
           <Smartphone className="h-3.5 w-3.5 text-white/75" />
           <span>Multi-device workspace</span>
@@ -168,24 +176,31 @@ export function CascadeHandScrollSection() {
         <h2 className="text-2xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
           Study across every screen
         </h2>
-      </div>
+      </SectionReveal>
 
-      {/* 3. Hand + Video Composite: LAYER 1 (Video) is BEHIND, LAYER 2 (ActualHand.png) is ON TOP */}
-      <div className="pointer-events-none relative z-30 my-auto flex w-full max-w-4xl flex-1 items-center justify-center">
+      {/* 3. Hand + Video Composite: Grounded at bottom dock, viewport-fitted across every screen */}
+      <div className="pointer-events-none relative z-20 flex w-full max-w-4xl flex-1 items-end justify-center overflow-hidden">
         <div
           ref={handContainerRef}
-          className="relative flex items-center justify-center will-change-transform"
+          className="relative flex items-end justify-center will-change-transform"
         >
-          {/* Hand Container Frame (1024x1536 aspect ratio) */}
-          <div className="relative aspect-[1024/1536] w-[320px] drop-shadow-[0_35px_70px_rgba(0,0,0,0.95)] sm:w-[420px] md:w-[480px]">
-            {/* LAYER 1 (FIRST LAYER - UNDERNEATH): Video playing precisely within the screen bezel */}
+          {/* Ambient depth shadow behind phone so composite sits naturally inside the stage */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-10 bottom-0 top-6 -z-10 bg-[radial-gradient(ellipse_at_50%_45%,rgba(0,0,0,0.85)_0%,transparent_72%)]"
+          />
+
+          {/* Viewport-locked container (1024x1536 = 2:3 aspect ratio) */}
+          <div className="relative aspect-[1024/1536] w-[min(74vw,43dvh)] max-w-[460px] drop-shadow-[0_30px_60px_rgba(0,0,0,0.95)] [mask-image:linear-gradient(to_bottom,black_0%,black_84%,transparent_100%)] sm:w-[min(56vw,47dvh)] md:w-[min(42vw,50dvh)] lg:w-[min(34vw,52dvh)]">
+            {/* LAYER 1 (UNDERNEATH): Video aligned inside bezel with proportional corner radius */}
             <div
-              className="absolute z-0 overflow-hidden rounded-[20px] bg-black shadow-inner sm:rounded-[28px] md:rounded-[32px]"
+              className="absolute z-0 overflow-hidden bg-black shadow-inner"
               style={{
                 top: "2.73%",
                 left: "27.15%",
                 width: "34.67%",
                 height: "49.61%",
+                borderRadius: "15% / 7.2%",
               }}
             >
               <video
@@ -208,7 +223,7 @@ export function CascadeHandScrollSection() {
               alt="3D Hand Scroll"
               fill
               priority
-              sizes="(max-width: 768px) 320px, (max-width: 1024px) 420px, 480px"
+              sizes="(max-width: 640px) 74vw, (max-width: 1024px) 56vw, 460px"
               className="pointer-events-none relative z-10 object-contain"
             />
           </div>
@@ -216,7 +231,7 @@ export function CascadeHandScrollSection() {
       </div>
 
       {/* 4. Bottom Solid Wall Indicator & Dock Settle Bar */}
-      <div className="pointer-events-none relative z-20 flex w-full max-w-5xl flex-col items-center gap-3 px-6 pb-8">
+      <div className="pointer-events-none relative z-30 flex w-full max-w-5xl flex-col items-center gap-3 px-6 pb-8">
         {/* Wall Hit Impact Flare */}
         <div
           ref={wallGlowRef}
