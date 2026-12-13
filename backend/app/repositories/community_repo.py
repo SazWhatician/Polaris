@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -15,6 +16,7 @@ from google.cloud.firestore import Increment, Query, transactional
 from app.core.config import get_settings
 from app.core.firebase import get_firestore
 from app.core.logging import get_logger
+from app.core.supabase import get_supabase_client
 from app.models.community import (
     BookmarkResponse,
     Circle,
@@ -27,20 +29,23 @@ from app.models.community import (
 
 log = get_logger(__name__)
 
-# Bounded in-memory caches to keep Firestore free-tier reads low
-_profile_cache: TTLCache[str, dict[str, Any]] = TTLCache(maxsize=512, ttl=600)
-_circles_cache: TTLCache[str, list[dict[str, Any]]] = TTLCache(maxsize=4, ttl=300)
+# Short count cache (non-authoritative telemetry only)
 _stats_cache: TTLCache[str, dict[str, Any]] = TTLCache(maxsize=2, ttl=120)
-_mem_fallback_posts: TTLCache[str, dict[str, Any]] = TTLCache(maxsize=256, ttl=1800)
 
-# Auxiliary bounded fallback stores for local/dev mode when Firestore credentials are absent
-_mem_fallback_comments: TTLCache[str, list[dict[str, Any]]] = TTLCache(maxsize=256, ttl=1800)
-_mem_fallback_votes: TTLCache[str, int] = TTLCache(maxsize=2048, ttl=1800)
-_mem_fallback_bookmarks: TTLCache[str, set[str]] = TTLCache(maxsize=512, ttl=1800)
-_mem_fallback_friendships: TTLCache[str, dict[str, Any]] = TTLCache(maxsize=512, ttl=1800)
-_mem_fallback_reports: TTLCache[str, dict[str, Any]] = TTLCache(maxsize=256, ttl=1800)
-_profiles_disk_loaded: bool = False
-_circles_disk_loaded: bool = False
+# Authoritative in-memory stores (never expire mid-process; persisted to disk & Supabase Storage)
+_store_circles: list[dict[str, Any]] = []
+_store_profiles: dict[str, dict[str, Any]] = {}
+_store_posts: dict[str, dict[str, Any]] = {}
+_store_comments: dict[str, list[dict[str, Any]]] = {}
+_store_votes: dict[str, int] = {}
+_store_bookmarks: dict[str, list[str]] = {}
+_store_friendships: dict[str, dict[str, Any]] = {}
+_store_reports: dict[str, dict[str, Any]] = {}
+
+_loaded_domains: set[str] = set()
+_domain_locks: dict[str, threading.RLock] = {}
+_locks_guard = threading.Lock()
+
 _LEGACY_CIRCLE_IDS: set[str] = {
     "comm-global-cs",
     "comm-stanford-ai",
@@ -49,13 +54,28 @@ _LEGACY_CIRCLE_IDS: set[str] = {
     "comm-iit-algorithms",
 }
 
+DEFAULT_CIRCLES: list[Circle] = []
 
-def _storage_file_path(filename: str) -> Path | None:
+
+def _get_lock(domain: str) -> threading.RLock:
+    with _locks_guard:
+        lock = _domain_locks.get(domain)
+        if lock is None:
+            lock = threading.RLock()
+            _domain_locks[domain] = lock
+        return lock
+
+
+def _is_persistence_enabled() -> bool:
     if os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
+    return get_settings().app_env != "test"
+
+
+def _disk_path(domain: str) -> Path | None:
+    if not _is_persistence_enabled():
         return None
     settings = get_settings()
-    if settings.app_env == "test":
-        return None
     base = (
         Path(settings.storage_dir)
         if settings.storage_dir
@@ -63,90 +83,159 @@ def _storage_file_path(filename: str) -> Path | None:
     )
     try:
         base.mkdir(parents=True, exist_ok=True)
-        return base / filename
+        return base / f"_community_{domain}.json"
     except OSError:
         return None
 
 
-def _profiles_disk_path() -> Path | None:
-    return _storage_file_path("_community_profiles.json")
-
-
-def _circles_disk_path() -> Path | None:
-    return _storage_file_path("_community_circles.json")
-
-
-def _ensure_circles_disk_loaded() -> None:
-    global _circles_disk_loaded
-    if _circles_disk_loaded:
-        return
-    _circles_disk_loaded = True
-    path = _circles_disk_path()
-    if path is None or not path.is_file():
-        return
+def _supabase_bucket() -> Any:
+    if not _is_persistence_enabled():
+        return None
+    sb = get_supabase_client()
+    if sb is None:
+        return None
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(raw, list):
-            cleaned = [
-                item
-                for item in raw
-                if isinstance(item, dict) and str(item.get("id") or "") not in _LEGACY_CIRCLE_IDS
-            ]
-            if "all" not in _circles_cache:
-                _circles_cache["all"] = cleaned
-    except Exception as exc:
-        log.warning("community_repo.circles_disk_load_failed", error=str(exc))
+        settings = get_settings()
+        return sb.storage.from_(settings.supabase_storage_bucket)
+    except Exception:
+        return None
 
 
-def _persist_circles_to_disk(circles_list: list[dict[str, Any]]) -> None:
-    path = _circles_disk_path()
-    if path is None:
+def _read_domain_snapshot_sync(domain: str) -> Any | None:
+    bucket = _supabase_bucket()
+    if bucket is not None:
+        try:
+            raw_bytes = bucket.download(f"_community/{domain}.json")
+            if isinstance(raw_bytes, (bytes, bytearray)) and raw_bytes:
+                return json.loads(raw_bytes.decode("utf-8"))
+        except Exception:
+            # Normal before first write or if local file holds the initial state
+            pass
+
+    path = _disk_path(domain)
+    if path is not None and path.is_file():
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            log.warning("community_repo.disk_load_failed", domain=domain, error=str(exc))
+    return None
+
+
+def _write_domain_snapshot_sync(domain: str, payload: Any) -> None:
+    if not _is_persistence_enabled():
         return
-    try:
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(circles_list), encoding="utf-8")
-        tmp.replace(path)
-    except Exception as exc:
-        log.warning("community_repo.circles_disk_save_failed", error=str(exc))
+    serialized = json.dumps(payload)
+
+    path = _disk_path(domain)
+    if path is not None:
+        try:
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(serialized, encoding="utf-8")
+            tmp.replace(path)
+        except Exception as exc:
+            log.warning("community_repo.disk_save_failed", domain=domain, error=str(exc))
+
+    bucket = _supabase_bucket()
+    if bucket is not None:
+        try:
+            bucket.upload(
+                f"_community/{domain}.json",
+                serialized.encode("utf-8"),
+                file_options={"content-type": "application/json", "upsert": "true"},
+            )
+        except Exception as exc:
+            log.warning("community_repo.supabase_save_failed", domain=domain, error=str(exc))
 
 
-def _ensure_profiles_disk_loaded() -> None:
-    global _profiles_disk_loaded
-    if _profiles_disk_loaded:
+def _apply_loaded_domain(domain: str, raw: Any) -> None:
+    if domain == "circles" and isinstance(raw, list):
+        cleaned = [
+            item
+            for item in raw
+            if isinstance(item, dict)
+            and (str(item.get("id") or "") not in _LEGACY_CIRCLE_IDS or bool(item.get("created_by")))
+        ]
+        _store_circles[:] = cleaned
+    elif domain == "profiles" and isinstance(raw, dict):
+        for uid, payload in raw.items():
+            if isinstance(payload, dict):
+                _store_profiles[str(uid)] = payload
+    elif domain == "posts" and isinstance(raw, dict):
+        for pid, payload in raw.items():
+            if isinstance(payload, dict):
+                _store_posts[str(pid)] = payload
+    elif domain == "comments" and isinstance(raw, dict):
+        for pid, items in raw.items():
+            if isinstance(items, list):
+                _store_comments[str(pid)] = [c for c in items if isinstance(c, dict)]
+    elif domain == "votes" and isinstance(raw, dict):
+        for key, val in raw.items():
+            if isinstance(val, int) and val in (-1, 1):
+                _store_votes[str(key)] = val
+    elif domain == "bookmarks" and isinstance(raw, dict):
+        for uid, pids in raw.items():
+            if isinstance(pids, list):
+                _store_bookmarks[str(uid)] = [str(p) for p in pids]
+    elif domain == "friendships" and isinstance(raw, dict):
+        for pair_id, payload in raw.items():
+            if isinstance(payload, dict):
+                _store_friendships[str(pair_id)] = payload
+    elif domain == "reports" and isinstance(raw, dict):
+        for rep_id, payload in raw.items():
+            if isinstance(payload, dict):
+                _store_reports[str(rep_id)] = payload
+
+
+def _ensure_loaded_sync(domain: str) -> None:
+    if not _is_persistence_enabled() or domain in _loaded_domains:
         return
-    _profiles_disk_loaded = True
-    path = _profiles_disk_path()
-    if path is None or not path.is_file():
+    lock = _get_lock(domain)
+    with lock:
+        if domain in _loaded_domains:
+            return
+        raw = _read_domain_snapshot_sync(domain)
+        if raw is not None:
+            _apply_loaded_domain(domain, raw)
+        _loaded_domains.add(domain)
+
+
+async def _ensure_loaded(domain: str) -> None:
+    if not _is_persistence_enabled() or domain in _loaded_domains:
         return
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(raw, dict):
-            for uid, payload in raw.items():
-                if uid not in _profile_cache and isinstance(payload, dict):
-                    _profile_cache[uid] = payload
-    except Exception as exc:
-        log.warning("community_repo.profiles_disk_load_failed", error=str(exc))
+    await asyncio.to_thread(_ensure_loaded_sync, domain)
 
 
-def _persist_profile_to_disk(user_id: str, payload: dict[str, Any]) -> None:
-    path = _profiles_disk_path()
-    if path is None:
+def _snapshot_for_domain(domain: str) -> Any:
+    if domain == "circles":
+        return list(_store_circles)
+    if domain == "profiles":
+        return dict(_store_profiles)
+    if domain == "posts":
+        return dict(_store_posts)
+    if domain == "comments":
+        return {k: list(v) for k, v in _store_comments.items()}
+    if domain == "votes":
+        return dict(_store_votes)
+    if domain == "bookmarks":
+        return {k: list(v) for k, v in _store_bookmarks.items()}
+    if domain == "friendships":
+        return dict(_store_friendships)
+    if domain == "reports":
+        return dict(_store_reports)
+    return {}
+
+
+async def _persist_domain(domain: str) -> None:
+    if not _is_persistence_enabled():
         return
-    try:
-        existing: dict[str, Any] = {}
-        if path.is_file():
-            loaded = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                existing = loaded
-        existing[user_id] = payload
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(existing), encoding="utf-8")
-        tmp.replace(path)
-    except Exception as exc:
-        log.warning("community_repo.profiles_disk_save_failed", error=str(exc))
 
+    def _save() -> None:
+        lock = _get_lock(domain)
+        with lock:
+            _loaded_domains.add(domain)
+            _write_domain_snapshot_sync(domain, _snapshot_for_domain(domain))
 
-DEFAULT_CIRCLES: list[Circle] = []
+    await asyncio.to_thread(_save)
 
 
 def _extract_agg_count(agg_res: Any) -> int:
@@ -170,15 +259,16 @@ def _vote_doc_id(post_id: str, user_id: str) -> str:
 
 
 def clear_community_caches() -> None:
-    _profile_cache.clear()
-    _circles_cache.clear()
     _stats_cache.clear()
-    _mem_fallback_posts.clear()
-    _mem_fallback_comments.clear()
-    _mem_fallback_votes.clear()
-    _mem_fallback_bookmarks.clear()
-    _mem_fallback_friendships.clear()
-    _mem_fallback_reports.clear()
+    _store_circles.clear()
+    _store_profiles.clear()
+    _store_posts.clear()
+    _store_comments.clear()
+    _store_votes.clear()
+    _store_bookmarks.clear()
+    _store_friendships.clear()
+    _store_reports.clear()
+    _loaded_domains.clear()
 
 
 class CommunityRepository:
@@ -210,23 +300,19 @@ class CommunityRepository:
         return docs
 
     async def ensure_default_circles(self) -> list[Circle]:
-        _ensure_circles_disk_loaded()
-        cached = _circles_cache.get("all")
-        if cached is not None:
-            return [Circle.model_validate(d) for d in cached]
+        await _ensure_loaded("circles")
 
         db = self._client()
         if db is not None:
             try:
                 raw_list = await asyncio.to_thread(self._ensure_circles_sync, db)
-                _circles_cache["all"] = raw_list
-                await asyncio.to_thread(_persist_circles_to_disk, raw_list)
+                _store_circles[:] = raw_list
+                await _persist_domain("circles")
                 return [Circle.model_validate(d) for d in raw_list]
             except Exception as exc:
                 log.warning("community_repo.ensure_circles_fallback", error=str(exc))
 
-        _circles_cache["all"] = []
-        return []
+        return [Circle.model_validate(d) for d in _store_circles]
 
     def _create_circle_sync(
         self, db: FirestoreClient, payload: dict[str, Any], creator_id: str, circle_id: str
@@ -263,8 +349,8 @@ class CommunityRepository:
             }
             for c in existing
         ]
-        _circles_cache["all"] = updated_list
-        await asyncio.to_thread(_persist_circles_to_disk, updated_list)
+        _store_circles[:] = updated_list
+        await _persist_domain("circles")
 
         profile = await self.get_profile(circle.created_by)
         if profile is not None and circle.id not in profile.joined_circle_ids:
@@ -298,8 +384,8 @@ class CommunityRepository:
             for c in existing
             if c.id != circle_id
         ]
-        _circles_cache["all"] = remaining
-        await asyncio.to_thread(_persist_circles_to_disk, remaining)
+        _store_circles[:] = remaining
+        await _persist_domain("circles")
         return True
 
     def _toggle_join_circle_sync(
@@ -343,7 +429,8 @@ class CommunityRepository:
             elif not join and circle_id in joined_ids:
                 joined_ids.remove(circle_id)
             updated_profile = profile.model_copy(update={"joined_circle_ids": joined_ids})
-            _profile_cache[user_id] = updated_profile.model_dump(mode="json")
+            _store_profiles[user_id] = updated_profile.model_dump(mode="json")
+            await _persist_domain("profiles")
 
         new_count = max(0, target.members_count + (1 if join else -1))
         db = self._client()
@@ -359,8 +446,12 @@ class CommunityRepository:
         for c in circles:
             if c.id == circle_id:
                 c = c.model_copy(update={"members_count": new_count})
-            updated_circles.append(c.model_dump(mode="json"))
-        _circles_cache["all"] = updated_circles
+            raw_c = c.model_dump(mode="json")
+            raw_c.pop("is_joined", None)
+            raw_c.pop("is_admin", None)
+            updated_circles.append(raw_c)
+        _store_circles[:] = updated_circles
+        await _persist_domain("circles")
         return join, new_count
 
     # ------- Profiles -------
@@ -369,9 +460,11 @@ class CommunityRepository:
         db.collection("community_profiles").document(data["user_id"]).set(data, merge=True)
 
     async def upsert_profile(self, profile: CommunityProfile) -> CommunityProfile:
+        await _ensure_loaded("profiles")
         payload = profile.model_dump(mode="json")
-        _profile_cache[profile.user_id] = payload
-        await asyncio.to_thread(_persist_profile_to_disk, profile.user_id, payload)
+        _store_profiles[profile.user_id] = payload
+        await _persist_domain("profiles")
+
         db = self._client()
         if db is not None:
             try:
@@ -386,8 +479,8 @@ class CommunityRepository:
         return snap.to_dict() if snap.exists else None
 
     async def get_profile(self, user_id: str) -> CommunityProfile | None:
-        _ensure_profiles_disk_loaded()
-        cached = _profile_cache.get(user_id)
+        await _ensure_loaded("profiles")
+        cached = _store_profiles.get(user_id)
         if cached is not None:
             return CommunityProfile.model_validate(cached)
         db = self._client()
@@ -395,8 +488,8 @@ class CommunityRepository:
             try:
                 data = await asyncio.to_thread(self._get_profile_sync, db, user_id)
                 if data is not None:
-                    _profile_cache[user_id] = data
-                    await asyncio.to_thread(_persist_profile_to_disk, user_id, data)
+                    _store_profiles[user_id] = data
+                    await _persist_domain("profiles")
                     return CommunityProfile.model_validate(data)
             except Exception as exc:
                 log.warning("community_repo.get_profile_fallback", error=str(exc))
@@ -411,9 +504,9 @@ class CommunityRepository:
         return docs[0].to_dict() if docs and docs[0].exists else None
 
     async def get_profile_by_username(self, username: str) -> CommunityProfile | None:
-        _ensure_profiles_disk_loaded()
+        await _ensure_loaded("profiles")
         clean = username.strip().lstrip("@").lower()
-        for cached in list(_profile_cache.values()):
+        for cached in list(_store_profiles.values()):
             if str(cached.get("username") or "").lower() == clean:
                 return CommunityProfile.model_validate(cached)
         db = self._client()
@@ -421,7 +514,8 @@ class CommunityRepository:
             try:
                 data = await asyncio.to_thread(self._get_profile_by_username_sync, db, clean)
                 if data is not None:
-                    _profile_cache[str(data["user_id"])] = data
+                    _store_profiles[str(data["user_id"])] = data
+                    await _persist_domain("profiles")
                     return CommunityProfile.model_validate(data)
             except Exception as exc:
                 log.warning("community_repo.get_by_username_fallback", error=str(exc))
@@ -441,7 +535,7 @@ class CommunityRepository:
         college: str | None = None,
         limit: int = 30,
     ) -> list[CommunityProfile]:
-        _ensure_profiles_disk_loaded()
+        await _ensure_loaded("profiles")
         raw_items: list[dict[str, Any]] = []
         db = self._client()
         if db is not None:
@@ -449,12 +543,13 @@ class CommunityRepository:
                 raw_items = await asyncio.to_thread(self._list_profiles_sync, db)
                 for item in raw_items:
                     if item.get("user_id"):
-                        _profile_cache[str(item["user_id"])] = item
+                        _store_profiles[str(item["user_id"])] = item
+                await _persist_domain("profiles")
             except Exception as exc:
                 log.warning("community_repo.list_profiles_fallback", error=str(exc))
-                raw_items = list(_profile_cache.values())
+                raw_items = list(_store_profiles.values())
         else:
-            raw_items = list(_profile_cache.values())
+            raw_items = list(_store_profiles.values())
 
         profiles = [CommunityProfile.model_validate(item) for item in raw_items]
         q = (query or "").strip().lower()
@@ -487,15 +582,29 @@ class CommunityRepository:
             pass
 
     async def create_post(self, post: CommunityPost) -> CommunityPost:
+        await _ensure_loaded("posts")
+        await _ensure_loaded("circles")
         data = _serialize_post_doc(post)
-        _mem_fallback_posts[post.id] = data
+        _store_posts[post.id] = data
+
+        # Update matching circle posts_count in durable circle store
+        circle_updated = False
+        for c in _store_circles:
+            if c.get("id") == post.circle_id:
+                c["posts_count"] = int(c.get("posts_count") or 0) + 1
+                circle_updated = True
+                break
+
+        await _persist_domain("posts")
+        if circle_updated:
+            await _persist_domain("circles")
+
         db = self._client()
         if db is not None:
             try:
                 await asyncio.to_thread(self._create_post_sync, db, data)
             except Exception as exc:
                 log.warning("community_repo.create_post_fallback", error=str(exc))
-        _circles_cache.clear()
         _stats_cache.clear()
         return post
 
@@ -503,7 +612,7 @@ class CommunityRepository:
         query = (
             db.collection("community_posts")
             .order_by("created_at", direction=Query.DESCENDING)
-            .limit(60)
+            .limit(100)
         )
         return [d.to_dict() or {} for d in query.stream() if d.exists]
 
@@ -543,6 +652,10 @@ class CommunityRepository:
         user_id: str | None = None,
         limit: int = 50,
     ) -> list[CommunityPost]:
+        await _ensure_loaded("posts")
+        await _ensure_loaded("votes")
+        await _ensure_loaded("bookmarks")
+
         raw_docs: list[dict[str, Any]] = []
         db = self._client()
         if db is not None:
@@ -550,14 +663,16 @@ class CommunityRepository:
                 raw_docs = await asyncio.to_thread(self._list_posts_sync, db)
                 for d in raw_docs:
                     if d.get("id"):
-                        _mem_fallback_posts[str(d["id"])] = d
+                        _store_posts[str(d["id"])] = d
+                await _persist_domain("posts")
             except Exception as exc:
                 log.warning("community_repo.list_posts_fallback", error=str(exc))
-                raw_docs = list(_mem_fallback_posts.values())
+                raw_docs = list(_store_posts.values())
         else:
-            raw_docs = list(_mem_fallback_posts.values())
+            raw_docs = list(_store_posts.values())
 
         posts = [CommunityPost.model_validate(d) for d in raw_docs if not d.get("is_deleted")]
+        posts.sort(key=lambda p: p.created_at, reverse=True)
         if circle_id:
             posts = [p for p in posts if p.circle_id == circle_id]
         if flair and flair != "All":
@@ -578,18 +693,18 @@ class CommunityRepository:
                     )
                 except Exception:
                     votes_map = {
-                        pid: _mem_fallback_votes[_vote_doc_id(pid, active_uid)]
+                        pid: _store_votes[_vote_doc_id(pid, active_uid)]
                         for pid in post_ids
-                        if _vote_doc_id(pid, active_uid) in _mem_fallback_votes
+                        if _vote_doc_id(pid, active_uid) in _store_votes
                     }
-                    bookmarks_set = set(_mem_fallback_bookmarks.get(active_uid, set()))
+                    bookmarks_set = set(_store_bookmarks.get(active_uid, []))
             else:
                 votes_map = {
-                    pid: _mem_fallback_votes[_vote_doc_id(pid, active_uid)]
+                    pid: _store_votes[_vote_doc_id(pid, active_uid)]
                     for pid in post_ids
-                    if _vote_doc_id(pid, active_uid) in _mem_fallback_votes
+                    if _vote_doc_id(pid, active_uid) in _store_votes
                 }
-                bookmarks_set = set(_mem_fallback_bookmarks.get(active_uid, set()))
+                bookmarks_set = set(_store_bookmarks.get(active_uid, []))
 
         hydrated: list[CommunityPost] = []
         for p in posts:
@@ -612,17 +727,21 @@ class CommunityRepository:
         return snap.to_dict() if snap.exists else None
 
     async def get_post(self, post_id: str, user_id: str | None = None) -> CommunityPost | None:
+        await _ensure_loaded("posts")
+        await _ensure_loaded("votes")
+        await _ensure_loaded("bookmarks")
+
         data: dict[str, Any] | None = None
         db = self._client()
         if db is not None:
             try:
                 data = await asyncio.to_thread(self._get_post_sync, db, post_id)
                 if data is not None:
-                    _mem_fallback_posts[post_id] = data
+                    _store_posts[post_id] = data
             except Exception as exc:
                 log.warning("community_repo.get_post_fallback", error=str(exc))
         if data is None:
-            data = _mem_fallback_posts.get(post_id)
+            data = _store_posts.get(post_id)
         if data is None or data.get("is_deleted"):
             return None
         post = CommunityPost.model_validate(data)
@@ -642,8 +761,8 @@ class CommunityRepository:
                 except Exception:
                     pass
             else:
-                uv = _mem_fallback_votes.get(_vote_doc_id(post_id, user_id), 0)
-                bm = post_id in _mem_fallback_bookmarks.get(user_id, set())
+                uv = _store_votes.get(_vote_doc_id(post_id, user_id), 0)
+                bm = post_id in set(_store_bookmarks.get(user_id, []))
                 post = post.model_copy(
                     update={
                         "user_vote": uv if uv in (-1, 0, 1) else 0,
@@ -661,12 +780,13 @@ class CommunityRepository:
         return True
 
     async def soft_delete_post(self, post_id: str) -> bool:
+        await _ensure_loaded("posts")
         deleted = False
-        cached = _mem_fallback_posts.get(post_id)
+        cached = _store_posts.get(post_id)
         if cached is not None and not cached.get("is_deleted"):
             updated = dict(cached)
             updated["is_deleted"] = True
-            _mem_fallback_posts[post_id] = updated
+            _store_posts[post_id] = updated
             deleted = True
 
         db = self._client()
@@ -677,6 +797,9 @@ class CommunityRepository:
                 )
             except Exception as exc:
                 log.warning("community_repo.soft_delete_fallback", error=str(exc))
+
+        if deleted:
+            await _persist_domain("posts")
         _stats_cache.clear()
         return deleted
 
@@ -733,45 +856,60 @@ class CommunityRepository:
     async def set_vote(
         self, post_id: str, user_id: str, new_value: Literal[-1, 0, 1]
     ) -> VoteResponse | None:
+        await _ensure_loaded("posts")
+        await _ensure_loaded("votes")
+
         db = self._client()
         if db is not None:
             try:
                 res = await asyncio.to_thread(self._set_vote_sync, db, post_id, user_id, new_value)
-                if res is not None and post_id in _mem_fallback_posts:
-                    updated = dict(_mem_fallback_posts[post_id])
-                    updated.update(
-                        {
-                            "upvotes": res.upvotes,
-                            "downvotes": res.downvotes,
-                            "net_score": res.net_score,
-                        }
-                    )
-                    _mem_fallback_posts[post_id] = updated
+                if res is not None:
+                    key = _vote_doc_id(post_id, user_id)
+                    if new_value == 0:
+                        _store_votes.pop(key, None)
+                    else:
+                        _store_votes[key] = new_value
+                    if post_id in _store_posts:
+                        updated = dict(_store_posts[post_id])
+                        updated.update(
+                            {
+                                "upvotes": res.upvotes,
+                                "downvotes": res.downvotes,
+                                "net_score": res.net_score,
+                            }
+                        )
+                        _store_posts[post_id] = updated
+                    await _persist_domain("votes")
+                    await _persist_domain("posts")
                 return res
             except Exception as exc:
                 log.warning("community_repo.set_vote_fallback", error=str(exc))
 
-        post_data = _mem_fallback_posts.get(post_id)
-        if post_data is None or post_data.get("is_deleted"):
-            return None
+        with _get_lock("votes"):
+            post_data = _store_posts.get(post_id)
+            if post_data is None or post_data.get("is_deleted"):
+                return None
 
-        key = _vote_doc_id(post_id, user_id)
-        old_value = _mem_fallback_votes.get(key, 0)
-        delta_up = (1 if new_value == 1 else 0) - (1 if old_value == 1 else 0)
-        delta_down = (1 if new_value == -1 else 0) - (1 if old_value == -1 else 0)
+            key = _vote_doc_id(post_id, user_id)
+            old_value = _store_votes.get(key, 0)
+            delta_up = (1 if new_value == 1 else 0) - (1 if old_value == 1 else 0)
+            delta_down = (1 if new_value == -1 else 0) - (1 if old_value == -1 else 0)
 
-        upvotes = max(0, int(post_data.get("upvotes") or 0) + delta_up)
-        downvotes = max(0, int(post_data.get("downvotes") or 0) + delta_down)
-        net_score = upvotes - downvotes
+            upvotes = max(0, int(post_data.get("upvotes") or 0) + delta_up)
+            downvotes = max(0, int(post_data.get("downvotes") or 0) + delta_down)
+            net_score = upvotes - downvotes
 
-        if new_value == 0:
-            _mem_fallback_votes.pop(key, None)
-        else:
-            _mem_fallback_votes[key] = new_value
+            if new_value == 0:
+                _store_votes.pop(key, None)
+            else:
+                _store_votes[key] = new_value
 
-        updated = dict(post_data)
-        updated.update({"upvotes": upvotes, "downvotes": downvotes, "net_score": net_score})
-        _mem_fallback_posts[post_id] = updated
+            updated = dict(post_data)
+            updated.update({"upvotes": upvotes, "downvotes": downvotes, "net_score": net_score})
+            _store_posts[post_id] = updated
+
+        await _persist_domain("votes")
+        await _persist_domain("posts")
         return VoteResponse(
             post_id=post_id,
             upvotes=upvotes,
@@ -795,22 +933,30 @@ class CommunityRepository:
         return True
 
     async def toggle_bookmark(self, post_id: str, user_id: str) -> BookmarkResponse:
-        bm_set = set(_mem_fallback_bookmarks.get(user_id, set()))
-        if post_id in bm_set:
-            bm_set.remove(post_id)
+        await _ensure_loaded("bookmarks")
+        bm_list = list(_store_bookmarks.get(user_id, []))
+        if post_id in bm_list:
+            bm_list = [p for p in bm_list if p != post_id]
             is_bm = False
         else:
-            bm_set.add(post_id)
+            bm_list.append(post_id)
             is_bm = True
-        _mem_fallback_bookmarks[user_id] = bm_set
+        _store_bookmarks[user_id] = bm_list
 
         db = self._client()
         if db is not None:
             try:
                 is_bm = await asyncio.to_thread(self._toggle_bookmark_sync, db, post_id, user_id)
+                cur = list(_store_bookmarks.get(user_id, []))
+                if is_bm and post_id not in cur:
+                    cur.append(post_id)
+                elif not is_bm and post_id in cur:
+                    cur = [p for p in cur if p != post_id]
+                _store_bookmarks[user_id] = cur
             except Exception as exc:
                 log.warning("community_repo.toggle_bookmark_fallback", error=str(exc))
 
+        await _persist_domain("bookmarks")
         return BookmarkResponse(post_id=post_id, is_bookmarked=is_bm)
 
     def _increment_fork_sync(self, db: FirestoreClient, post_id: str) -> None:
@@ -819,13 +965,15 @@ class CommunityRepository:
         )
 
     async def increment_artifact_fork_count(self, post_id: str) -> None:
-        cached = _mem_fallback_posts.get(post_id)
+        await _ensure_loaded("posts")
+        cached = _store_posts.get(post_id)
         if cached and isinstance(cached.get("artifact"), dict):
             updated = dict(cached)
             art = dict(updated["artifact"])
             art["fork_count"] = int(art.get("fork_count") or 0) + 1
             updated["artifact"] = art
-            _mem_fallback_posts[post_id] = updated
+            _store_posts[post_id] = updated
+            await _persist_domain("posts")
 
         db = self._client()
         if db is not None:
@@ -849,15 +997,17 @@ class CommunityRepository:
         return [d.to_dict() or {} for d in query.stream() if d.exists]
 
     async def list_comments(self, post_id: str, limit: int = 50) -> list[Comment]:
+        await _ensure_loaded("comments")
         db = self._client()
         if db is not None:
             try:
                 raw = await asyncio.to_thread(self._list_comments_sync, db, post_id, limit)
-                _mem_fallback_comments[post_id] = raw
+                _store_comments[post_id] = raw
+                await _persist_domain("comments")
                 return [Comment.model_validate(d) for d in raw]
             except Exception as exc:
                 log.warning("community_repo.list_comments_fallback", error=str(exc))
-        raw = _mem_fallback_comments.get(post_id, [])
+        raw = _store_comments.get(post_id, [])
         items = [Comment.model_validate(d) for d in raw]
         items.sort(key=lambda c: c.created_at)
         return items[:limit]
@@ -868,16 +1018,23 @@ class CommunityRepository:
         post_ref.update({"comments_count": Increment(1)})
 
     async def add_comment(self, comment: Comment) -> Comment:
-        payload = comment.model_dump(mode="json")
-        existing_comments = list(_mem_fallback_comments.get(comment.post_id, []))
-        existing_comments.append(payload)
-        _mem_fallback_comments[comment.post_id] = existing_comments
+        await _ensure_loaded("comments")
+        await _ensure_loaded("posts")
 
-        cached_post = _mem_fallback_posts.get(comment.post_id)
+        payload = comment.model_dump(mode="json")
+        existing_comments = list(_store_comments.get(comment.post_id, []))
+        existing_comments.append(payload)
+        _store_comments[comment.post_id] = existing_comments
+
+        cached_post = _store_posts.get(comment.post_id)
         if cached_post is not None:
             updated_post = dict(cached_post)
             updated_post["comments_count"] = int(updated_post.get("comments_count") or 0) + 1
-            _mem_fallback_posts[comment.post_id] = updated_post
+            _store_posts[comment.post_id] = updated_post
+
+        await _persist_domain("comments")
+        if cached_post is not None:
+            await _persist_domain("posts")
 
         db = self._client()
         if db is not None:
@@ -901,6 +1058,7 @@ class CommunityRepository:
         addressee_id: str,
         status: FriendshipStatus,
     ) -> dict[str, Any]:
+        await _ensure_loaded("friendships")
         payload = {
             "pair_id": pair_id,
             "users": sorted(users),
@@ -909,7 +1067,9 @@ class CommunityRepository:
             "status": status,
             "updated_at": datetime.now(UTC).isoformat(),
         }
-        _mem_fallback_friendships[pair_id] = payload
+        _store_friendships[pair_id] = payload
+        await _persist_domain("friendships")
+
         db = self._client()
         if db is not None:
             try:
@@ -923,7 +1083,8 @@ class CommunityRepository:
         return snap.to_dict() if snap.exists else None
 
     async def get_friendship(self, pair_id: str) -> dict[str, Any] | None:
-        cached = _mem_fallback_friendships.get(pair_id)
+        await _ensure_loaded("friendships")
+        cached = _store_friendships.get(pair_id)
         if cached is not None:
             return dict(cached)
         db = self._client()
@@ -931,7 +1092,8 @@ class CommunityRepository:
             try:
                 data = await asyncio.to_thread(self._get_friendship_sync, db, pair_id)
                 if data is not None:
-                    _mem_fallback_friendships[pair_id] = data
+                    _store_friendships[pair_id] = data
+                    await _persist_domain("friendships")
                     return data
             except Exception as exc:
                 log.warning("community_repo.get_friendship_fallback", error=str(exc))
@@ -946,18 +1108,20 @@ class CommunityRepository:
         return [d.to_dict() or {} for d in query.stream() if d.exists]
 
     async def list_friendships(self, user_id: str) -> list[dict[str, Any]]:
+        await _ensure_loaded("friendships")
         db = self._client()
         if db is not None:
             try:
                 items = await asyncio.to_thread(self._list_friendships_sync, db, user_id)
                 for item in items:
                     if item.get("pair_id"):
-                        _mem_fallback_friendships[str(item["pair_id"])] = item
+                        _store_friendships[str(item["pair_id"])] = item
+                await _persist_domain("friendships")
                 return items
             except Exception as exc:
                 log.warning("community_repo.list_friendships_fallback", error=str(exc))
         return [
-            dict(d) for d in _mem_fallback_friendships.values() if user_id in (d.get("users") or [])
+            dict(d) for d in _store_friendships.values() if user_id in (d.get("users") or [])
         ]
 
     def _delete_friendship_sync(self, db: FirestoreClient, pair_id: str) -> bool:
@@ -969,13 +1133,18 @@ class CommunityRepository:
         return True
 
     async def delete_friendship(self, pair_id: str) -> bool:
-        existed = _mem_fallback_friendships.pop(pair_id, None) is not None
+        await _ensure_loaded("friendships")
+        existed = _store_friendships.pop(pair_id, None) is not None
         db = self._client()
         if db is not None:
             try:
-                return await asyncio.to_thread(self._delete_friendship_sync, db, pair_id) or existed
+                existed = (
+                    await asyncio.to_thread(self._delete_friendship_sync, db, pair_id) or existed
+                )
             except Exception as exc:
                 log.warning("community_repo.delete_friendship_fallback", error=str(exc))
+        if existed:
+            await _persist_domain("friendships")
         return existed
 
     # ------- Reports & Stats -------
@@ -984,6 +1153,7 @@ class CommunityRepository:
         db.collection("community_reports").document(data["id"]).set(data)
 
     async def create_report(self, post_id: str, reporter_id: str, reason: str) -> str:
+        await _ensure_loaded("reports")
         report_id = f"rep_{uuid4().hex[:12]}"
         payload = {
             "id": report_id,
@@ -993,7 +1163,9 @@ class CommunityRepository:
             "status": "open",
             "created_at": datetime.now(UTC).isoformat(),
         }
-        _mem_fallback_reports[report_id] = payload
+        _store_reports[report_id] = payload
+        await _persist_domain("reports")
+
         db = self._client()
         if db is not None:
             try:
@@ -1014,6 +1186,9 @@ class CommunityRepository:
         if cached is not None:
             return int(cached["total_scholars"]), int(cached["total_posts"])
 
+        await _ensure_loaded("profiles")
+        await _ensure_loaded("posts")
+
         db = self._client()
         if db is not None:
             try:
@@ -1028,7 +1203,7 @@ class CommunityRepository:
             except Exception as exc:
                 log.warning("community_repo.counts_fallback", error=str(exc))
 
-        scholars_count = len(_profile_cache)
-        posts_count = sum(1 for p in _mem_fallback_posts.values() if not p.get("is_deleted"))
+        scholars_count = len(_store_profiles)
+        posts_count = sum(1 for p in _store_posts.values() if not p.get("is_deleted"))
         _stats_cache["counts"] = {"total_scholars": scholars_count, "total_posts": posts_count}
         return scholars_count, posts_count

@@ -332,3 +332,110 @@ async def test_create_circle_assigns_maker_as_admin_and_allows_others_to_join() 
         current_caller["user"] = maker
         del_res = await ac.delete(f"/api/community/circles/{created['id']}")
         assert del_res.status_code == 204
+
+
+async def test_community_memory_survives_restart_via_durable_storage(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from app.repositories import community_repo as repo_mod
+
+    remote_blobs: dict[str, bytes] = {}
+
+    class FakeBucket:
+        def upload(self, path: str, data: bytes, file_options: dict | None = None) -> None:
+            remote_blobs[path] = bytes(data)
+
+        def download(self, path: str) -> bytes:
+            if path not in remote_blobs:
+                raise FileNotFoundError(path)
+            return remote_blobs[path]
+
+    monkeypatch.setattr(repo_mod, "_is_persistence_enabled", lambda: True)
+    monkeypatch.setattr(repo_mod, "_supabase_bucket", lambda: FakeBucket())
+    monkeypatch.setattr(
+        repo_mod,
+        "_disk_path",
+        lambda domain: tmp_path / f"_community_{domain}.json",
+    )
+
+    repo = CommunityRepository()
+    app = FastAPI()
+    app.include_router(community_api.router)
+    alice = AuthenticatedUser(uid="u_persist_1", username="alice_p", name="Alice P", role="student")
+    app.dependency_overrides[verify_id_token] = lambda: alice
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as ac:
+        prof_res = await ac.get("/api/community/profile/me")
+        assert prof_res.status_code == 200
+
+        circle_res = await ac.post(
+            "/api/community/circles",
+            json={"name": "Durable Systems", "description": "Survives restarts"},
+        )
+        assert circle_res.status_code == 201
+        circle_id = circle_res.json()["id"]
+
+        post_res = await ac.post(
+            "/api/community/posts",
+            json={
+                "circle_id": circle_id,
+                "title": "Persistent Discussion",
+                "body": "Checking restart durability.",
+                "flair": "Discussions",
+                "tags": ["memory"],
+            },
+        )
+        assert post_res.status_code == 201
+        post_id = post_res.json()["id"]
+
+        assert (await ac.post(f"/api/community/posts/{post_id}/vote", json={"value": 1})).status_code == 200
+        assert (await ac.post(f"/api/community/posts/{post_id}/bookmark")).status_code == 200
+        assert (
+            await ac.post(
+                f"/api/community/posts/{post_id}/comments",
+                json={"body": "Still here after restart."},
+            )
+        ).status_code == 201
+
+    await repo.upsert_friendship(
+        pair_id="u_persist_1__u_persist_2",
+        users=["u_persist_1", "u_persist_2"],
+        requester_id="u_persist_1",
+        addressee_id="u_persist_2",
+        status="accepted",
+    )
+
+    # Simulate cold container rebuild: wipe both in-memory caches and ephemeral local disk files
+    clear_community_caches()
+    for p in tmp_path.glob("_community_*.json"):
+        p.unlink()
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as ac:
+        circles_after = await ac.get("/api/community/circles")
+        assert circles_after.status_code == 200
+        assert len(circles_after.json()) == 1
+        assert circles_after.json()[0]["id"] == circle_id
+        assert circles_after.json()[0]["is_joined"] is True
+
+        posts_after = await ac.get("/api/community/posts")
+        assert posts_after.status_code == 200
+        items = posts_after.json()["items"]
+        assert len(items) == 1
+        assert items[0]["id"] == post_id
+        assert items[0]["user_vote"] == 1
+        assert items[0]["is_bookmarked"] is True
+        assert items[0]["comments_count"] == 1
+
+        comments_after = await ac.get(f"/api/community/posts/{post_id}/comments")
+        assert comments_after.status_code == 200
+        assert len(comments_after.json()) == 1
+        assert comments_after.json()[0]["body"] == "Still here after restart."
+
+        stats_after = await ac.get("/api/community/stats")
+        assert stats_after.status_code == 200
+        assert stats_after.json()["total_posts"] == 1
+        assert stats_after.json()["total_scholars"] == 1
+
+    friendships = await repo.list_friendships("u_persist_1")
+    assert len(friendships) == 1
+    assert friendships[0]["status"] == "accepted"
