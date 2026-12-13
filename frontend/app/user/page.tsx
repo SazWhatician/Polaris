@@ -51,8 +51,11 @@ import { FriendsDrawer } from "@/components/community/friends-drawer";
 import { useCommunityStore } from "@/lib/community-store";
 
 const PRESET_AVATARS = [
-  "/telemetry-neural-core.jpg",
-  "/telemetry-knowledge-mesh.jpg",
+  "/dashboard-slides/slide-1-scholar.jpg",
+  "/dashboard-slides/slide-2-connection.jpg",
+  "/dashboard-slides/slide-3-quill.jpg",
+  "/dashboard-slides/slide-4-vista.jpg",
+  "/dashboard-slides/slide-5-signal.jpg",
   "/cascade.png",
   "/ActualHand.png",
   "/bookoriginal.png",

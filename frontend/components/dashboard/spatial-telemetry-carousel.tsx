@@ -13,6 +13,7 @@ interface ShowcaseSlide {
   subtitle: string;
   imageSrc: string;
   badge: string;
+  objectPosition?: string;
 }
 
 const SLIDES: ShowcaseSlide[] = [
@@ -21,40 +22,45 @@ const SLIDES: ShowcaseSlide[] = [
     label: "Course Library",
     title: "Grounded Study Search",
     subtitle: "Query lecture slides, textbooks, and notes with page-level citations.",
-    imageSrc: "/telemetry-neural-core.jpg",
+    imageSrc: "/dashboard-slides/slide-1-scholar.jpg",
     badge: "Cited Answers",
+    objectPosition: "object-[50%_22%]",
   },
   {
     id: "slide-topic-structure",
     label: "Topic Map",
     title: "Connected Course Topics",
     subtitle: "Inspect related concepts and prerequisite chapters across courses.",
-    imageSrc: "/telemetry-knowledge-mesh.jpg",
+    imageSrc: "/dashboard-slides/slide-2-connection.jpg",
     badge: "Concept Links",
+    objectPosition: "object-[50%_25%]",
   },
   {
     id: "slide-handwritten-ocr",
     label: "Document OCR",
     title: "Handwritten Note Capture",
     subtitle: "Extract clean equations and diagrams from scanned sheets and photos.",
-    imageSrc: "/cascade.png",
+    imageSrc: "/dashboard-slides/slide-3-quill.jpg",
     badge: "PDF & Photo OCR",
+    objectPosition: "object-center",
   },
   {
     id: "slide-syllabus-codex",
     label: "Syllabus Breakdown",
     title: "Interactive Module Tree",
     subtitle: "Break course syllabi into modules with curated lecture playlists.",
-    imageSrc: "/bookoriginal.png",
+    imageSrc: "/dashboard-slides/slide-4-vista.jpg",
     badge: "Module Tracker",
+    objectPosition: "object-[50%_40%]",
   },
   {
     id: "slide-guided-prep",
     label: "Exam Prep",
     title: "Focused Revision Path",
     subtitle: "Prioritize missing syllabus coverage before midterms and finals.",
-    imageSrc: "/ActualHand.png",
+    imageSrc: "/dashboard-slides/slide-5-signal.jpg",
     badge: "Gap Analysis",
+    objectPosition: "object-[50%_25%]",
   },
 ];
 
@@ -105,7 +111,10 @@ export function SpatialTelemetryCarousel({ totalMb = 0, className }: Props) {
             fill
             priority
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 35vw"
-            className="object-cover transition-transform duration-700 group-hover:scale-105"
+            className={cn(
+              "object-cover transition-transform duration-700 group-hover:scale-105",
+              activeSlide.objectPosition || "object-center",
+            )}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/20" />
         </motion.div>
