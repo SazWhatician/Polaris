@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +23,7 @@ const SLIDES: ShowcaseSlide[] = [
     subtitle: "Query lecture slides, textbooks, and notes with page-level citations.",
     imageSrc: "/dashboard-slides/slide-1-scholar.jpg",
     badge: "Cited Answers",
-    objectPosition: "object-[50%_22%]",
+    objectPosition: "object-[50%_20%]",
   },
   {
     id: "slide-topic-structure",
@@ -33,7 +32,7 @@ const SLIDES: ShowcaseSlide[] = [
     subtitle: "Inspect related concepts and prerequisite chapters across courses.",
     imageSrc: "/dashboard-slides/slide-2-connection.jpg",
     badge: "Concept Links",
-    objectPosition: "object-[50%_25%]",
+    objectPosition: "object-[50%_22%]",
   },
   {
     id: "slide-handwritten-ocr",
@@ -51,7 +50,7 @@ const SLIDES: ShowcaseSlide[] = [
     subtitle: "Break course syllabi into modules with curated lecture playlists.",
     imageSrc: "/dashboard-slides/slide-4-vista.jpg",
     badge: "Module Tracker",
-    objectPosition: "object-[50%_40%]",
+    objectPosition: "object-[50%_38%]",
   },
   {
     id: "slide-guided-prep",
@@ -60,7 +59,7 @@ const SLIDES: ShowcaseSlide[] = [
     subtitle: "Prioritize missing syllabus coverage before midterms and finals.",
     imageSrc: "/dashboard-slides/slide-5-signal.jpg",
     badge: "Gap Analysis",
-    objectPosition: "object-[50%_25%]",
+    objectPosition: "object-[50%_22%]",
   },
 ];
 
@@ -78,7 +77,7 @@ export function SpatialTelemetryCarousel({ totalMb = 0, className }: Props) {
     if (paused) return;
     const timer = setInterval(() => {
       setIndex((prev) => (prev + 1) % SLIDES.length);
-    }, 4500);
+    }, 5000);
     return () => clearInterval(timer);
   }, [paused]);
 
@@ -91,75 +90,82 @@ export function SpatialTelemetryCarousel({ totalMb = 0, className }: Props) {
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       className={cn(
-        "group relative flex min-h-[260px] flex-col justify-between overflow-hidden rounded-3xl border border-black/10 bg-zinc-950 text-white shadow-lg dark:border-white/15",
+        "grid grid-cols-1 overflow-hidden rounded-3xl border border-black/10 bg-zinc-950 text-white shadow-lg dark:border-white/15 sm:grid-cols-12",
         className,
       )}
     >
-      {/* Prominent Full-Bleed Slide Image */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeSlide.id}
-          initial={{ opacity: 0.35, scale: 1.03 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0.35 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="absolute inset-0 z-0"
-        >
-          <Image
-            src={activeSlide.imageSrc}
-            alt={activeSlide.title}
-            fill
-            priority
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 35vw"
-            className={cn(
-              "object-cover transition-transform duration-700 group-hover:scale-105",
-              activeSlide.objectPosition || "object-center",
-            )}
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/20" />
-        </motion.div>
-      </AnimatePresence>
+      {/* Left Artwork Stage: Sized near 1:1 / 4:5 so >= 70% of portrait artworks stay visible */}
+      <div className="relative min-h-[300px] w-full overflow-hidden bg-black sm:col-span-7 sm:min-h-[410px]">
+        {SLIDES.map((slide, idx) => {
+          const isActive = idx === index;
+          return (
+            <div
+              key={slide.id}
+              aria-hidden={!isActive}
+              className={cn(
+                "absolute inset-0 transition-opacity duration-500 ease-out will-change-[opacity]",
+                isActive ? "z-10 opacity-100" : "pointer-events-none z-0 opacity-0",
+              )}
+            >
+              <Image
+                src={slide.imageSrc}
+                alt={slide.title}
+                fill
+                priority={idx < 2}
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 58vw, 440px"
+                className={cn("object-cover", slide.objectPosition || "object-center")}
+              />
+            </div>
+          );
+        })}
 
-      {/* Top Controls & Badge Bar */}
-      <div className="relative z-10 flex items-center justify-between gap-2 p-4">
-        <span className="inline-flex items-center rounded-full border border-white/20 bg-black/50 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md">
+        {/* Subtle edge vignette only at right/bottom seam */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-t from-black/45 via-transparent to-transparent sm:bg-gradient-to-r sm:from-transparent sm:via-transparent sm:to-zinc-950/80"
+        />
+
+        <span className="absolute left-3.5 top-3.5 z-20 inline-flex items-center rounded-full border border-white/15 bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white">
           {activeSlide.badge}
         </span>
+      </div>
 
-        <div className="flex items-center gap-1.5">
-          {Number.isFinite(numericMb) && numericMb > 0 && (
-            <span className="rounded-full border border-white/20 bg-black/50 px-2.5 py-1 text-[11px] font-medium tabular-nums backdrop-blur-md">
-              {numericMb.toFixed(1)} MB
+      {/* Right Gallery Caption & Controls Panel */}
+      <div className="flex flex-col justify-between gap-4 bg-zinc-950 p-5 sm:col-span-5 sm:p-6">
+        <div className="flex items-center justify-between gap-2">
+          {Number.isFinite(numericMb) && numericMb > 0 ? (
+            <span className="rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium tabular-nums text-zinc-200">
+              {numericMb.toFixed(1)} MB indexed
+            </span>
+          ) : (
+            <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+              Showcase {String(index + 1).padStart(2, "0")} /{" "}
+              {String(SLIDES.length).padStart(2, "0")}
             </span>
           )}
+
           <button
             type="button"
             onClick={() => setPaused((p) => !p)}
             aria-label={paused ? "Resume slideshow" : "Pause slideshow"}
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-white/20"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white transition-colors hover:bg-white/15"
           >
             {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
           </button>
         </div>
-      </div>
 
-      {/* Bottom Caption + Thumbnail Switcher */}
-      <div className="relative z-10 space-y-3 p-4 pt-10">
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-300">
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
             {activeSlide.label}
           </p>
-          <h3 className="mt-0.5 text-lg font-bold tracking-tight text-white">
+          <h3 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
             {activeSlide.title}
           </h3>
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-200/90">
-            {activeSlide.subtitle}
-          </p>
+          <p className="text-xs leading-relaxed text-zinc-400">{activeSlide.subtitle}</p>
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          {/* Interactive Image Strip */}
-          <div className="flex items-center gap-1.5">
+        <div className="space-y-3 border-t border-white/10 pt-3.5">
+          <div className="grid grid-cols-5 gap-1.5">
             {SLIDES.map((s, idx) => (
               <button
                 key={s.id}
@@ -167,34 +173,39 @@ export function SpatialTelemetryCarousel({ totalMb = 0, className }: Props) {
                 onClick={() => setIndex(idx)}
                 aria-label={`View slide ${s.label}`}
                 className={cn(
-                  "relative h-7 w-10 overflow-hidden rounded-lg border transition-all",
+                  "relative aspect-square w-full overflow-hidden rounded-lg border transition-opacity",
                   idx === index
-                    ? "scale-105 border-white ring-2 ring-white/40"
-                    : "border-white/25 opacity-60 hover:opacity-100",
+                    ? "border-white opacity-100 ring-1 ring-white/50"
+                    : "border-white/15 opacity-50 hover:opacity-90",
                 )}
               >
-                <Image src={s.imageSrc} alt={s.label} fill sizes="40px" className="object-cover" />
+                <Image src={s.imageSrc} alt={s.label} fill sizes="48px" className="object-cover" />
               </button>
             ))}
           </div>
 
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={goPrev}
-              aria-label="Previous slide"
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-white/20"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={goNext}
-              aria-label="Next slide"
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-white/20"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] text-zinc-500">
+              {paused ? "Paused" : "Auto-advancing"}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={goPrev}
+                aria-label="Previous slide"
+                className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-white transition-colors hover:bg-white/15"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Next slide"
+                className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-white transition-colors hover:bg-white/15"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
