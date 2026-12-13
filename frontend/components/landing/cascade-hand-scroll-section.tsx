@@ -41,11 +41,12 @@ export function CascadeHandScrollSection() {
         scrollTrigger: {
           trigger: triggerEl,
           start: "top top",
-          end: "+=220%",
+          end: "+=200%",
           pin: true,
           pinSpacing: true,
-          scrub: 1,
+          scrub: 0.6,
           anticipatePin: 1,
+          invalidateOnRefresh: true,
           onUpdate: (self) => {
             // Trigger wall impact pulse when reaching bottom
             if (self.progress > 0.88) {
@@ -77,24 +78,24 @@ export function CascadeHandScrollSection() {
         );
       }
 
-      // 2. Grounded hand ascent into resting dock alignment (viewport-relative, zero floating cut)
+      // 2. Show full hand in upper-center, then descend smoothly down the screen on scroll
       tl.fromTo(
         handEl,
         {
-          yPercent: 10,
-          scale: 1.03,
+          y: () => -Math.round(window.innerHeight * 0.1),
+          scale: 1.0,
           rotation: 0,
           rotationZ: 0,
           rotationX: 0,
           force3D: true,
         },
         {
-          yPercent: 0,
-          scale: 0.98,
+          y: () => Math.round(window.innerHeight * 0.34),
+          scale: 0.96,
           rotation: 0,
           rotationZ: 0,
           rotationX: 0,
-          ease: "power2.out",
+          ease: "power1.inOut",
           force3D: true,
         },
         0,
@@ -178,20 +179,20 @@ export function CascadeHandScrollSection() {
         </h2>
       </SectionReveal>
 
-      {/* 3. Hand + Video Composite: Grounded at bottom dock, viewport-fitted across every screen */}
-      <div className="pointer-events-none relative z-20 flex w-full max-w-4xl flex-1 items-end justify-center overflow-hidden">
+      {/* 3. Full Hand + Video Composite: Visible whole hand that glides down the screen on scroll */}
+      <div className="pointer-events-none relative z-30 my-auto flex w-full max-w-4xl flex-1 items-center justify-center">
         <div
           ref={handContainerRef}
-          className="relative flex items-end justify-center will-change-transform"
+          className="relative flex items-center justify-center will-change-transform"
         >
-          {/* Ambient depth shadow behind phone so composite sits naturally inside the stage */}
+          {/* Ambient depth shadow behind phone */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-x-10 bottom-0 top-6 -z-10 bg-[radial-gradient(ellipse_at_50%_45%,rgba(0,0,0,0.85)_0%,transparent_72%)]"
+            className="pointer-events-none absolute -inset-x-10 bottom-2 top-6 -z-10 bg-[radial-gradient(ellipse_at_50%_45%,rgba(0,0,0,0.85)_0%,transparent_72%)]"
           />
 
-          {/* Viewport-locked container (1024x1536 = 2:3 aspect ratio) */}
-          <div className="relative aspect-[1024/1536] w-[min(74vw,43dvh)] max-w-[460px] drop-shadow-[0_30px_60px_rgba(0,0,0,0.95)] [mask-image:linear-gradient(to_bottom,black_0%,black_84%,transparent_100%)] sm:w-[min(56vw,47dvh)] md:w-[min(42vw,50dvh)] lg:w-[min(34vw,52dvh)]">
+          {/* Viewport-locked container (1024x1536 = 2:3 aspect ratio) keeping the whole hand visible */}
+          <div className="relative aspect-[1024/1536] w-[min(70vw,34dvh)] max-w-[420px] drop-shadow-[0_30px_60px_rgba(0,0,0,0.95)] sm:w-[min(50vw,40dvh)] md:w-[min(38vw,43dvh)] lg:w-[min(32vw,45dvh)]">
             {/* LAYER 1 (UNDERNEATH): Video aligned inside bezel with proportional corner radius */}
             <div
               className="absolute z-0 overflow-hidden bg-black shadow-inner"

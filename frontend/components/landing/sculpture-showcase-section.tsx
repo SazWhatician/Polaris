@@ -93,14 +93,8 @@ export function SculptureShowcaseSection() {
       />
 
       <div className="grid min-h-[110vh] w-full grid-cols-1 lg:grid-cols-12">
-        {/* LEFT COLUMN: Flush to left screen edge & sticky with restrained 2.5D cursor relief */}
-        <div className="relative h-[52vh] min-h-[340px] w-full overflow-hidden lg:sticky lg:top-0 lg:col-span-6 lg:h-screen">
-          {/* Soft studio backlight centered toward left sculpture */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_42%_50%,rgba(165,180,252,0.12)_0%,rgba(255,255,255,0.03)_36%,transparent_72%)]"
-          />
-
+        {/* LEFT COLUMN: Flush to extreme left screen edge, sticky, no lighting glow */}
+        <div className="relative h-[54vh] min-h-[340px] w-full overflow-hidden lg:sticky lg:top-0 lg:col-span-6 lg:h-screen">
           <div className="pointer-events-none relative h-full w-full">
             {isInView ? (
               <SculptureCanvas
@@ -117,18 +111,10 @@ export function SculptureShowcaseSection() {
             </div>
           )}
 
-          {/* Edge vignette so canvas blends naturally into black right/top/bottom without box seams */}
+          {/* Subtle right blend only so canvas joins background cleanly without touching left edge */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-black via-black/50 to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black to-transparent"
+            className="pointer-events-none absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-black to-transparent"
           />
         </div>
 
