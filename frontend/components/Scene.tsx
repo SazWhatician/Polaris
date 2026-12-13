@@ -70,9 +70,9 @@ export function Scene() {
         headingLetterSpacing={-0.006}
       />
 
-      {/* Crisp Cinematic Transition to Next Section (No premature dark fog) */}
+      {/* Smooth Obsidian Dissolve into Next Section */}
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-16 bg-gradient-to-b from-transparent via-black/40 to-black sm:h-24"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-b from-transparent via-black/65 to-black sm:h-40"
         aria-hidden="true"
       />
     </div>
