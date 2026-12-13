@@ -710,7 +710,7 @@ export function PostsTab() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Concise, searchable headline..."
-                minLength={3}
+                minLength={4}
                 maxLength={180}
                 required
                 className="h-9 rounded-lg text-sm"
@@ -724,6 +724,7 @@ export function PostsTab() {
                 onChange={(e) => setBody(e.target.value)}
                 placeholder="Write your explanation, question, or exam prep breakdown..."
                 rows={4}
+                minLength={4}
                 maxLength={5000}
                 required
                 className="w-full resize-none rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:border-zinc-800 dark:bg-zinc-950"

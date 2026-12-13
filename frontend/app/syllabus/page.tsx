@@ -5,11 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Bookmark,
-  BookMarked,
   BookOpen,
   Calendar,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -18,13 +19,14 @@ import {
   ExternalLink,
   FileText,
   Image as ImageIcon,
-  Layers,
   ListVideo,
   Play,
+  Plus,
   RefreshCw,
   Search,
   Sparkles,
   Target,
+  Trash2,
   Upload,
   X,
   Youtube,
@@ -36,9 +38,6 @@ import { CourseDocsSelector } from "@/components/syllabus/course-docs-selector";
 import { CoverageInspectorDrawer } from "@/components/syllabus/coverage-inspector-drawer";
 import { InlineTopicEditor } from "@/components/syllabus/inline-topic-editor";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
-import { StatCard } from "@/components/ui/stat-card";
 import { ApiError } from "@/lib/api/client";
 import { listDocuments, type DocumentResponse } from "@/lib/api/documents";
 import {
@@ -69,6 +68,8 @@ import { notifyError, notifySuccess } from "@/lib/notifications";
 import { useGsapEntrance } from "@/lib/use-animation-system";
 import { cn } from "@/lib/utils";
 
+type StatusFilter = "all" | "gap" | "learning" | "mastered" | "pinned";
+
 interface VideoDrawerContext {
   type: "module" | "subtopic";
   topicId: string;
@@ -76,124 +77,6 @@ interface VideoDrawerContext {
   badge: string;
   subtopics: Topic[];
 }
-
-// Baseline preview curriculum rendered ONLY when the user has 0 saved syllabi
-const DEFAULT_SYLLABUS_MODULES: Topic[] = [
-  {
-    id: "mod-1",
-    title: "UNIT I: Tree Data Structures & Self-Balancing",
-    description:
-      "Core BST invariants, lookup complexity, rotational balancing algorithms, and multiway search indexing.",
-    estimated_hours: 8,
-    manual_status: "none",
-    children: [
-      {
-        id: "sub-1-1",
-        title: "Binary Search Trees (BST) & Invariants",
-        description: "Ordering property and traversal complexities",
-        manual_status: "none",
-        children: [],
-      },
-      {
-        id: "sub-1-2",
-        title: "AVL Trees & Self-Balancing Rotations",
-        description: "LL, RR, LR, RL rotations and deletion rebalancing",
-        manual_status: "none",
-        children: [],
-      },
-      {
-        id: "sub-1-3",
-        title: "Red-Black Trees & Color Properties",
-        description: "Black-height bounds and insertion/deletion fixups",
-        manual_status: "none",
-        children: [],
-      },
-      {
-        id: "sub-1-4",
-        title: "B-Trees & Multiway Search Indexing",
-        description: "Page splits, merges, and database B+ tree indexing",
-        manual_status: "none",
-        children: [],
-      },
-    ],
-  },
-  {
-    id: "mod-2",
-    title: "UNIT II: Advanced Graph Algorithms & Network Flows",
-    description:
-      "Breadth-first traversals, single-source shortest paths, minimum spanning trees, and negative weight cycle relaxation.",
-    estimated_hours: 10,
-    manual_status: "none",
-    children: [
-      {
-        id: "sub-2-1",
-        title: "Breadth-First Search (BFS) & Topological Sort",
-        description: "DAG ordering and connected components",
-        manual_status: "none",
-        children: [],
-      },
-      {
-        id: "sub-2-2",
-        title: "Dijkstra's Single-Source Shortest Path",
-        description: "Priority-queue relaxation for non-negative weights",
-        manual_status: "none",
-        children: [],
-      },
-      {
-        id: "sub-2-3",
-        title: "Minimum Spanning Trees (Prim / Kruskal)",
-        description: "Cut property and union-find path compression",
-        manual_status: "none",
-        children: [],
-      },
-      {
-        id: "sub-2-4",
-        title: "Bellman-Ford & Negative Weight Cycles",
-        description: "Edge relaxation rounds and cycle detection",
-        manual_status: "none",
-        children: [],
-      },
-    ],
-  },
-  {
-    id: "mod-3",
-    title: "UNIT III: Dynamic Programming & Combinatorial Optimization",
-    description:
-      "Subproblem formulation, memoization tables, classical knapsack reductions, and sequence alignment algorithms.",
-    estimated_hours: 10,
-    manual_status: "none",
-    children: [
-      {
-        id: "sub-3-1",
-        title: "Memoization vs Bottom-up Tabulation",
-        description: "Optimal substructure and overlapping subproblems",
-        manual_status: "none",
-        children: [],
-      },
-      {
-        id: "sub-3-2",
-        title: "0/1 Knapsack & Subset Sum Reductions",
-        description: "Pseudo-polynomial DP table construction",
-        manual_status: "none",
-        children: [],
-      },
-      {
-        id: "sub-3-3",
-        title: "Longest Common Subsequence (LCS) & Alignment",
-        description: "Edit distance and parent reconstruction",
-        manual_status: "none",
-        children: [],
-      },
-      {
-        id: "sub-3-4",
-        title: "Matrix Chain Multiplication & DP On Trees",
-        description: "Interval DP and subtree aggregation",
-        manual_status: "none",
-        children: [],
-      },
-    ],
-  },
-];
 
 function collectLeafTopics(topics: Topic[]): Topic[] {
   const leaves: Topic[] = [];
@@ -217,26 +100,6 @@ function collectDescendantLeaves(topic: Topic): Topic[] {
   return collectLeafTopics(kids);
 }
 
-function filterTreeByQuery(topics: Topic[], query: string): Topic[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return topics;
-
-  const filterNode = (node: Topic): Topic | null => {
-    const matchesSelf =
-      node.title.toLowerCase().includes(q) ||
-      (node.description ? node.description.toLowerCase().includes(q) : false);
-    const kids = node.children || [];
-    if (matchesSelf) return node;
-    const matchedChildren = kids.map(filterNode).filter((c): c is Topic => c !== null);
-    if (matchedChildren.length > 0) {
-      return { ...node, children: matchedChildren };
-    }
-    return null;
-  };
-
-  return topics.map(filterNode).filter((n): n is Topic => n !== null);
-}
-
 function findTopicById(topics: Topic[], targetId: string): Topic | null {
   for (const node of topics) {
     if (node.id === targetId) return node;
@@ -246,118 +109,233 @@ function findTopicById(topics: Topic[], targetId: string): Topic | null {
   return null;
 }
 
-function getStatusBadgeClasses(uiStatus: ReturnType<typeof mapCoverageStatusToUi>) {
+function matchesStatusFilter(
+  topic: Topic,
+  statusFilter: StatusFilter,
+  coverageMap: Record<string, TopicCoverage>,
+): boolean {
+  if (statusFilter === "all") return true;
+  if (statusFilter === "pinned") return topic.manual_status === "pinned";
+  const uiStatus = mapCoverageStatusToUi(coverageMap[topic.id]?.status, topic.manual_status);
+  return uiStatus === statusFilter;
+}
+
+function filterTree(
+  topics: Topic[],
+  query: string,
+  statusFilter: StatusFilter,
+  coverageMap: Record<string, TopicCoverage>,
+): Topic[] {
+  const q = query.trim().toLowerCase();
+  if (!q && statusFilter === "all") return topics;
+
+  const filterNode = (node: Topic): Topic | null => {
+    const kids = node.children || [];
+    const matchedChildren = kids.map(filterNode).filter((c): c is Topic => c !== null);
+
+    const textMatch =
+      !q ||
+      node.title.toLowerCase().includes(q) ||
+      (node.description ? node.description.toLowerCase().includes(q) : false);
+
+    if (kids.length === 0) {
+      return textMatch && matchesStatusFilter(node, statusFilter, coverageMap) ? node : null;
+    }
+
+    // For parent nodes: if searching text with no status filter and parent matches, keep full subtree
+    if (statusFilter === "all" && q && textMatch) {
+      return node;
+    }
+
+    if (matchedChildren.length > 0) {
+      return { ...node, children: matchedChildren };
+    }
+
+    return textMatch && matchesStatusFilter(node, statusFilter, coverageMap)
+      ? { ...node, children: [] }
+      : null;
+  };
+
+  return topics.map(filterNode).filter((n): n is Topic => n !== null);
+}
+
+function getStatusAccent(uiStatus: ReturnType<typeof mapCoverageStatusToUi>) {
   switch (uiStatus) {
     case "mastered":
       return {
-        pill: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",
-        bar: "bg-emerald-500",
+        rail: "bg-emerald-500",
+        text: "text-emerald-600 dark:text-emerald-400",
         label: "Mastered",
       };
     case "learning":
       return {
-        pill: "border-amber-500/20 bg-amber-500/10 text-amber-400",
-        bar: "bg-amber-500",
+        rail: "bg-amber-500",
+        text: "text-amber-600 dark:text-amber-400",
         label: "In Review",
       };
     case "gap":
       return {
-        pill: "border-rose-500/20 bg-rose-500/10 text-rose-400",
-        bar: "bg-rose-500",
+        rail: "bg-rose-500",
+        text: "text-rose-600 dark:text-rose-400",
         label: "Gap",
       };
     default:
       return {
-        pill: "border-border bg-muted/60 text-muted-foreground",
-        bar: "bg-primary/40",
+        rail: "bg-border",
+        text: "text-muted-foreground",
         label: "Unscanned",
       };
   }
 }
 
-interface TopicNodeProps {
+function computeUnitStats(unit: Topic, coverageMap: Record<string, TopicCoverage>) {
+  const leaves = collectDescendantLeaves(unit);
+  let mastered = 0;
+  let learning = 0;
+  let gaps = 0;
+  let pinned = 0;
+  const scored: number[] = [];
+
+  for (const leaf of leaves) {
+    if (leaf.manual_status === "pinned") pinned += 1;
+    const cov = coverageMap[leaf.id];
+    if (cov && typeof cov.score === "number") scored.push(cov.score);
+    const ui = mapCoverageStatusToUi(cov?.status, leaf.manual_status);
+    if (ui === "mastered") mastered += 1;
+    else if (ui === "learning") learning += 1;
+    else if (ui === "gap") gaps += 1;
+  }
+
+  const unitCov = coverageMap[unit.id];
+  const pct =
+    unitCov && typeof unitCov.score === "number"
+      ? Math.round(unitCov.score)
+      : scored.length > 0
+        ? Math.round(scored.reduce((a, b) => a + b, 0) / scored.length)
+        : null;
+
+  return {
+    leafCount: leaves.length,
+    mastered,
+    learning,
+    gaps,
+    pinned,
+    pct,
+  };
+}
+
+interface SubtopicRowProps {
   topic: Topic;
   depth: number;
-  index: number;
+  numbering: string;
   rootModuleTitle: string;
-  expandedModules: Record<string, boolean>;
-  onToggleExpand: (id: string) => void;
   coverageMap: Record<string, TopicCoverage>;
   activeSyllabusId: string | null;
   fullTree: Topic[];
   onTreeUpdate: (nextTree: Topic[]) => void;
   onInspectTopic: (topic: Topic) => void;
-  onFindModuleVideos: (topic: Topic, index: number) => void;
   onFindSubtopicVideo: (topic: Topic, rootTitle: string) => void;
+  onToggleManualStatus: (topicId: string, next: ManualStatus) => Promise<void>;
 }
 
-function TopicNode({
+function SubtopicRow({
   topic,
   depth,
-  index,
+  numbering,
   rootModuleTitle,
-  expandedModules,
-  onToggleExpand,
   coverageMap,
   activeSyllabusId,
   fullTree,
   onTreeUpdate,
   onInspectTopic,
-  onFindModuleVideos,
   onFindSubtopicVideo,
-}: TopicNodeProps) {
+  onToggleManualStatus,
+}: SubtopicRowProps) {
   const kids = topic.children || [];
   const cov = coverageMap[topic.id];
   const uiStatus = mapCoverageStatusToUi(cov?.status, topic.manual_status);
-  const badgeStyle = getStatusBadgeClasses(uiStatus);
-  const hasCoverage = cov !== undefined;
-  const displayPct = hasCoverage ? Math.round(cov.score) : null;
+  const accent = getStatusAccent(uiStatus);
+  const displayPct = cov !== undefined ? Math.round(cov.score) : null;
+  const isPinned = topic.manual_status === "pinned";
+  const isSelfMastered = topic.manual_status === "mastered";
 
-  if (depth === 0) {
-    const isExpanded = expandedModules[topic.id] ?? true;
-    const leafCount = collectDescendantLeaves(topic).length;
+  return (
+    <div>
+      <div
+        onClick={() => onInspectTopic(topic)}
+        className={cn(
+          "group relative flex cursor-pointer flex-col justify-between gap-3 py-3.5 pr-4 transition-colors hover:bg-muted/35 sm:flex-row sm:items-center sm:pr-5",
+          depth > 1 && "bg-muted/[0.12]",
+        )}
+        style={{ paddingLeft: `${depth > 1 ? 20 + (depth - 1) * 20 : 18}px` }}
+      >
+        {/* Hairline vertical status bar */}
+        <span
+          aria-hidden
+          className={cn("absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full", accent.rail)}
+        />
 
-    return (
-      <Card className="bento-card overflow-hidden rounded-2xl border border-border/80 bg-card/85 transition-colors duration-200">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span className="w-8 shrink-0 pt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+            {numbering}
+          </span>
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h4 className="text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-primary">
+                {topic.title}
+              </h4>
+
+              <span
+                className={cn(
+                  "font-mono text-[10px] font-semibold uppercase tracking-wide",
+                  accent.text,
+                )}
+              >
+                {accent.label}
+              </span>
+
+              {isPinned && (
+                <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary">
+                  <Bookmark className="h-2.5 w-2.5 fill-current" />
+                  Exam Focus
+                </span>
+              )}
+
+              {isSelfMastered && (
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                  <Check className="h-3 w-3" />
+                  Verified
+                </span>
+              )}
+            </div>
+
+            {(cov?.reason || topic.description) && (
+              <p className="line-clamp-1 text-xs text-muted-foreground">
+                {cov?.reason || topic.description}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Right telemetry + compact hover/accessible controls */}
         <div
-          onClick={() => onToggleExpand(topic.id)}
-          className="flex cursor-pointer select-none flex-col justify-between gap-4 p-4 transition-colors hover:bg-muted/30 sm:p-5 md:flex-row md:items-center"
+          onClick={(e) => e.stopPropagation()}
+          className="flex shrink-0 items-center justify-between gap-3 pl-11 sm:justify-end sm:pl-0"
         >
-          <div className="flex min-w-0 items-start gap-3 sm:items-center">
+          <div className="flex items-center gap-1 opacity-100 transition-opacity sm:opacity-75 sm:group-hover:opacity-100">
             <button
               type="button"
-              aria-label="Toggle module"
-              className="mt-0.5 rounded-lg bg-muted/60 p-1 text-muted-foreground sm:mt-0"
-            >
-              {isExpanded ? (
-                <ChevronDown className="h-4 w-4" />
-              ) : (
-                <ChevronRight className="h-4 w-4" />
+              onClick={() => void onToggleManualStatus(topic.id, isPinned ? "none" : "pinned")}
+              title={isPinned ? "Unpin exam topic" : "Pin for exam focus"}
+              className={cn(
+                "rounded-md p-1.5 transition-colors hover:bg-muted",
+                isPinned ? "text-primary" : "text-muted-foreground hover:text-foreground",
               )}
+            >
+              <Bookmark className={cn("h-3.5 w-3.5", isPinned && "fill-current")} />
             </button>
 
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary">
-                  UNIT {index + 1}
-                </span>
-                <h3 className="truncate text-base font-bold text-foreground sm:text-lg">
-                  {topic.title}
-                </h3>
-                {topic.estimated_hours != null && topic.estimated_hours > 0 && (
-                  <span className="rounded-md border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                    {topic.estimated_hours} hrs
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {leafCount} sub-topics
-                {topic.description ? ` • ${topic.description}` : ""}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 self-end pl-7 sm:pl-0 md:self-center">
             {activeSyllabusId && (
               <InlineTopicEditor
                 syllabusId={activeSyllabusId}
@@ -367,195 +345,55 @@ function TopicNode({
               />
             )}
 
-            <Button
+            <button
               type="button"
-              size="sm"
-              variant="outline"
-              onClick={(e) => {
-                e.stopPropagation();
-                onInspectTopic(topic);
-              }}
-              className="h-8 gap-1.5 rounded-xl border-border/80 px-2.5 text-xs font-semibold"
+              onClick={() => onInspectTopic(topic)}
+              title="Inspect coverage & citations"
+              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <Eye className="h-3.5 w-3.5 text-primary" />
-              <span className="hidden sm:inline">Inspect</span>
-            </Button>
+              <Eye className="h-3.5 w-3.5" />
+            </button>
 
-            <Button
+            <button
               type="button"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                onFindModuleVideos(topic, index);
-              }}
-              className="shadow-xs h-8 shrink-0 gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-bold text-rose-500 transition-all hover:bg-rose-500/20 hover:text-rose-400"
+              onClick={() => onFindSubtopicVideo(topic, rootModuleTitle)}
+              className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-background/60 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-500"
             >
-              <Youtube className="h-3.5 w-3.5 text-rose-500" />
-              <span>Find Videos</span>
-            </Button>
-
-            <div className="flex items-center gap-2">
-              <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted/60 sm:w-28">
-                <div
-                  className={cn("h-full rounded-full transition-all duration-500", badgeStyle.bar)}
-                  style={{ width: `${displayPct ?? 0}%` }}
-                />
-              </div>
-              <span className="w-9 text-right font-mono text-xs font-bold text-primary">
-                {displayPct !== null ? `${displayPct}%` : "—"}
-              </span>
-            </div>
+              <Youtube className="h-3 w-3 text-rose-500" />
+              <span>Lectures</span>
+            </button>
           </div>
-        </div>
 
-        {isExpanded && (
-          <div className="space-y-3 border-t border-border/40 bg-muted/10 px-4 pb-5 pt-2 sm:px-6">
-            <div className="flex items-center justify-between pt-1">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Topics ({kids.length})
-              </span>
-              <span className="hidden text-[11px] text-muted-foreground sm:inline">
-                Click any topic row to inspect note citations & missing concepts
-              </span>
+          <div className="flex w-20 items-center justify-end gap-2">
+            <div className="h-1 w-10 overflow-hidden rounded-full bg-muted">
+              <div
+                className={cn("h-full transition-all duration-300", accent.rail)}
+                style={{ width: `${displayPct ?? 0}%` }}
+              />
             </div>
-
-            {kids.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border/60 bg-card/50 p-4 text-center text-xs text-muted-foreground">
-                No child subtopics defined. Use &quot;Add Subtopic&quot; above or inspect this
-                module directly.
-              </div>
-            ) : (
-              <div className="shadow-xs divide-y divide-border/40 overflow-hidden rounded-2xl border border-border/60 bg-card/60">
-                {kids.map((child, cIdx) => (
-                  <TopicNode
-                    key={child.id}
-                    topic={child}
-                    depth={depth + 1}
-                    index={cIdx}
-                    rootModuleTitle={topic.title}
-                    expandedModules={expandedModules}
-                    onToggleExpand={onToggleExpand}
-                    coverageMap={coverageMap}
-                    activeSyllabusId={activeSyllabusId}
-                    fullTree={fullTree}
-                    onTreeUpdate={onTreeUpdate}
-                    onInspectTopic={onInspectTopic}
-                    onFindModuleVideos={onFindModuleVideos}
-                    onFindSubtopicVideo={onFindSubtopicVideo}
-                  />
-                ))}
-              </div>
-            )}
+            <span className="w-8 text-right font-mono text-xs tabular-nums text-foreground">
+              {displayPct !== null ? `${displayPct}%` : "—"}
+            </span>
           </div>
-        )}
-      </Card>
-    );
-  }
-
-  return (
-    <div>
-      <div
-        onClick={() => onInspectTopic(topic)}
-        className="group flex cursor-pointer flex-col justify-between gap-3 p-3 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:p-3.5"
-        style={{ paddingLeft: `${depth > 1 ? 14 + (depth - 1) * 18 : 14}px` }}
-      >
-        <div className="flex min-w-0 items-start gap-3 sm:items-center">
-          <span className="w-6 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground sm:pt-0">
-            {index + 1}
-          </span>
-
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h4 className="text-xs font-semibold leading-snug text-foreground sm:text-sm">
-                {topic.title}
-              </h4>
-              <span
-                className={cn(
-                  "shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold",
-                  badgeStyle.pill,
-                )}
-              >
-                {badgeStyle.label}
-                {displayPct !== null ? ` • ${displayPct}%` : ""}
-              </span>
-              {topic.manual_status === "mastered" && (
-                <span className="rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9px] font-bold text-emerald-400">
-                  Self-Marked
-                </span>
-              )}
-              {topic.manual_status === "pinned" && (
-                <span className="inline-flex items-center gap-0.5 rounded border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[9px] font-bold text-primary">
-                  <Bookmark className="h-2.5 w-2.5" />
-                  Exam Pinned
-                </span>
-              )}
-            </div>
-
-            {cov?.reason ? (
-              <p className="truncate text-[11px] text-muted-foreground">{cov.reason}</p>
-            ) : (
-              topic.description && (
-                <p className="truncate text-[11px] text-muted-foreground">{topic.description}</p>
-              )
-            )}
-          </div>
-        </div>
-
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="flex shrink-0 items-center gap-1.5 self-end sm:self-center"
-        >
-          {activeSyllabusId && (
-            <InlineTopicEditor
-              syllabusId={activeSyllabusId}
-              tree={fullTree}
-              topic={topic}
-              onTreeUpdate={onTreeUpdate}
-            />
-          )}
-
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => onInspectTopic(topic)}
-            className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
-            title="Inspect coverage & citations"
-          >
-            <Eye className="h-3 w-3" />
-          </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => onFindSubtopicVideo(topic, rootModuleTitle)}
-            className="shadow-xs h-7 gap-1.5 rounded-lg border-rose-500/30 bg-rose-500/5 px-2.5 text-xs font-semibold text-rose-500 transition-colors hover:bg-rose-500/15 hover:text-rose-400"
-          >
-            <Youtube className="h-3 w-3 text-rose-500" />
-            <span>Find Video</span>
-          </Button>
         </div>
       </div>
 
       {kids.length > 0 && (
-        <div className="divide-y divide-border/30 border-t border-border/30 bg-muted/5">
+        <div className="divide-y divide-border/40 border-t border-border/40">
           {kids.map((grandChild, gIdx) => (
-            <TopicNode
+            <SubtopicRow
               key={grandChild.id}
               topic={grandChild}
               depth={depth + 1}
-              index={gIdx}
+              numbering={`${numbering}.${gIdx + 1}`}
               rootModuleTitle={rootModuleTitle}
-              expandedModules={expandedModules}
-              onToggleExpand={onToggleExpand}
               coverageMap={coverageMap}
               activeSyllabusId={activeSyllabusId}
               fullTree={fullTree}
               onTreeUpdate={onTreeUpdate}
               onInspectTopic={onInspectTopic}
-              onFindModuleVideos={onFindModuleVideos}
               onFindSubtopicVideo={onFindSubtopicVideo}
+              onToggleManualStatus={onToggleManualStatus}
             />
           ))}
         </div>
@@ -567,13 +405,11 @@ function TopicNode({
 export default function SyllabusPage() {
   const { user, loading, signInAsDemo } = useAuth();
 
-  // Navigation / Filter State
+  // Workbench Navigation & Filter State
   const [searchQuery, setSearchQuery] = useState("");
-  const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({
-    "mod-1": true,
-    "mod-2": true,
-    "mod-3": true,
-  });
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [focusedUnitId, setFocusedUnitId] = useState<string | "all">("all");
+  const [collapsedInAllView, setCollapsedInAllView] = useState<Record<string, boolean>>({});
 
   // Syllabi State
   const [syllabusList, setSyllabusList] = useState<SyllabusResponse[]>([]);
@@ -596,7 +432,7 @@ export default function SyllabusPage() {
   // Inspector Drawer State
   const [inspectorTopic, setInspectorTopic] = useState<Topic | null>(null);
 
-  // Upload Modal State
+  // Upload State (shared between Empty State Workbench and Modal)
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [uploadTab, setUploadTab] = useState<"file" | "text">("file");
   const [syllabusName, setSyllabusName] = useState("");
@@ -619,7 +455,7 @@ export default function SyllabusPage() {
   const [watchedVideoIds, setWatchedVideoIds] = useState<Record<string, boolean>>({});
   const [loggingWatched, setLoggingWatched] = useState(false);
 
-  const containerRef = useGsapEntrance(".gsap-syllabus", 0.05);
+  const containerRef = useGsapEntrance(".gsap-syllabus", 0.04);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -640,6 +476,22 @@ export default function SyllabusPage() {
       scanAbortRef.current?.abort();
     };
   }, []);
+
+  // Keyboard Escape handler for drawers/modals
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (activeVideoModal) {
+        setActiveVideoModal(null);
+      } else if (videoDrawerContext) {
+        setVideoDrawerContext(null);
+      } else if (showUploadModal && !isUploading) {
+        setShowUploadModal(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeVideoModal, videoDrawerContext, showUploadModal, isUploading]);
 
   // Load syllabi list + indexed documents on login
   useEffect(() => {
@@ -666,6 +518,7 @@ export default function SyllabusPage() {
     if (!selectedSyllabusId) {
       setActiveSyllabus(null);
       setCoverage(null);
+      setFocusedUnitId("all");
       return;
     }
 
@@ -679,11 +532,8 @@ export default function SyllabusPage() {
         const sylData = await getSyllabus(selectedSyllabusId);
         if (cancelled) return;
         setActiveSyllabus(sylData);
-        const initialExp: Record<string, boolean> = {};
-        for (const mod of sylData.tree || []) {
-          initialExp[mod.id] = true;
-        }
-        setExpandedModules(initialExp);
+        setCollapsedInAllView({});
+        setFocusedUnitId(sylData.tree[0]?.id ?? "all");
       } catch (err) {
         console.warn("Failed to load syllabus details:", err);
       }
@@ -722,6 +572,7 @@ export default function SyllabusPage() {
         if (!nextId) {
           setActiveSyllabus(null);
           setCoverage(null);
+          setFocusedUnitId("all");
         }
       }
       notifySuccess("Syllabus deleted");
@@ -822,12 +673,14 @@ export default function SyllabusPage() {
         setSyllabusList((prev) =>
           prev.map((item) => (item.id === selectedSyllabusId ? updated : item)),
         );
-        setInspectorTopic(findTopicById(updated.tree, topicId));
+        setInspectorTopic((prev) =>
+          prev && prev.id === topicId ? findTopicById(updated.tree, topicId) : prev,
+        );
         toast.success(
           next === "mastered"
             ? "Marked topic as mastered"
             : next === "pinned"
-              ? "Pinned topic for exam prep"
+              ? "Pinned topic for exam focus"
               : "Cleared manual status",
         );
       } catch (err) {
@@ -879,10 +732,11 @@ export default function SyllabusPage() {
         created = await createSyllabus(syllabusName.trim(), syllabusText.trim());
       }
 
-      toast.success("Syllabus uploaded & parsed successfully!");
+      toast.success("Syllabus uploaded & parsed");
       setSyllabusList((prev) => [created, ...prev.filter((s) => s.id !== created.id)]);
       setSelectedSyllabusId(created.id);
       setActiveSyllabus(created);
+      setFocusedUnitId(created.tree[0]?.id ?? "all");
       setCoverage(null);
       setShowUploadModal(false);
       setSyllabusName("");
@@ -903,7 +757,7 @@ export default function SyllabusPage() {
       type: "module",
       topicId: moduleTopic.id,
       title: moduleTopic.title,
-      badge: `UNIT ${index + 1} • MODULE PLAYLISTS & VIDEOS`,
+      badge: `UNIT ${String(index + 1).padStart(2, "0")} · MODULE PLAYLISTS`,
       subtopics: descendants,
     });
     setBlockResources(null);
@@ -993,36 +847,40 @@ export default function SyllabusPage() {
   };
 
   const displayedTree: Topic[] = useMemo(() => {
-    if (syllabusList.length === 0) {
-      return DEFAULT_SYLLABUS_MODULES;
-    }
+    if (syllabusList.length === 0) return [];
     return activeSyllabus?.tree || [];
   }, [syllabusList.length, activeSyllabus]);
 
+  const coverageMap = useMemo(() => coverage?.topics ?? {}, [coverage]);
+
   const filteredTree = useMemo(
-    () => filterTreeByQuery(displayedTree, searchQuery),
-    [displayedTree, searchQuery],
+    () => filterTree(displayedTree, searchQuery, statusFilter, coverageMap),
+    [displayedTree, searchQuery, statusFilter, coverageMap],
   );
 
   const leafTopics = useMemo(() => collectLeafTopics(displayedTree), [displayedTree]);
-  const coverageMap = useMemo(() => coverage?.topics ?? {}, [coverage]);
 
-  const masteredLeaves = useMemo(
-    () =>
-      leafTopics.filter(
-        (leaf) =>
-          mapCoverageStatusToUi(coverageMap[leaf.id]?.status, leaf.manual_status) === "mastered",
-      ).length,
-    [leafTopics, coverageMap],
-  );
-
-  const detectedGapLeaves = useMemo(
-    () =>
-      leafTopics.filter(
-        (leaf) => mapCoverageStatusToUi(coverageMap[leaf.id]?.status, leaf.manual_status) === "gap",
-      ).length,
-    [leafTopics, coverageMap],
-  );
+  const counts = useMemo(() => {
+    let mastered = 0;
+    let learning = 0;
+    let gaps = 0;
+    let pinned = 0;
+    for (const leaf of leafTopics) {
+      if (leaf.manual_status === "pinned") pinned += 1;
+      const ui = mapCoverageStatusToUi(coverageMap[leaf.id]?.status, leaf.manual_status);
+      if (ui === "mastered") mastered += 1;
+      else if (ui === "learning") learning += 1;
+      else if (ui === "gap") gaps += 1;
+    }
+    return {
+      total: leafTopics.length,
+      mastered,
+      learning,
+      gaps,
+      pinned,
+      unscanned: Math.max(0, leafTopics.length - mastered - learning - gaps),
+    };
+  }, [leafTopics, coverageMap]);
 
   if (loading || !user) return null;
 
@@ -1030,344 +888,813 @@ export default function SyllabusPage() {
   const metadata = activeSyllabus?.metadata;
   const overallRounded = coverage ? Math.round(coverage.overall_score) : null;
 
-  return (
-    <div className="min-h-screen pb-32 pt-14 text-foreground selection:bg-primary/30 selection:text-foreground sm:pt-16">
-      <SiteHeader />
-      <main ref={containerRef} className="mx-auto max-w-7xl space-y-6 px-3 py-4 sm:px-6 lg:px-8">
-        {/* Page Header */}
-        <div className="gsap-syllabus">
-          <PageHeader
-            category="Course Syllabus"
-            title="Syllabus Intelligence"
-            description="Extract modules and sub-topics from course PDFs and photos. Stream Qdrant + LLM coverage analysis and discover targeted lecture videos."
-            icon={BookOpen}
-            badgeText={
-              activeSyllabus?.name ||
-              (syllabusList.length === 0 ? "Sample Curriculum Preview" : "Select a Syllabus")
-            }
-            badgeVariant="indigo"
-            actions={
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  data-agent-target="upload-syllabus-btn"
-                  onClick={() => setShowUploadModal(true)}
-                  size="sm"
-                  className="shadow-xs gap-2 rounded-xl bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90"
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>Upload Syllabus</span>
-                </Button>
-                <Link href="/gaps" data-agent-target="syllabus-gaps-btn">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-2 rounded-xl border-border/80 text-xs font-bold"
-                  >
-                    <Target className="h-4 w-4 text-primary" />
-                    <span>Gap Analysis</span>
-                    <ArrowRight className="ml-0.5 h-3.5 w-3.5" />
-                  </Button>
-                </Link>
-              </div>
-            }
-          />
-        </div>
+  const isSearchingOrFiltering = searchQuery.trim().length > 0 || statusFilter !== "all";
+  const effectiveFocus =
+    isSearchingOrFiltering || focusedUnitId === "all"
+      ? "all"
+      : displayedTree.some((u) => u.id === focusedUnitId)
+        ? focusedUnitId
+        : "all";
 
-        {/* Active Syllabus Controls Toolbar */}
-        {isRealSyllabusActive && (
-          <div className="gsap-syllabus bento-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card/85 p-3">
-            <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
-              <BookMarked className="h-4 w-4 text-primary" />
-              <span>Active Syllabus:</span>
-              <select
-                data-agent-target="syllabus-select"
-                value={selectedSyllabusId || ""}
-                onChange={(e) => {
-                  setConfirmDeleteId(null);
-                  setSelectedSyllabusId(e.target.value);
-                }}
-                className="rounded-xl border border-border/80 bg-muted/50 px-3 py-1.5 font-sans text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-              >
-                {syllabusList.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({new Date(s.created_at).toLocaleDateString()})
-                  </option>
-                ))}
-              </select>
+  const visibleUnits =
+    effectiveFocus === "all" ? filteredTree : filteredTree.filter((u) => u.id === effectiveFocus);
+
+  const focusedIndex =
+    effectiveFocus !== "all" ? displayedTree.findIndex((u) => u.id === effectiveFocus) : -1;
+  const prevUnit = focusedIndex > 0 ? displayedTree[focusedIndex - 1] : null;
+  const nextUnit =
+    focusedIndex >= 0 && focusedIndex < displayedTree.length - 1
+      ? displayedTree[focusedIndex + 1]
+      : null;
+
+  return (
+    <div className="min-h-screen pb-28 pt-14 text-foreground selection:bg-primary/25 selection:text-foreground sm:pt-16">
+      <SiteHeader />
+
+      <main ref={containerRef} className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
+        {/* Editorial Masthead & Command Strip */}
+        <header className="gsap-syllabus flex flex-col justify-between gap-5 border-b border-border/70 pb-6 lg:flex-row lg:items-end">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+              <span>Curriculum Workbench</span>
+              {isRealSyllabusActive && (
+                <>
+                  <span>/</span>
+                  <span className="text-foreground">
+                    {displayedTree.length} {displayedTree.length === 1 ? "Unit" : "Units"} ·{" "}
+                    {counts.total} Topics
+                  </span>
+                </>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <CourseDocsSelector
-                documents={documents}
-                selectedIds={selectedDocIds}
-                onChange={setSelectedDocIds}
-              />
+            <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              {activeSyllabus?.name || "Syllabus Intelligence"}
+            </h1>
 
-              <Button
-                type="button"
-                size="sm"
-                data-agent-target="run-coverage-btn"
-                disabled={isScanningCoverage}
-                onClick={() => void handleRunCoverageScan(Boolean(coverage))}
-                className="h-8 gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground hover:bg-primary/90"
-              >
-                {isScanningCoverage ? (
-                  <>
-                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                    <span>
-                      Scanning{" "}
-                      {scanProgress ? `${scanProgress.completed}/${scanProgress.total}` : "..."}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>{coverage ? "Re-scan Coverage" : "Run Coverage Scan"}</span>
-                  </>
+            {isRealSyllabusActive && metadata && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                {metadata.estimated_total_hours != null && (
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    <Clock className="h-3.5 w-3.5 text-primary" />
+                    {metadata.estimated_total_hours} est. hrs
+                  </span>
                 )}
-              </Button>
+                {metadata.exam_dates.map((dt) => (
+                  <span
+                    key={dt}
+                    className="inline-flex items-center gap-1.5 font-mono text-[11px] text-amber-600 dark:text-amber-400"
+                  >
+                    <Calendar className="h-3.5 w-3.5" />
+                    Exam {dt}
+                  </span>
+                ))}
+                {metadata.recommended_textbooks.length > 0 && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <BookOpen className="h-3.5 w-3.5" />
+                    {metadata.recommended_textbooks.slice(0, 2).join(" · ")}
+                    {metadata.recommended_textbooks.length > 2
+                      ? ` +${metadata.recommended_textbooks.length - 2}`
+                      : ""}
+                  </span>
+                )}
+                {metadata.grading_notes && (
+                  <span className="truncate text-muted-foreground/85">
+                    {metadata.grading_notes}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
 
-              {selectedSyllabusId &&
-                (confirmDeleteId === selectedSyllabusId ? (
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      disabled={deletingSyllabusId === selectedSyllabusId}
-                      onClick={() => void handleDeleteSyllabus(selectedSyllabusId)}
-                      className="h-8 rounded-xl px-3 text-xs font-semibold"
-                    >
-                      {deletingSyllabusId === selectedSyllabusId ? "Deleting..." : "Confirm Delete"}
-                    </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {isRealSyllabusActive && (
+              <>
+                <select
+                  data-agent-target="syllabus-select"
+                  value={selectedSyllabusId || ""}
+                  onChange={(e) => {
+                    setConfirmDeleteId(null);
+                    setSearchQuery("");
+                    setStatusFilter("all");
+                    setSelectedSyllabusId(e.target.value);
+                  }}
+                  aria-label="Select active syllabus"
+                  className="h-9 max-w-[230px] rounded-lg border border-border/80 bg-background px-3 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                >
+                  {syllabusList.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({new Date(s.created_at).toLocaleDateString()})
+                    </option>
+                  ))}
+                </select>
+
+                <CourseDocsSelector
+                  documents={documents}
+                  selectedIds={selectedDocIds}
+                  onChange={setSelectedDocIds}
+                />
+
+                <Button
+                  type="button"
+                  size="sm"
+                  data-agent-target="run-coverage-btn"
+                  disabled={isScanningCoverage}
+                  onClick={() => void handleRunCoverageScan(Boolean(coverage))}
+                  className="h-9 gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                >
+                  {isScanningCoverage ? (
+                    <>
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                      <span className="tabular-nums">
+                        Scanning{" "}
+                        {scanProgress ? `${scanProgress.completed}/${scanProgress.total}` : "..."}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>{coverage ? "Re-scan Notes" : "Scan Coverage"}</span>
+                    </>
+                  )}
+                </Button>
+
+                {selectedSyllabusId &&
+                  (confirmDeleteId === selectedSyllabusId ? (
+                    <div className="flex items-center gap-1 rounded-lg border border-destructive/40 bg-destructive/5 px-1.5 py-1">
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        disabled={deletingSyllabusId === selectedSyllabusId}
+                        onClick={() => void handleDeleteSyllabus(selectedSyllabusId)}
+                        className="h-7 rounded px-2.5 text-xs font-semibold"
+                      >
+                        {deletingSyllabusId === selectedSyllabusId ? "Deleting..." : "Confirm"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={deletingSyllabusId === selectedSyllabusId}
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="h-7 rounded px-2 text-xs"
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
                     <Button
                       size="sm"
                       variant="ghost"
-                      disabled={deletingSyllabusId === selectedSyllabusId}
-                      onClick={() => setConfirmDeleteId(null)}
-                      className="h-8 rounded-xl px-2.5 text-xs"
+                      onClick={() => setConfirmDeleteId(selectedSyllabusId)}
+                      title="Delete current syllabus"
+                      className="h-9 w-9 rounded-lg p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     >
-                      Cancel
+                      <Trash2 className="h-4 w-4" />
                     </Button>
-                  </div>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setConfirmDeleteId(selectedSyllabusId)}
-                    className="h-8 rounded-xl border-destructive/40 px-3 text-xs font-semibold text-destructive hover:bg-destructive/10"
-                  >
-                    Delete Syllabus
-                  </Button>
-                ))}
-            </div>
-          </div>
-        )}
+                  ))}
+              </>
+            )}
 
-        {/* Extracted Syllabus Metadata Ribbon */}
-        {isRealSyllabusActive &&
-          metadata &&
-          (metadata.estimated_total_hours != null ||
-            metadata.exam_dates.length > 0 ||
-            metadata.recommended_textbooks.length > 0 ||
-            metadata.grading_notes) && (
-            <div className="gsap-syllabus flex flex-wrap items-center gap-2 rounded-2xl border border-border/70 bg-card/70 px-4 py-2.5 text-xs">
-              {metadata.estimated_total_hours != null && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1 font-mono text-[11px] text-foreground">
-                  <Clock className="h-3 w-3 text-primary" />
-                  {metadata.estimated_total_hours} Total Hours
-                </span>
-              )}
-              {metadata.exam_dates.map((dt) => (
-                <span
-                  key={dt}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 font-mono text-[11px] text-amber-400"
-                >
-                  <Calendar className="h-3 w-3" />
-                  Exam: {dt}
-                </span>
-              ))}
-              {metadata.recommended_textbooks.length > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground">
-                  <BookOpen className="h-3 w-3 text-primary" />
-                  Textbooks: {metadata.recommended_textbooks.slice(0, 2).join(" • ")}
-                  {metadata.recommended_textbooks.length > 2
-                    ? ` (+${metadata.recommended_textbooks.length - 2})`
-                    : ""}
-                </span>
-              )}
-              {metadata.grading_notes && (
-                <span className="truncate text-[11px] text-muted-foreground">
-                  Grading: {metadata.grading_notes}
-                </span>
-              )}
-            </div>
-          )}
-
-        {/* Stale Coverage Alert Banner */}
-        {isRealSyllabusActive && coverage?.is_stale && (
-          <div className="gsap-syllabus flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-300">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
-              <span className="font-medium">
-                New course materials detected — re-scan to update scores.
-              </span>
-            </div>
             <Button
-              type="button"
+              data-agent-target="upload-syllabus-btn"
+              onClick={() => setShowUploadModal(true)}
               size="sm"
-              disabled={isScanningCoverage}
-              onClick={() => void handleRunCoverageScan(true)}
-              className="h-7 rounded-xl bg-amber-500 px-3 text-xs font-bold text-black hover:bg-amber-400"
+              variant={isRealSyllabusActive ? "outline" : "default"}
+              className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
             >
-              Re-scan
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add Syllabus</span>
             </Button>
-          </div>
-        )}
 
-        {/* Unscanned Prompt Banner (shown only on 404 when no coverage exists yet) */}
-        {isRealSyllabusActive && coverage === null && !isScanningCoverage && (
-          <div className="gsap-syllabus flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-xs">
-            <div className="flex items-center gap-2.5">
-              <Sparkles className="h-4 w-4 shrink-0 text-primary" />
-              <div>
-                <p className="font-semibold text-foreground">
-                  This syllabus has not been scored against your indexed notes yet.
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  Select course notes above (optional) and click Run Coverage Scan to evaluate each
-                  topic.
+            <Link href="/gaps" data-agent-target="syllabus-gaps-btn">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-1.5 rounded-lg px-3 text-xs font-semibold"
+              >
+                <Target className="h-3.5 w-3.5 text-primary" />
+                <span>Gap Analysis</span>
+                <ArrowRight className="h-3 w-3 opacity-70" />
+              </Button>
+            </Link>
+          </div>
+        </header>
+
+        {/* Empty State: Zero Dummy Syllabi — Direct Ingestion Workbench */}
+        {!isRealSyllabusActive ? (
+          <section className="gsap-syllabus grid grid-cols-1 gap-10 py-10 lg:grid-cols-12 lg:items-start">
+            <div className="space-y-6 lg:col-span-7">
+              <div className="space-y-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-primary">
+                  No Course Loaded
+                </span>
+                <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                  Add your first course syllabus to start tracking coverage
+                </h2>
+                <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+                  Upload a course PDF, snap a photo of a printed syllabus, or paste unit outlines.
+                  Polaris extracts units and subtopics cleanly without sample placeholders.
                 </p>
               </div>
+
+              <form
+                onSubmit={handleUploadSyllabus}
+                className="space-y-4 rounded-xl border border-border/70 bg-card/40 p-5 sm:p-6"
+              >
+                <div className="flex items-center justify-between gap-3 border-b border-border/50 pb-3">
+                  <div className="flex gap-4 text-xs font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setUploadTab("file")}
+                      className={cn(
+                        "border-b-2 pb-1 transition-colors",
+                        uploadTab === "file"
+                          ? "border-primary text-foreground"
+                          : "border-transparent text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      PDF or Photo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUploadTab("text")}
+                      className={cn(
+                        "border-b-2 pb-1 transition-colors",
+                        uploadTab === "text"
+                          ? "border-primary text-foreground"
+                          : "border-transparent text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      Paste Text
+                    </button>
+                  </div>
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    PDF · JPG · PNG · TXT
+                  </span>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-foreground">
+                    Course Name
+                  </label>
+                  <input
+                    type="text"
+                    value={syllabusName}
+                    onChange={(e) => setSyllabusName(e.target.value)}
+                    placeholder="e.g. CS 301 — Operating Systems"
+                    required
+                    className="h-9 w-full rounded-lg border border-border/80 bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+
+                {uploadTab === "file" ? (
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="cursor-pointer rounded-lg border border-dashed border-border bg-muted/20 p-6 text-center transition-colors hover:border-primary/60 hover:bg-muted/30"
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md,image/*"
+                      className="hidden"
+                      onChange={handleFileSelect}
+                    />
+                    {imagePreviewUrl ? (
+                      <div className="space-y-2">
+                        <img
+                          src={imagePreviewUrl}
+                          alt="Syllabus Preview"
+                          className="mx-auto max-h-40 rounded border border-border/70 object-contain"
+                        />
+                        <p className="font-mono text-xs font-medium text-primary">
+                          {uploadFile?.name}
+                        </p>
+                      </div>
+                    ) : uploadFile ? (
+                      <div className="space-y-1">
+                        <FileText className="mx-auto h-6 w-6 text-primary" />
+                        <p className="font-mono text-xs font-medium text-foreground">
+                          {uploadFile.name}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">Click to replace file</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <Upload className="mx-auto h-5 w-5 text-muted-foreground" />
+                        <p className="text-xs font-medium text-foreground">
+                          Select a syllabus PDF or photo
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Up to 20 MB · Vision OCR enabled for camera captures
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <textarea
+                    value={syllabusText}
+                    onChange={(e) => setSyllabusText(e.target.value)}
+                    placeholder="Paste modules, unit numbers, and topic lists..."
+                    rows={6}
+                    required
+                    className="w-full resize-none rounded-lg border border-border/80 bg-background p-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                )}
+
+                <div className="flex justify-end pt-1">
+                  <Button
+                    type="submit"
+                    disabled={isUploading}
+                    size="sm"
+                    className="h-9 gap-2 rounded-lg px-4 text-xs font-semibold"
+                  >
+                    {isUploading ? (
+                      <>
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                        <span>Parsing Syllabus…</span>
+                      </>
+                    ) : (
+                      <>
+                        <BookOpen className="h-3.5 w-3.5" />
+                        <span>Build Curriculum Workbench</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </form>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => void handleRunCoverageScan(false)}
-              className="h-8 gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground hover:bg-primary/90"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Run Coverage Scan</span>
-            </Button>
-          </div>
+
+            {/* Minimal workflow steps rail */}
+            <aside className="space-y-5 border-t border-border/60 pt-6 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                How It Works
+              </p>
+              <ol className="space-y-6">
+                <li className="flex gap-4">
+                  <span className="font-mono text-xs font-semibold tabular-nums text-primary">
+                    01
+                  </span>
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-medium text-foreground">
+                      Structured unit &amp; subtopic tree
+                    </h3>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      PDFs, screenshots, and raw text are parsed into numbered units and editable
+                      leaf topics—including exam dates and textbooks when present.
+                    </p>
+                  </div>
+                </li>
+                <li className="flex gap-4">
+                  <span className="font-mono text-xs font-semibold tabular-nums text-primary">
+                    02
+                  </span>
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-medium text-foreground">
+                      Note-to-topic coverage grading
+                    </h3>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      Scope any subset of your uploaded course notes and stream per-module coverage
+                      scores with exact citations and missing concepts.
+                    </p>
+                  </div>
+                </li>
+                <li className="flex gap-4">
+                  <span className="font-mono text-xs font-semibold tabular-nums text-primary">
+                    03
+                  </span>
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-medium text-foreground">
+                      Targeted revision &amp; lecture playlists
+                    </h3>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      Filter straight to uncovered gaps, bookmark high-yield exam topics, and watch
+                      ranked lecture breakdowns inline.
+                    </p>
+                  </div>
+                </li>
+              </ol>
+            </aside>
+          </section>
+        ) : (
+          <>
+            {/* Single Hairline Telemetry Ribbon (Replaces 3 generic StatCard boxes) */}
+            <section className="gsap-syllabus mt-5 grid grid-cols-1 divide-y divide-border/60 rounded-xl border border-border/70 bg-card/40 md:grid-cols-12 md:divide-x md:divide-y-0">
+              <div className="flex flex-col justify-between gap-3 p-4 md:col-span-6">
+                <div className="flex items-baseline justify-between gap-4">
+                  <div className="flex items-baseline gap-2.5">
+                    <span className="font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+                      {overallRounded !== null ? `${overallRounded}%` : "Unscanned"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">overall note coverage</span>
+                    {coverage?.score_delta != null && (
+                      <span
+                        className={cn(
+                          "font-mono text-[11px] tabular-nums",
+                          coverage.score_delta >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400",
+                        )}
+                      >
+                        {coverage.score_delta >= 0 ? "+" : ""}
+                        {Math.round(coverage.score_delta)}%
+                      </span>
+                    )}
+                  </div>
+
+                  {coverage?.is_stale ? (
+                    <button
+                      type="button"
+                      disabled={isScanningCoverage}
+                      onClick={() => void handleRunCoverageScan(true)}
+                      className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-600 transition-colors hover:bg-amber-500/25 dark:text-amber-400"
+                    >
+                      <AlertTriangle className="h-3 w-3" />
+                      Notes updated · Re-scan
+                    </button>
+                  ) : coverage === null && !isScanningCoverage ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleRunCoverageScan(false)}
+                      className="font-mono text-[11px] font-medium text-primary hover:underline"
+                    >
+                      Run initial scan →
+                    </button>
+                  ) : null}
+                </div>
+
+                {/* Proportional segmented bar across leaf topics */}
+                <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  {counts.total > 0 && (
+                    <>
+                      <div
+                        className="bg-emerald-500 transition-all duration-500"
+                        style={{ width: `${(counts.mastered / counts.total) * 100}%` }}
+                      />
+                      <div
+                        className="bg-amber-500 transition-all duration-500"
+                        style={{ width: `${(counts.learning / counts.total) * 100}%` }}
+                      />
+                      <div
+                        className="bg-rose-500 transition-all duration-500"
+                        style={{ width: `${(counts.gaps / counts.total) * 100}%` }}
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Interactive Topic Breakdown & Quick Filters */}
+              <div className="flex flex-wrap items-center gap-2 p-4 md:col-span-6">
+                {(
+                  [
+                    { id: "all", label: "All", count: counts.total, dot: "bg-foreground/40" },
+                    {
+                      id: "mastered",
+                      label: "Mastered",
+                      count: counts.mastered,
+                      dot: "bg-emerald-500",
+                    },
+                    {
+                      id: "learning",
+                      label: "In Review",
+                      count: counts.learning,
+                      dot: "bg-amber-500",
+                    },
+                    { id: "gap", label: "Gaps", count: counts.gaps, dot: "bg-rose-500" },
+                    { id: "pinned", label: "Exam Focus", count: counts.pinned, dot: "bg-primary" },
+                  ] as const
+                ).map((item) => {
+                  const active = statusFilter === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setStatusFilter(item.id)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors",
+                        active
+                          ? "border-primary/50 bg-primary/10 font-semibold text-foreground"
+                          : "border-border/60 bg-background/50 text-muted-foreground hover:border-border hover:text-foreground",
+                      )}
+                    >
+                      <span className={cn("h-1.5 w-1.5 rounded-full", item.dot)} />
+                      <span>{item.label}</span>
+                      <span className="font-mono text-[11px] tabular-nums opacity-75">
+                        {item.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Split Master-Detail Curriculum Workbench */}
+            <div className="gsap-syllabus mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+              {/* Left Sticky Course Spine */}
+              <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="text"
+                    data-agent-target="syllabus-search-input"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Filter units or topics..."
+                    className="h-9 w-full rounded-lg border border-border/80 bg-background pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      aria-label="Clear filter"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <nav
+                  aria-label="Course units"
+                  className="overflow-hidden rounded-xl border border-border/70 bg-card/30"
+                >
+                  <div className="flex items-center justify-between border-b border-border/60 px-3.5 py-2.5">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                      Unit Spine
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setStatusFilter("all");
+                        setFocusedUnitId("all");
+                      }}
+                      className={cn(
+                        "font-mono text-[11px] transition-colors",
+                        effectiveFocus === "all"
+                          ? "font-semibold text-primary"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      View All
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-border/40">
+                    {displayedTree.map((unit, idx) => {
+                      const stats = computeUnitStats(unit, coverageMap);
+                      const isSelected = effectiveFocus === unit.id;
+                      return (
+                        <button
+                          key={unit.id}
+                          type="button"
+                          onClick={() => {
+                            if (isSearchingOrFiltering) {
+                              setSearchQuery("");
+                              setStatusFilter("all");
+                            }
+                            setFocusedUnitId(unit.id);
+                          }}
+                          className={cn(
+                            "group flex w-full items-start gap-3 px-3.5 py-3 text-left transition-colors",
+                            isSelected ? "bg-primary/[0.08] text-foreground" : "hover:bg-muted/40",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "mt-0.5 font-mono text-[11px] font-semibold tabular-nums",
+                              isSelected ? "text-primary" : "text-muted-foreground",
+                            )}
+                          >
+                            {String(idx + 1).padStart(2, "0")}
+                          </span>
+
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <p className="line-clamp-2 text-xs font-medium leading-snug text-foreground">
+                              {unit.title}
+                            </p>
+                            <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                              <span className="tabular-nums">
+                                {stats.leafCount} topics
+                                {stats.gaps > 0 && (
+                                  <span className="ml-1.5 font-mono text-rose-500">
+                                    · {stats.gaps} {stats.gaps === 1 ? "gap" : "gaps"}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="font-mono tabular-nums text-foreground/80">
+                                {stats.pct !== null ? `${stats.pct}%` : "—"}
+                              </span>
+                            </div>
+                            <div className="h-0.5 w-full overflow-hidden rounded-full bg-muted">
+                              <div
+                                className="h-full bg-primary transition-all duration-300"
+                                style={{ width: `${stats.pct ?? 0}%` }}
+                              />
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </nav>
+              </aside>
+
+              {/* Right Focused Curriculum Sheet */}
+              <section className="space-y-6 lg:col-span-8">
+                {visibleUnits.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border/80 bg-card/30 px-6 py-14 text-center">
+                    <p className="text-sm font-medium text-foreground">No matching topics found</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Try clearing your search query or switching the status filter back to All.
+                    </p>
+                    {(searchQuery || statusFilter !== "all") && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setStatusFilter("all");
+                        }}
+                        className="mt-4 h-8 rounded-lg text-xs"
+                      >
+                        Reset Filters
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  visibleUnits.map((unit) => {
+                    const realIndex = displayedTree.findIndex((u) => u.id === unit.id);
+                    const unitNumber = realIndex >= 0 ? realIndex + 1 : 1;
+                    const stats = computeUnitStats(unit, coverageMap);
+                    const kids = unit.children || [];
+                    const isAllMode = effectiveFocus === "all";
+                    const isExpanded = isAllMode ? !(collapsedInAllView[unit.id] ?? false) : true;
+
+                    return (
+                      <article
+                        key={unit.id}
+                        className="overflow-hidden rounded-xl border border-border/75 bg-card/45"
+                      >
+                        {/* Unit Header */}
+                        <div className="flex flex-col justify-between gap-4 border-b border-border/60 px-5 py-4 sm:flex-row sm:items-start">
+                          <div className="min-w-0 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                              {isAllMode && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setCollapsedInAllView((prev) => ({
+                                      ...prev,
+                                      [unit.id]: !isExpanded,
+                                    }))
+                                  }
+                                  aria-label="Toggle unit rows"
+                                  className="rounded p-0.5 hover:bg-muted hover:text-foreground"
+                                >
+                                  {isExpanded ? (
+                                    <ChevronDown className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <ChevronRight className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                              )}
+                              <span className="font-semibold text-primary">
+                                UNIT {String(unitNumber).padStart(2, "0")}
+                              </span>
+                              <span>·</span>
+                              <span className="tabular-nums">{stats.leafCount} subtopics</span>
+                              {unit.estimated_hours != null && unit.estimated_hours > 0 && (
+                                <>
+                                  <span>·</span>
+                                  <span className="tabular-nums">{unit.estimated_hours} hrs</span>
+                                </>
+                              )}
+                              {stats.pct !== null && (
+                                <>
+                                  <span>·</span>
+                                  <span className="font-semibold tabular-nums text-foreground">
+                                    {stats.pct}% covered
+                                  </span>
+                                </>
+                              )}
+                            </div>
+
+                            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                              {unit.title}
+                            </h2>
+
+                            {unit.description && (
+                              <p className="text-xs leading-relaxed text-muted-foreground">
+                                {unit.description}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                            {isRealSyllabusActive && selectedSyllabusId && (
+                              <InlineTopicEditor
+                                syllabusId={selectedSyllabusId}
+                                tree={displayedTree}
+                                topic={unit}
+                                onTreeUpdate={handleTreeUpdate}
+                              />
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setInspectorTopic(unit)}
+                              className="h-8 gap-1.5 rounded-lg text-xs"
+                            >
+                              <Eye className="h-3.5 w-3.5 text-primary" />
+                              <span>Inspect</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => void handleFindVideosForModule(unit, unitNumber - 1)}
+                              className="h-8 gap-1.5 rounded-lg border-rose-500/30 bg-rose-500/5 text-xs font-medium text-rose-500 hover:bg-rose-500/15 hover:text-rose-400"
+                            >
+                              <Youtube className="h-3.5 w-3.5" />
+                              <span>Module Lectures</span>
+                            </Button>
+                          </div>
+                        </div>
+
+                        {/* Subtopic Rows */}
+                        {isExpanded && (
+                          <div className="divide-y divide-border/50">
+                            {kids.length === 0 ? (
+                              <div className="px-5 py-8 text-center text-xs text-muted-foreground">
+                                No subtopics listed in this unit. Click Inspect to review unit-level
+                                coverage or use &quot;+&quot; above to add subtopics.
+                              </div>
+                            ) : (
+                              kids.map((child, cIdx) => (
+                                <SubtopicRow
+                                  key={child.id}
+                                  topic={child}
+                                  depth={1}
+                                  numbering={`${unitNumber}.${cIdx + 1}`}
+                                  rootModuleTitle={unit.title}
+                                  coverageMap={coverageMap}
+                                  activeSyllabusId={
+                                    isRealSyllabusActive ? selectedSyllabusId : null
+                                  }
+                                  fullTree={displayedTree}
+                                  onTreeUpdate={handleTreeUpdate}
+                                  onInspectTopic={setInspectorTopic}
+                                  onFindSubtopicVideo={handleFindVideosForSubtopic}
+                                  onToggleManualStatus={handleToggleManualStatus}
+                                />
+                              ))
+                            )}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })
+                )}
+
+                {/* Focused Unit Prev/Next Navigation */}
+                {effectiveFocus !== "all" && (prevUnit || nextUnit) && (
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    {prevUnit ? (
+                      <button
+                        type="button"
+                        onClick={() => setFocusedUnitId(prevUnit.id)}
+                        className="group flex items-center gap-2 rounded-lg border border-border/70 bg-card/30 px-3 py-2 text-left text-xs transition-colors hover:border-border hover:bg-muted/40"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground" />
+                        <span className="max-w-[200px] truncate font-medium text-foreground">
+                          {prevUnit.title}
+                        </span>
+                      </button>
+                    ) : (
+                      <div />
+                    )}
+
+                    {nextUnit && (
+                      <button
+                        type="button"
+                        onClick={() => setFocusedUnitId(nextUnit.id)}
+                        className="group flex items-center gap-2 rounded-lg border border-border/70 bg-card/30 px-3 py-2 text-right text-xs transition-colors hover:border-border hover:bg-muted/40"
+                      >
+                        <span className="max-w-[200px] truncate font-medium text-foreground">
+                          {nextUnit.title}
+                        </span>
+                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
+            </div>
+          </>
         )}
-
-        {/* Telemetry Stats Grid */}
-        <div className="gsap-syllabus grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {overallRounded !== null ? (
-            <StatCard
-              label="Curriculum Coverage"
-              numericValue={overallRounded}
-              value={`${overallRounded}%`}
-              suffix="%"
-              icon={BookMarked}
-              colorScheme="emerald"
-              trend={
-                coverage?.score_delta != null
-                  ? `${coverage.score_delta >= 0 ? "+" : ""}${Math.round(coverage.score_delta)}% vs prev`
-                  : "Vector + Rubric"
-              }
-              trendPositive={coverage?.score_delta == null || coverage.score_delta >= 0}
-              tag={coverage?.is_stale ? "Stale" : "Synced"}
-            />
-          ) : (
-            <StatCard
-              label="Curriculum Coverage"
-              value="—"
-              icon={BookMarked}
-              colorScheme="emerald"
-              trend={isRealSyllabusActive ? "Ready to scan" : "Preview mode"}
-              trendPositive
-              tag="Unscanned"
-            />
-          )}
-
-          <StatCard
-            label="Mastered Topics"
-            numericValue={masteredLeaves}
-            value={`${masteredLeaves}`}
-            suffix={` / ${leafTopics.length || 0}`}
-            icon={CheckCircle2}
-            colorScheme="primary"
-            trend={`${leafTopics.length} Leaf Topics`}
-            trendPositive
-            tag="Verified"
-          />
-
-          <StatCard
-            label="Detected Gaps"
-            numericValue={detectedGapLeaves}
-            value={`${detectedGapLeaves}`}
-            icon={Layers}
-            colorScheme="purple"
-            trend={
-              metadata?.estimated_total_hours != null
-                ? `${metadata.estimated_total_hours} hrs est.`
-                : `${displayedTree.length} Modules`
-            }
-            trendPositive={detectedGapLeaves === 0}
-            tag="Curriculum Blocks"
-          />
-        </div>
-
-        {/* Search & Legend Bar */}
-        <div className="gsap-syllabus space-y-3">
-          <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-            <div className="relative max-w-md flex-1">
-              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="text"
-                data-agent-target="syllabus-search-input"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search modules or exact sub-topics..."
-                className="shadow-xs w-full rounded-xl border border-border/80 bg-card/85 py-1.5 pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="font-mono text-[10px] text-muted-foreground">Legend:</span>
-              <span className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[9px] font-bold text-emerald-500">
-                Mastered (&gt;=70%)
-              </span>
-              <span className="rounded-md border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 font-mono text-[9px] font-bold text-amber-500">
-                In Review (30-69%)
-              </span>
-              <span className="rounded-md border border-rose-500/20 bg-rose-500/10 px-2 py-0.5 font-mono text-[9px] font-bold text-rose-500">
-                Gap (&lt;30%)
-              </span>
-            </div>
-          </div>
-
-          {/* Recursive Topic Tree */}
-          <div className="space-y-4">
-            {filteredTree.length === 0 ? (
-              <Card className="rounded-2xl border border-border/80 bg-card/85 p-8 text-center text-xs text-muted-foreground">
-                No modules or subtopics matched &quot;{searchQuery}&quot;.
-              </Card>
-            ) : (
-              filteredTree.map((modTopic, modIdx) => (
-                <TopicNode
-                  key={modTopic.id}
-                  topic={modTopic}
-                  depth={0}
-                  index={modIdx}
-                  rootModuleTitle={modTopic.title}
-                  expandedModules={expandedModules}
-                  onToggleExpand={(id) =>
-                    setExpandedModules((prev) => ({ ...prev, [id]: !(prev[id] ?? true) }))
-                  }
-                  coverageMap={coverageMap}
-                  activeSyllabusId={isRealSyllabusActive ? selectedSyllabusId : null}
-                  fullTree={displayedTree}
-                  onTreeUpdate={handleTreeUpdate}
-                  onInspectTopic={setInspectorTopic}
-                  onFindModuleVideos={handleFindVideosForModule}
-                  onFindSubtopicVideo={handleFindVideosForSubtopic}
-                />
-              ))
-            )}
-          </div>
-        </div>
       </main>
 
       {/* Coverage Inspector Drawer */}
@@ -1380,37 +1707,39 @@ export default function SyllabusPage() {
 
       {/* Upload Syllabus Modal (Supports PDF, Photos/Images, and Text) */}
       {showUploadModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-md duration-200 animate-in fade-in">
-          <div className="w-full max-w-lg space-y-5 rounded-3xl border border-border/80 bg-card p-6 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="rounded-xl border border-primary/20 bg-primary/10 p-2.5 text-primary">
-                  <Upload className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-foreground">Upload Course Syllabus</h3>
-                  <p className="text-xs text-muted-foreground">
-                    Parse syllabus photos, camera captures, PDFs, or paste text
-                  </p>
-                </div>
+        <div
+          onClick={() => !isUploading && setShowUploadModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm duration-150 animate-in fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg space-y-5 rounded-2xl border border-border bg-card p-6 shadow-2xl"
+          >
+            <div className="flex items-start justify-between">
+              <div className="space-y-1">
+                <h3 className="text-base font-semibold text-foreground">Add Course Syllabus</h3>
+                <p className="text-xs text-muted-foreground">
+                  Upload a PDF, camera photo, or paste your curriculum outline.
+                </p>
               </div>
               <button
-                onClick={() => setShowUploadModal(false)}
+                type="button"
+                onClick={() => !isUploading && setShowUploadModal(false)}
                 className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="flex gap-1 rounded-xl bg-muted/60 p-1">
+            <div className="flex gap-4 border-b border-border/60 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setUploadTab("file")}
                 className={cn(
-                  "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-all",
+                  "flex items-center gap-1.5 border-b-2 pb-2 transition-colors",
                   uploadTab === "file"
-                    ? "shadow-xs bg-card text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "border-primary text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 <FileText className="h-3.5 w-3.5" />
@@ -1420,10 +1749,10 @@ export default function SyllabusPage() {
                 type="button"
                 onClick={() => setUploadTab("text")}
                 className={cn(
-                  "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-all",
+                  "flex items-center gap-1.5 border-b-2 pb-2 transition-colors",
                   uploadTab === "text"
-                    ? "shadow-xs bg-card text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "border-primary text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 <BookOpen className="h-3.5 w-3.5" />
@@ -1433,27 +1762,27 @@ export default function SyllabusPage() {
 
             <form onSubmit={handleUploadSyllabus} className="space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-bold text-foreground">
+                <label className="mb-1.5 block text-xs font-medium text-foreground">
                   Course or Subject Name
                 </label>
                 <input
                   type="text"
                   value={syllabusName}
                   onChange={(e) => setSyllabusName(e.target.value)}
-                  placeholder="e.g. CS 301 — Advanced Algorithms & Data Structures"
+                  placeholder="e.g. CS 301 — Operating Systems"
                   required
-                  className="w-full rounded-xl border border-border/80 bg-muted/40 px-3.5 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="h-9 w-full rounded-lg border border-border/80 bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                 />
               </div>
 
               {uploadTab === "file" ? (
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-foreground">
-                    Syllabus Photo or Document (JPG, PNG, WebP, PDF, TXT)
+                  <label className="mb-1.5 block text-xs font-medium text-foreground">
+                    Syllabus File (PDF, JPG, PNG, WebP, TXT)
                   </label>
                   <div
                     onClick={() => fileInputRef.current?.click()}
-                    className="cursor-pointer rounded-2xl border-2 border-dashed border-border/80 bg-muted/20 p-5 text-center transition-colors hover:border-primary/60"
+                    className="cursor-pointer rounded-xl border border-dashed border-border bg-muted/20 p-5 text-center transition-colors hover:border-primary/60"
                   >
                     <input
                       ref={fileInputRef}
@@ -1465,40 +1794,37 @@ export default function SyllabusPage() {
 
                     {imagePreviewUrl ? (
                       <div className="space-y-2">
-                        <div className="relative mx-auto max-h-44 overflow-hidden rounded-xl border border-border/80 bg-black/20">
+                        <div className="mx-auto max-h-44 overflow-hidden rounded-lg border border-border/80 bg-black/20">
                           <img
                             src={imagePreviewUrl}
                             alt="Syllabus Preview"
-                            className="mx-auto max-h-44 rounded-xl object-contain"
+                            className="mx-auto max-h-44 object-contain"
                           />
                         </div>
-                        <div className="flex items-center justify-center gap-2 truncate font-mono text-xs font-bold text-primary">
+                        <div className="flex items-center justify-center gap-1.5 truncate font-mono text-xs font-medium text-primary">
                           <ImageIcon className="h-3.5 w-3.5" />
                           <span className="truncate">{uploadFile?.name}</span>
-                          <span className="font-mono text-[10px] text-muted-foreground">
+                          <span className="text-[10px] text-muted-foreground">
                             ({Math.round((uploadFile?.size || 0) / 1024)} KB)
                           </span>
                         </div>
-                        <p className="text-[10px] text-muted-foreground">
-                          Photo ready for AI vision transcription & module extraction
-                        </p>
                       </div>
                     ) : uploadFile ? (
                       <div className="space-y-1">
-                        <FileText className="mx-auto mb-1 h-7 w-7 text-primary" />
-                        <p className="truncate font-mono text-xs font-bold text-primary">
-                          Selected: {uploadFile.name}
+                        <FileText className="mx-auto mb-1 h-6 w-6 text-primary" />
+                        <p className="truncate font-mono text-xs font-medium text-primary">
+                          {uploadFile.name}
                         </p>
-                        <p className="text-[10px] text-muted-foreground">Click to change file</p>
+                        <p className="text-[11px] text-muted-foreground">Click to change file</p>
                       </div>
                     ) : (
                       <>
-                        <Upload className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
+                        <Upload className="mx-auto mb-2 h-5 w-5 text-muted-foreground" />
                         <p className="text-xs font-medium text-foreground">
-                          Click to select or drag & drop syllabus photo or PDF
+                          Click to select a PDF or syllabus photo
                         </p>
-                        <p className="mt-0.5 text-[10px] text-muted-foreground">
-                          Photos (JPG, PNG, WebP) & Documents (PDF, TXT) up to 20 MB
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          Up to 20 MB · Vision OCR ready
                         </p>
                       </>
                     )}
@@ -1506,28 +1832,28 @@ export default function SyllabusPage() {
                 </div>
               ) : (
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-foreground">
+                  <label className="mb-1.5 block text-xs font-medium text-foreground">
                     Syllabus Text
                   </label>
                   <textarea
                     value={syllabusText}
                     onChange={(e) => setSyllabusText(e.target.value)}
-                    placeholder="Paste modules, unit breakdowns, chapters, and sub-topics here..."
+                    placeholder="Paste modules, unit breakdowns, chapters, and subtopics..."
                     rows={6}
                     required
-                    className="w-full resize-none rounded-xl border border-border/80 bg-muted/40 px-3.5 py-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="w-full resize-none rounded-lg border border-border/80 bg-background p-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
               )}
 
-              <div className="flex justify-end gap-2.5 pt-2">
+              <div className="flex justify-end gap-2 pt-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
                   onClick={() => setShowUploadModal(false)}
                   disabled={isUploading}
-                  className="rounded-xl text-xs"
+                  className="h-9 rounded-lg text-xs"
                 >
                   Cancel
                 </Button>
@@ -1535,17 +1861,17 @@ export default function SyllabusPage() {
                   type="submit"
                   disabled={isUploading}
                   size="sm"
-                  className="gap-2 rounded-xl bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90"
+                  className="h-9 gap-2 rounded-lg text-xs font-semibold"
                 >
                   {isUploading ? (
                     <>
                       <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                      <span>Transcribing & Parsing…</span>
+                      <span>Extracting…</span>
                     </>
                   ) : (
                     <>
                       <BookOpen className="h-3.5 w-3.5" />
-                      <span>Extract Modules & Subtopics</span>
+                      <span>Extract Syllabus</span>
                     </>
                   )}
                 </Button>
@@ -1555,59 +1881,59 @@ export default function SyllabusPage() {
         </div>
       )}
 
-      {/* Suggested Videos & Playlists Modal / Drawer */}
+      {/* Suggested Videos & Playlists Drawer */}
       {videoDrawerContext && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-3 backdrop-blur-md duration-200 animate-in fade-in sm:p-6">
-          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-border/80 bg-card shadow-2xl">
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border/80 bg-muted/20 p-4 sm:p-5">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-md border border-rose-500/20 bg-rose-500/10 px-2 py-0.5 font-mono text-[9px] font-bold text-rose-500">
-                    {videoDrawerContext.badge}
-                  </span>
+        <div
+          onClick={() => setVideoDrawerContext(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-3 backdrop-blur-sm duration-150 animate-in fade-in sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+          >
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border/80 px-5 py-4">
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-rose-500">
+                  <span>{videoDrawerContext.badge}</span>
                   {videoDrawerContext.type === "module" && (
-                    <span className="rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-[9px] font-bold text-primary">
-                      {videoDrawerContext.subtopics.length} Sub-topics
+                    <span className="text-muted-foreground">
+                      · {videoDrawerContext.subtopics.length} subtopics
                     </span>
                   )}
                 </div>
-                <h3 className="flex items-center gap-2 text-base font-bold text-foreground sm:text-lg">
+                <h3 className="flex items-center gap-2 truncate text-base font-semibold text-foreground sm:text-lg">
                   <Youtube className="h-5 w-5 shrink-0 text-rose-500" />
                   <span className="truncate">{videoDrawerContext.title}</span>
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setVideoDrawerContext(null)}
-                className="rounded-xl p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
+            <div className="flex-1 space-y-6 overflow-y-auto p-5">
               {loadingResources ? (
-                <div className="space-y-3 py-16 text-center">
-                  <div className="flex items-center justify-center">
-                    <div className="rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-rose-500">
-                      <Youtube className="h-8 w-8" />
-                    </div>
-                  </div>
-                  <h4 className="text-sm font-bold text-foreground">
-                    Discovering YouTube Video Lectures & Playlists…
+                <div className="space-y-2 py-16 text-center">
+                  <RefreshCw className="mx-auto h-6 w-6 animate-spin text-rose-500" />
+                  <h4 className="text-sm font-semibold text-foreground">
+                    Finding lecture breakdowns &amp; playlists…
                   </h4>
                   <p className="font-mono text-xs text-muted-foreground">
-                    Searching ranked educational videos for &quot;{videoDrawerContext.title}&quot;
+                    {videoDrawerContext.title}
                   </p>
                 </div>
               ) : videoDrawerContext.type === "subtopic" ? (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h4 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-foreground sm:text-sm">
-                      <Play className="h-4 w-4 text-primary" />
-                      <span>Recommended Videos for Exact Sub-topic</span>
+                    <h4 className="font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Recommended Lectures
                     </h4>
-                    <span className="font-mono text-[10px] text-muted-foreground">
-                      {directVideos.length || (blockResources?.videos.length ?? 0)} videos found
+                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                      {directVideos.length || (blockResources?.videos.length ?? 0)} found
                     </span>
                   </div>
 
@@ -1617,11 +1943,8 @@ export default function SyllabusPage() {
 
                     if (vids.length === 0) {
                       return (
-                        <div className="space-y-1 rounded-2xl border border-border/40 bg-muted/20 p-8 text-center text-xs text-muted-foreground">
-                          <p>No video tutorials discovered for this subtopic.</p>
-                          <p className="text-[11px]">
-                            Try checking back in a moment or searching on YouTube directly.
-                          </p>
+                        <div className="rounded-xl border border-border/60 bg-muted/20 p-8 text-center text-xs text-muted-foreground">
+                          No video tutorials discovered for this subtopic yet.
                         </div>
                       );
                     }
@@ -1631,15 +1954,15 @@ export default function SyllabusPage() {
                         {vids.map((video, vIdx) => (
                           <div
                             key={vIdx}
-                            className="bento-card shadow-xs group flex flex-col justify-between space-y-3 rounded-2xl border border-border/80 bg-card/90 p-3.5 transition-all hover:border-primary/40"
+                            className="group flex flex-col justify-between space-y-3 rounded-xl border border-border/75 bg-background/50 p-3.5 transition-colors hover:border-primary/40"
                           >
                             <div className="space-y-2.5">
                               <div className="flex gap-3">
-                                <div className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-xl bg-muted sm:w-32">
+                                <div className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-muted sm:w-32">
                                   <img
                                     src={video.thumbnail_url}
                                     alt={video.title}
-                                    className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                                    className="h-full w-full object-cover"
                                     onError={(e) => {
                                       (e.target as HTMLElement).style.display = "none";
                                     }}
@@ -1652,21 +1975,17 @@ export default function SyllabusPage() {
                                 </div>
 
                                 <div className="min-w-0 flex-1 space-y-1">
-                                  <h5 className="line-clamp-2 text-xs font-bold leading-snug text-foreground">
+                                  <h5 className="line-clamp-2 text-xs font-semibold leading-snug text-foreground">
                                     {video.title}
                                   </h5>
-                                  <p className="flex items-center gap-1 truncate font-mono text-[11px] text-muted-foreground">
-                                    <Youtube className="h-3 w-3 shrink-0 text-rose-500" />
+                                  <p className="truncate font-mono text-[11px] text-muted-foreground">
                                     {video.channel_title}
                                   </p>
                                 </div>
                               </div>
 
                               {video.why_recommended && (
-                                <p className="rounded-xl border border-border/40 bg-muted/40 p-2 font-sans text-[11px] leading-relaxed text-muted-foreground">
-                                  <span className="font-semibold text-foreground">
-                                    Why Recommended:
-                                  </span>{" "}
+                                <p className="rounded-lg bg-muted/40 p-2 text-[11px] leading-relaxed text-muted-foreground">
                                   {video.why_recommended}
                                 </p>
                               )}
@@ -1674,17 +1993,18 @@ export default function SyllabusPage() {
 
                             <div className="flex items-center gap-2 pt-1">
                               <button
+                                type="button"
                                 onClick={() => openVideoModal(video)}
-                                className="shadow-xs flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+                                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                               >
                                 <Play className="h-3 w-3 fill-current" />
-                                <span>Watch on Website</span>
+                                <span>Watch Inline</span>
                               </button>
                               <a
                                 href={video.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center justify-center gap-1 rounded-xl border border-border/80 bg-muted/60 px-2.5 py-1.5 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                className="flex items-center justify-center rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                                 title="Open on YouTube"
                               >
                                 <ExternalLink className="h-3.5 w-3.5" />
@@ -1700,45 +2020,43 @@ export default function SyllabusPage() {
                 <>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <h4 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-foreground sm:text-sm">
+                      <h4 className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         <ListVideo className="h-4 w-4 text-rose-500" />
-                        <span>Suggested Full Course Playlists for Module</span>
+                        <span>Full Course Playlists</span>
                       </h4>
-                      <span className="font-mono text-[10px] text-muted-foreground">
-                        {blockResources.playlists.length} playlists found
+                      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                        {blockResources.playlists.length} playlists
                       </span>
                     </div>
 
                     {blockResources.playlists.length === 0 ? (
-                      <div className="rounded-2xl border border-border/40 bg-muted/20 p-4 text-center text-xs text-muted-foreground">
-                        No full series playlists found. Browse individual lectures below.
+                      <div className="rounded-xl border border-border/50 bg-muted/20 p-4 text-center text-xs text-muted-foreground">
+                        No full playlists matched this module.
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
                         {blockResources.playlists.map((pl, pIdx) => (
                           <div
                             key={pIdx}
-                            className="bento-card shadow-xs group flex flex-col justify-between overflow-hidden rounded-2xl border border-border/80 bg-card/90 transition-all hover:border-rose-500/40"
+                            className="flex flex-col justify-between overflow-hidden rounded-xl border border-border/75 bg-background/50 transition-colors hover:border-rose-500/40"
                           >
                             <div className="relative aspect-video overflow-hidden bg-muted">
                               <img
                                 src={pl.thumbnail_url}
                                 alt={pl.title}
-                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                className="h-full w-full object-cover"
                                 onError={(e) => {
                                   (e.target as HTMLElement).style.display = "none";
                                 }}
                               />
-                              <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/80 via-transparent to-transparent p-2.5">
-                                <span className="rounded border border-white/20 bg-black/80 px-2 py-0.5 font-mono text-[9px] font-bold text-white">
-                                  {pl.video_count || "Playlist"}
-                                </span>
-                              </div>
+                              <span className="absolute bottom-2 left-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-white">
+                                {pl.video_count || "Playlist"}
+                              </span>
                             </div>
 
-                            <div className="flex flex-1 flex-col justify-between space-y-1.5 p-3">
+                            <div className="flex flex-1 flex-col justify-between space-y-2 p-3">
                               <div>
-                                <h5 className="line-clamp-2 text-xs font-bold leading-snug text-foreground">
+                                <h5 className="line-clamp-2 text-xs font-semibold leading-snug text-foreground">
                                   {pl.title}
                                 </h5>
                                 <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
@@ -1750,9 +2068,9 @@ export default function SyllabusPage() {
                                 href={pl.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg border border-rose-500/20 bg-rose-500/10 py-1.5 text-[11px] font-bold text-rose-500 transition-colors hover:bg-rose-500/20"
+                                className="flex w-full items-center justify-center gap-1 rounded-lg border border-rose-500/25 bg-rose-500/10 py-1.5 text-[11px] font-semibold text-rose-500 transition-colors hover:bg-rose-500/20"
                               >
-                                <span>Open Full Playlist</span>
+                                <span>Open Playlist</span>
                                 <ExternalLink className="h-3 w-3" />
                               </a>
                             </div>
@@ -1763,27 +2081,23 @@ export default function SyllabusPage() {
                   </div>
 
                   <div className="space-y-3 pt-2">
-                    <div className="flex items-center justify-between">
-                      <h4 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-foreground sm:text-sm">
-                        <Play className="h-4 w-4 text-primary" />
-                        <span>Module Video Lectures & Subtopic Breakdowns</span>
-                      </h4>
-                      <span className="font-mono text-[10px] text-muted-foreground">
-                        Ranked by educational quality
-                      </span>
-                    </div>
+                    <h4 className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      <Play className="h-4 w-4 text-primary" />
+                      <span>Topic Breakdowns</span>
+                    </h4>
 
                     <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                       <button
+                        type="button"
                         onClick={() => setActiveSubtopicFilter("all")}
                         className={cn(
-                          "whitespace-nowrap rounded-xl border px-3 py-1 text-xs font-bold transition-all",
+                          "whitespace-nowrap rounded-lg border px-3 py-1 text-xs font-medium transition-colors",
                           activeSubtopicFilter === "all"
-                            ? "shadow-xs border-primary bg-primary text-primary-foreground"
-                            : "border-border/80 bg-muted/40 text-muted-foreground hover:text-foreground",
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border/70 bg-background text-muted-foreground hover:text-foreground",
                         )}
                       >
-                        All Module Videos ({blockResources.videos.length})
+                        All ({blockResources.videos.length})
                       </button>
 
                       {videoDrawerContext.subtopics.map((sub) => {
@@ -1791,17 +2105,18 @@ export default function SyllabusPage() {
                         return (
                           <button
                             key={sub.id}
+                            type="button"
                             onClick={() => setActiveSubtopicFilter(sub.title)}
                             className={cn(
-                              "flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1 text-xs font-bold transition-all",
+                              "flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1 text-xs font-medium transition-colors",
                               activeSubtopicFilter === sub.title
-                                ? "shadow-xs border-primary bg-primary text-primary-foreground"
-                                : "border-border/80 bg-muted/40 text-muted-foreground hover:text-foreground",
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border/70 bg-background text-muted-foreground hover:text-foreground",
                             )}
                           >
                             <span>{sub.title}</span>
-                            <span className="font-mono text-[9px] opacity-80">
-                              ({subVids.length})
+                            <span className="font-mono text-[10px] opacity-75">
+                              {subVids.length}
                             </span>
                           </button>
                         );
@@ -1816,8 +2131,8 @@ export default function SyllabusPage() {
 
                       if (displayedVideos.length === 0) {
                         return (
-                          <div className="rounded-2xl border border-border/40 bg-muted/20 p-6 text-center text-xs text-muted-foreground">
-                            No specific video tutorials found for this selection.
+                          <div className="rounded-xl border border-border/50 bg-muted/20 p-6 text-center text-xs text-muted-foreground">
+                            No specific lectures found for this selection.
                           </div>
                         );
                       }
@@ -1827,15 +2142,15 @@ export default function SyllabusPage() {
                           {displayedVideos.map((video, vIdx) => (
                             <div
                               key={vIdx}
-                              className="bento-card shadow-xs group flex flex-col justify-between space-y-3 rounded-2xl border border-border/80 bg-card/90 p-3.5 transition-all hover:border-primary/40"
+                              className="flex flex-col justify-between space-y-3 rounded-xl border border-border/75 bg-background/50 p-3.5 transition-colors hover:border-primary/40"
                             >
                               <div className="space-y-2.5">
                                 <div className="flex gap-3">
-                                  <div className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-xl bg-muted sm:w-32">
+                                  <div className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-muted sm:w-32">
                                     <img
                                       src={video.thumbnail_url}
                                       alt={video.title}
-                                      className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                                      className="h-full w-full object-cover"
                                       onError={(e) => {
                                         (e.target as HTMLElement).style.display = "none";
                                       }}
@@ -1848,21 +2163,17 @@ export default function SyllabusPage() {
                                   </div>
 
                                   <div className="min-w-0 flex-1 space-y-1">
-                                    <h5 className="line-clamp-2 text-xs font-bold leading-snug text-foreground">
+                                    <h5 className="line-clamp-2 text-xs font-semibold leading-snug text-foreground">
                                       {video.title}
                                     </h5>
-                                    <p className="flex items-center gap-1 truncate font-mono text-[11px] text-muted-foreground">
-                                      <Youtube className="h-3 w-3 shrink-0 text-rose-500" />
+                                    <p className="truncate font-mono text-[11px] text-muted-foreground">
                                       {video.channel_title}
                                     </p>
                                   </div>
                                 </div>
 
                                 {video.why_recommended && (
-                                  <p className="rounded-xl border border-border/40 bg-muted/40 p-2 font-sans text-[11px] leading-relaxed text-muted-foreground">
-                                    <span className="font-semibold text-foreground">
-                                      Why Recommended:
-                                    </span>{" "}
+                                  <p className="rounded-lg bg-muted/40 p-2 text-[11px] leading-relaxed text-muted-foreground">
                                     {video.why_recommended}
                                   </p>
                                 )}
@@ -1870,17 +2181,18 @@ export default function SyllabusPage() {
 
                               <div className="flex items-center gap-2 pt-1">
                                 <button
+                                  type="button"
                                   onClick={() => openVideoModal(video)}
-                                  className="shadow-xs flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+                                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                                 >
                                   <Play className="h-3 w-3 fill-current" />
-                                  <span>Watch on Website</span>
+                                  <span>Watch Inline</span>
                                 </button>
                                 <a
                                   href={video.url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="flex items-center justify-center gap-1 rounded-xl border border-border/80 bg-muted/60 px-2.5 py-1.5 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                  className="flex items-center justify-center rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                                   title="Open on YouTube"
                                 >
                                   <ExternalLink className="h-3.5 w-3.5" />
@@ -1901,27 +2213,34 @@ export default function SyllabusPage() {
 
       {/* Embedded YouTube Video Player Modal with Twin Signal */}
       {activeVideoModal && (
-        <div className="z-60 fixed inset-0 flex items-center justify-center bg-black/85 p-3 backdrop-blur-md duration-200 animate-in fade-in sm:p-6">
-          <div className="w-full max-w-3xl space-y-4 overflow-hidden rounded-3xl border border-border/80 bg-card p-4 shadow-2xl sm:p-5">
+        <div
+          onClick={() => setActiveVideoModal(null)}
+          className="z-60 fixed inset-0 flex items-center justify-center bg-black/85 p-3 backdrop-blur-sm duration-150 animate-in fade-in sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl space-y-4 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-2xl sm:p-5"
+          >
             <div className="flex items-center justify-between">
               <div className="min-w-0 pr-4">
-                <h4 className="truncate text-sm font-bold text-foreground">
+                <h4 className="truncate text-sm font-semibold text-foreground">
                   {activeVideoModal.title}
                 </h4>
-                <p className="mt-0.5 flex items-center gap-1 font-mono text-xs text-muted-foreground">
+                <p className="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
                   <Youtube className="h-3.5 w-3.5 text-rose-500" />
                   {activeVideoModal.channel_title}
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setActiveVideoModal(null)}
-                className="rounded-xl p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="aspect-video w-full overflow-hidden rounded-2xl border border-border/40 bg-black shadow-inner">
+            <div className="aspect-video w-full overflow-hidden rounded-xl border border-border/50 bg-black">
               <iframe
                 src={`https://www.youtube.com/embed/${activeVideoModal.video_id}?autoplay=1`}
                 title={activeVideoModal.title}
@@ -1932,7 +2251,7 @@ export default function SyllabusPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-              <p className="min-w-0 flex-1 truncate font-sans text-[11px] text-muted-foreground">
+              <p className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
                 {activeVideoModal.why_recommended}
               </p>
               <div className="flex shrink-0 items-center gap-2">
@@ -1942,7 +2261,7 @@ export default function SyllabusPage() {
                   variant={watchedVideoIds[activeVideoModal.video_id] ? "secondary" : "default"}
                   disabled={loggingWatched || Boolean(watchedVideoIds[activeVideoModal.video_id])}
                   onClick={() => void handleMarkVideoWatched()}
-                  className="h-8 gap-1.5 rounded-xl px-3 text-xs font-bold"
+                  className="h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   <span>
@@ -1953,9 +2272,9 @@ export default function SyllabusPage() {
                   href={activeVideoModal.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex shrink-0 items-center gap-1 font-bold text-primary hover:underline"
+                  className="flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline"
                 >
-                  <span>Open in YouTube</span>
+                  <span>YouTube</span>
                   <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
