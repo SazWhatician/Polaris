@@ -5,6 +5,7 @@ import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { BookOpen, CheckCircle2, Feather, ScrollText, Shield } from "lucide-react";
+import { SectionReveal } from "./reveal";
 
 export function CodexQuillScrollSection() {
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -38,7 +39,7 @@ export function CodexQuillScrollSection() {
           end: "+=240%",
           pin: true,
           pinSpacing: true,
-          scrub: 0.3,
+          scrub: 1,
           anticipatePin: 1,
           onUpdate: (self) => {
             // Pulse & lock when the hand lands exactly onto the open book manuscript
@@ -121,8 +122,17 @@ export function CodexQuillScrollSection() {
       ref={triggerRef}
       id="codex-manuscript-section"
       data-testid="codex-manuscript-section"
-      className="z-15 relative flex h-screen min-h-screen w-full select-none flex-col items-center justify-between overflow-hidden border-t border-white/[0.08] bg-black text-white"
+      className="z-15 relative flex h-screen min-h-screen w-full select-none flex-col items-center justify-between overflow-hidden bg-black text-white"
     >
+      {/* Top & bottom obsidian dissolves for smooth entry/exit */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-28 bg-gradient-to-b from-black via-black/75 to-transparent sm:h-40"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 bg-gradient-to-t from-black via-black/70 to-transparent sm:h-36"
+      />
       {/* ── 1. FULLSCREEN BOOK COVER BACKGROUND (bookoriginal.png Covering 100% Page Width) ── */}
       <div
         ref={canvasStageRef}
@@ -192,25 +202,27 @@ export function CodexQuillScrollSection() {
       </div>
 
       {/* ── 2. TOP HEADER TITLE & SUBTITLE ── */}
-      <div
-        ref={headerRef}
+      <SectionReveal
+        y={18}
         className="pointer-events-none relative z-30 max-w-3xl space-y-3 px-4 pt-12 text-center sm:pt-16"
       >
-        <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/55 px-3.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur-xl">
-          <Feather className="h-3.5 w-3.5 text-amber-300" />
-          <span>Document Indexing</span>
-        </div>
+        <div ref={headerRef} className="space-y-3">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/55 px-3.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur-xl">
+            <Feather className="h-3.5 w-3.5 text-amber-300" />
+            <span>Document Indexing</span>
+          </div>
 
-        <div className="space-y-2">
-          <h2 className="text-2xl font-semibold leading-tight tracking-tight text-white drop-shadow-xl sm:text-4xl">
-            Handwritten notes, indexed cleanly
-          </h2>
-          <p className="mx-auto max-w-xl text-xs leading-relaxed text-zinc-200 drop-shadow-md sm:text-sm">
-            Turn scanned handouts, handwritten equations, and lecture slides into searchable study
-            material linked directly to your syllabus.
-          </p>
+          <div className="space-y-2">
+            <h2 className="text-2xl font-semibold leading-tight tracking-tight text-white drop-shadow-xl sm:text-4xl">
+              Handwritten notes, indexed cleanly
+            </h2>
+            <p className="mx-auto max-w-xl text-xs leading-relaxed text-zinc-200 drop-shadow-md sm:text-sm">
+              Turn scanned handouts, handwritten equations, and lecture slides into searchable study
+              material linked directly to your syllabus.
+            </p>
+          </div>
         </div>
-      </div>
+      </SectionReveal>
 
       {/* ── 3. FLOATING ANNOTATION CARDS (Left & Right) ── */}
       <div className="pointer-events-none relative z-20 my-auto flex w-full max-w-7xl flex-1 items-center justify-between px-6">
