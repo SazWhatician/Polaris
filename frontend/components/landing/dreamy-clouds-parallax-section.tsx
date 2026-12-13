@@ -4,6 +4,7 @@ import React, { useRef } from "react";
 import Image from "next/image";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Compass, Layers, ShieldCheck } from "lucide-react";
+import { SectionReveal } from "./reveal";
 
 export function DreamyCloudsParallaxSection() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -28,8 +29,13 @@ export function DreamyCloudsParallaxSection() {
       ref={containerRef}
       id="dreamy-clouds-section"
       data-testid="dreamy-clouds-section"
-      className="relative flex min-h-[140vh] w-full select-none flex-col items-center justify-center overflow-hidden overflow-x-clip border-t border-white/[0.08] bg-black py-24 text-white sm:py-36"
+      className="relative flex min-h-[130vh] w-full select-none flex-col items-center justify-center overflow-hidden overflow-x-clip bg-black py-24 text-white sm:py-36"
     >
+      {/* Top Black Dissolve for seamless section blending */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-30 h-32 bg-gradient-to-b from-black via-black/75 to-transparent sm:h-44"
+      />
       {/* 1. Deep Celestial Atmospheric Radial Glow */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(99,102,241,0.15)_0%,rgba(168,85,247,0.08)_40%,transparent_75%)]" />
 
@@ -71,23 +77,27 @@ export function DreamyCloudsParallaxSection() {
       {/* 5. CENTRAL POLARIS ARCHITECTURE CORE */}
       <div className="pointer-events-auto relative z-20 mx-auto flex max-w-4xl flex-col items-center justify-center space-y-8 px-4 text-center">
         {/* Top Header Tag */}
-        <motion.div
-          style={{ opacity: pOpacity }}
-          className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur-xl"
-        >
-          Core Architecture
-        </motion.div>
+        <SectionReveal y={16}>
+          <motion.div
+            style={{ opacity: pOpacity }}
+            className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur-xl"
+          >
+            Core Architecture
+          </motion.div>
+        </SectionReveal>
 
         {/* Headline */}
-        <motion.div style={{ opacity: pOpacity }} className="space-y-3">
-          <h2 className="text-3xl font-semibold leading-tight tracking-tight text-white sm:text-5xl">
-            Built around your syllabus
-          </h2>
-          <p className="mx-auto max-w-xl text-sm leading-relaxed text-zinc-300 sm:text-base">
-            Your notes, textbooks, and course modules share one structured workspace—so every answer
-            points back to the exact page you studied.
-          </p>
-        </motion.div>
+        <SectionReveal delay={0.08} y={20}>
+          <motion.div style={{ opacity: pOpacity }} className="space-y-3">
+            <h2 className="text-3xl font-semibold leading-tight tracking-tight text-white sm:text-5xl">
+              Built around your syllabus
+            </h2>
+            <p className="mx-auto max-w-xl text-sm leading-relaxed text-zinc-300 sm:text-base">
+              Your notes, textbooks, and course modules share one structured workspace—so every
+              answer points back to the exact page you studied.
+            </p>
+          </motion.div>
+        </SectionReveal>
 
         {/* Central Polaris Star Emblem with Orbital Rings */}
         <motion.div
@@ -118,27 +128,29 @@ export function DreamyCloudsParallaxSection() {
         </motion.div>
 
         {/* Feature Pills */}
-        <motion.div
-          style={{ opacity: pOpacity }}
-          className="flex flex-wrap items-center justify-center gap-2.5 pt-2 text-xs"
-        >
-          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-zinc-200">
-            <ShieldCheck className="h-3.5 w-3.5 text-white/75" />
-            <span>Page-cited answers</span>
-          </div>
-          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-zinc-200">
-            <Compass className="h-3.5 w-3.5 text-white/75" />
-            <span>Source verification</span>
-          </div>
-          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-zinc-200">
-            <Layers className="h-3.5 w-3.5 text-white/75" />
-            <span>Prerequisite mapping</span>
-          </div>
-        </motion.div>
+        <SectionReveal delay={0.14} y={18}>
+          <motion.div
+            style={{ opacity: pOpacity }}
+            className="flex flex-wrap items-center justify-center gap-2.5 pt-2 text-xs"
+          >
+            <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-zinc-200">
+              <ShieldCheck className="h-3.5 w-3.5 text-white/75" />
+              <span>Page-cited answers</span>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-zinc-200">
+              <Compass className="h-3.5 w-3.5 text-white/75" />
+              <span>Source verification</span>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-zinc-200">
+              <Layers className="h-3.5 w-3.5 text-white/75" />
+              <span>Prerequisite mapping</span>
+            </div>
+          </motion.div>
+        </SectionReveal>
       </div>
 
       {/* 6. Bottom Ambient Fade Out */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-36 bg-gradient-to-t from-black to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-44 bg-gradient-to-t from-black via-black/80 to-transparent" />
     </section>
   );
 }
