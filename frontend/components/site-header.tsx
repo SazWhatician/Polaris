@@ -509,7 +509,7 @@ export function SiteHeader() {
         className="fixed left-0 top-0 z-[90] hidden h-11 select-none items-center rounded-br-[24px] bg-zinc-950 px-5 text-zinc-50 transition-colors duration-200 dark:bg-zinc-200 dark:text-zinc-950 xl:flex"
       >
         <Link
-          href={showWorkspaceNav ? "/dashboard" : "/"}
+          href="/"
           id="notch-nav-logo"
           data-agent-target="nav-logo"
           className="flex items-center"
@@ -752,7 +752,7 @@ export function SiteHeader() {
         <NotchRightWing position="top" />
 
         <div className="flex h-10 items-center justify-between gap-3 sm:gap-5">
-          <Link href={showWorkspaceNav ? "/dashboard" : "/"} className="flex shrink-0 items-center">
+          <Link href="/" className="flex shrink-0 items-center">
             <Image
               src="/polaris-monochrome.png"
               alt="Polaris"
