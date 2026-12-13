@@ -78,7 +78,10 @@ export default function DashboardPage() {
         {/* Row 1: Visual Image Slider + Workspace Overview */}
         <div className="gsap-dash grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="lg:col-span-7">
-            <SpatialTelemetryCarousel totalMb={totalMb} className="h-full min-h-[300px]" />
+            <SpatialTelemetryCarousel
+              totalMb={totalMb}
+              className="h-full min-h-[380px] lg:min-h-[430px]"
+            />
           </div>
 
           <div className="flex flex-col justify-between space-y-6 rounded-2xl border border-border bg-card/90 p-6 shadow-sm sm:p-8 lg:col-span-5">
