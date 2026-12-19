@@ -388,7 +388,9 @@ async def test_community_memory_survives_restart_via_durable_storage(
         assert post_res.status_code == 201
         post_id = post_res.json()["id"]
 
-        assert (await ac.post(f"/api/community/posts/{post_id}/vote", json={"value": 1})).status_code == 200
+        assert (
+            await ac.post(f"/api/community/posts/{post_id}/vote", json={"value": 1})
+        ).status_code == 200
         assert (await ac.post(f"/api/community/posts/{post_id}/bookmark")).status_code == 200
         assert (
             await ac.post(
