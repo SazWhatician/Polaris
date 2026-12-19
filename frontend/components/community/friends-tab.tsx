@@ -14,7 +14,6 @@ import {
   X,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -30,9 +29,7 @@ function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
   const first = parts[0]?.charAt(0) ?? "";
   const second = parts[1]?.charAt(0) ?? "";
-  if (first && second) {
-    return `${first}${second}`.toUpperCase();
-  }
+  if (first && second) return `${first}${second}`.toUpperCase();
   return (name.slice(0, 2) || "SC").toUpperCase();
 }
 
@@ -55,7 +52,6 @@ export function FriendsTab() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteUsername, setInviteUsername] = useState("");
 
-  // 300ms debounced backend directory query
   useEffect(() => {
     if (!authUser) return;
     const timer = window.setTimeout(() => {
@@ -91,12 +87,12 @@ export function FriendsTab() {
       <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
         <div className="flex flex-1 flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] max-w-sm flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Find scholars by @handle, name, or course..."
-              className="h-9 rounded-full border-zinc-200 bg-white pl-9 text-sm dark:border-zinc-800 dark:bg-zinc-950"
+              className="h-9 rounded-lg border-border/80 bg-background pl-9 text-xs"
             />
           </div>
 
@@ -107,7 +103,7 @@ export function FriendsTab() {
               setMyCampusOnly(false);
             }}
             aria-label="Filter by campus"
-            className="h-9 rounded-full border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"
+            className="h-9 rounded-lg border border-border/80 bg-background px-3 text-xs font-medium text-foreground"
           >
             <option value="All">All Campuses</option>
             {COLLEGES.map((col) => (
@@ -126,9 +122,9 @@ export function FriendsTab() {
                 setMyCampusOnly((prev) => !prev);
                 setSelectedCollege("All");
               }}
-              className="h-9 rounded-full px-3 text-xs font-semibold"
+              className="h-9 gap-1.5 rounded-lg px-3 text-xs font-medium"
             >
-              <Building2 className="mr-1.5 h-3.5 w-3.5" />
+              <Building2 className="h-3.5 w-3.5" />
               My Campus
             </Button>
           )}
@@ -138,36 +134,31 @@ export function FriendsTab() {
           type="button"
           size="sm"
           onClick={() => setInviteOpen(true)}
-          className="h-9 rounded-full bg-zinc-900 px-4 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950"
+          className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
         >
-          <UserPlus className="mr-1.5 h-3.5 w-3.5" />
-          Invite u/
+          <UserPlus className="h-3.5 w-3.5" />
+          Invite by @handle
         </Button>
       </div>
 
       {/* Pending Received Requests */}
       {pendingReceived.length > 0 && (
         <section className="space-y-2.5">
-          <div className="flex items-center gap-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-              Pending Requests ({pendingReceived.length})
-            </h3>
-          </div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-600 dark:text-amber-400">
+            Pending Requests ({pendingReceived.length})
+          </h3>
+          <div className="divide-y divide-amber-500/20 overflow-hidden rounded-xl border border-amber-500/30 bg-amber-500/5">
             {pendingReceived.map((req) => (
-              <div
-                key={req.pair_id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3.5"
-              >
+              <div key={req.pair_id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-bold text-white dark:bg-white dark:text-zinc-950">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-xs font-semibold text-foreground">
                     {getInitials(req.peer_display_name || req.peer_username)}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-zinc-900 dark:text-white">
+                    <p className="truncate text-sm font-semibold text-foreground">
                       {req.peer_display_name}
                     </p>
-                    <p className="truncate text-xs text-zinc-500">
+                    <p className="truncate font-mono text-[11px] text-muted-foreground">
                       @{req.peer_username}
                       {req.peer_college ? ` · ${req.peer_college}` : ""}
                     </p>
@@ -179,9 +170,9 @@ export function FriendsTab() {
                     type="button"
                     size="sm"
                     onClick={() => void respondToFriend(req.pair_id, "accept")}
-                    className="h-8 rounded-full bg-zinc-900 px-3 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950"
+                    className="h-8 gap-1 rounded-lg px-3 text-xs font-semibold"
                   >
-                    <Check className="mr-1 h-3.5 w-3.5" />
+                    <Check className="h-3.5 w-3.5" />
                     Accept
                   </Button>
                   <Button
@@ -189,7 +180,7 @@ export function FriendsTab() {
                     size="sm"
                     variant="ghost"
                     onClick={() => void respondToFriend(req.pair_id, "decline")}
-                    className="h-8 rounded-full px-2.5 text-xs text-zinc-500 hover:text-rose-600"
+                    className="h-8 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-destructive"
                   >
                     <X className="h-3.5 w-3.5" />
                   </Button>
@@ -203,62 +194,57 @@ export function FriendsTab() {
       {/* Accepted Study Network */}
       {(acceptedFriends.length > 0 || pendingSent.length > 0) && (
         <section className="space-y-2.5">
-          <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-zinc-500" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-              Your Study Network ({acceptedFriends.length})
-            </h3>
+          <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            <Users className="h-3.5 w-3.5" />
+            <span>Your Network ({acceptedFriends.length})</span>
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {acceptedFriends.map((fr) => (
               <div
                 key={fr.pair_id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-950"
+                className="flex items-center justify-between gap-3 rounded-xl border border-border/75 bg-card/45 p-3.5"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-bold text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted text-xs font-semibold text-foreground">
                     {getInitials(fr.peer_display_name || fr.peer_username)}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-zinc-900 dark:text-white">
+                    <p className="truncate text-sm font-semibold text-foreground">
                       {fr.peer_display_name}
                     </p>
-                    <p className="truncate text-xs text-zinc-500">
+                    <p className="truncate font-mono text-[11px] text-muted-foreground">
                       @{fr.peer_username}
                       {fr.peer_course ? ` · ${fr.peer_course}` : ""}
                     </p>
                   </div>
                 </div>
 
-                <Button
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
-                  title="Remove friend"
+                  title="Remove connection"
                   onClick={() => void unfriend(fr.pair_id)}
-                  className="h-8 w-8 shrink-0 rounded-full text-zinc-400 hover:text-rose-600"
+                  className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                 >
                   <UserMinus className="h-3.5 w-3.5" />
-                </Button>
+                </button>
               </div>
             ))}
 
             {pendingSent.map((req) => (
               <div
                 key={req.pair_id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/70 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/30"
+                className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-border/75 bg-muted/20 p-3.5"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-xs font-bold dark:bg-zinc-800">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
                     {getInitials(req.peer_display_name || req.peer_username)}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+                    <p className="truncate text-sm font-medium text-foreground">
                       {req.peer_display_name}
                     </p>
-                    <p className="flex items-center gap-1 text-[11px] text-zinc-500">
-                      <Clock className="h-3 w-3" />
-                      Invite sent to @{req.peer_username}
+                    <p className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
+                      <Clock className="h-3 w-3" />@{req.peer_username}
                     </p>
                   </div>
                 </div>
@@ -267,7 +253,7 @@ export function FriendsTab() {
                   variant="ghost"
                   size="sm"
                   onClick={() => void unfriend(req.pair_id)}
-                  className="h-7 rounded-full px-2.5 text-[11px] text-zinc-500 hover:text-rose-600"
+                  className="h-7 rounded-lg px-2 text-[11px] text-muted-foreground hover:text-destructive"
                 >
                   Cancel
                 </Button>
@@ -277,16 +263,14 @@ export function FriendsTab() {
         </section>
       )}
 
-      {/* Discover Scholars Directory */}
+      {/* Scholar Directory */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-            Scholar Directory ({visibleScholars.length})
-          </h3>
-        </div>
+        <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+          Scholar Directory ({visibleScholars.length})
+        </h3>
 
         {visibleScholars.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-zinc-200 px-4 py-12 text-center text-xs text-zinc-500 dark:border-zinc-800">
+          <div className="rounded-xl border border-dashed border-border/80 bg-card/30 px-4 py-12 text-center text-xs text-muted-foreground">
             No scholars matched your campus or handle filter.
           </div>
         ) : (
@@ -294,59 +278,61 @@ export function FriendsTab() {
             {visibleScholars.map((scholar) => (
               <div
                 key={scholar.user_id}
-                className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800/80 dark:bg-zinc-950"
+                className="flex flex-col justify-between gap-3 rounded-xl border border-border/75 bg-card/45 p-4 transition-colors hover:border-border"
               >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-bold text-white dark:bg-white dark:text-zinc-950">
-                        {getInitials(scholar.display_name || scholar.username)}
+                <div className="space-y-2.5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted text-xs font-semibold text-foreground">
+                      {getInitials(scholar.display_name || scholar.username)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {scholar.display_name}
+                        </p>
+                        {scholar.is_edu_verified && (
+                          <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-600 dark:text-emerald-400">
+                            .edu
+                          </span>
+                        )}
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <p className="truncate text-sm font-bold text-zinc-900 dark:text-white">
-                            {scholar.display_name}
-                          </p>
-                          {scholar.is_edu_verified && (
-                            <Badge className="h-4 border-emerald-500/20 bg-emerald-500/15 px-1.5 text-[9px] text-emerald-700 dark:text-emerald-300">
-                              .edu
-                            </Badge>
-                          )}
-                        </div>
-                        <p className="truncate text-xs text-zinc-500">@{scholar.username}</p>
-                      </div>
+                      <p className="truncate font-mono text-[11px] text-muted-foreground">
+                        @{scholar.username}
+                      </p>
                     </div>
                   </div>
 
-                  <div className="space-y-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+                  <div className="space-y-1 text-xs text-muted-foreground">
                     {scholar.college && (
                       <p className="flex items-center gap-1.5 truncate">
-                        <Building2 className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                        <Building2 className="h-3.5 w-3.5 shrink-0" />
                         {scholar.college}
                       </p>
                     )}
                     {scholar.course && (
                       <p className="flex items-center gap-1.5 truncate">
-                        <GraduationCap className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                        <GraduationCap className="h-3.5 w-3.5 shrink-0" />
                         {scholar.course}
                       </p>
                     )}
                   </div>
 
                   {scholar.bio && (
-                    <p className="line-clamp-2 text-xs text-zinc-500">{scholar.bio}</p>
+                    <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                      {scholar.bio}
+                    </p>
                   )}
                 </div>
 
-                <div className="flex items-center justify-end border-t border-zinc-100 pt-2 dark:border-zinc-900">
+                <div className="flex items-center justify-end border-t border-border/50 pt-2.5">
                   {scholar.connection_status === "friends" && (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                       <UserCheck className="h-3.5 w-3.5" />
                       Connected
                     </span>
                   )}
                   {scholar.connection_status === "pending_sent" && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500">
+                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                       <Clock className="h-3.5 w-3.5" />
                       Request Sent
                     </span>
@@ -356,9 +342,9 @@ export function FriendsTab() {
                       type="button"
                       size="sm"
                       onClick={() => void respondToFriend(scholar.pair_id!, "accept")}
-                      className="h-8 rounded-full px-3 text-xs font-semibold"
+                      className="h-8 gap-1 rounded-lg px-3 text-xs font-semibold"
                     >
-                      <Check className="mr-1 h-3.5 w-3.5" />
+                      <Check className="h-3.5 w-3.5" />
                       Accept Request
                     </Button>
                   )}
@@ -368,10 +354,10 @@ export function FriendsTab() {
                       size="sm"
                       variant="outline"
                       onClick={() => void inviteFriend(scholar.username)}
-                      className="h-8 rounded-full px-3 text-xs font-semibold"
+                      className="h-8 gap-1.5 rounded-lg px-3 text-xs font-medium"
                     >
-                      <UserPlus className="mr-1.5 h-3.5 w-3.5" />
-                      Add Friend
+                      <UserPlus className="h-3.5 w-3.5" />
+                      Connect
                     </Button>
                   )}
                 </div>
@@ -381,12 +367,12 @@ export function FriendsTab() {
         )}
       </section>
 
-      {/* Invite by Username Modal */}
+      {/* Invite Modal */}
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-        <DialogContent className="rounded-2xl border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 sm:max-w-md">
+        <DialogContent className="rounded-xl border-border bg-card sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold">Invite Scholar by Handle</DialogTitle>
-            <DialogDescription className="text-xs">
+            <DialogTitle className="text-base font-semibold">Invite Scholar by Handle</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
               Enter a Polaris scholar handle (e.g. aarav_cs) to send a study connection request.
             </DialogDescription>
           </DialogHeader>
@@ -396,18 +382,19 @@ export function FriendsTab() {
               onChange={(e) => setInviteUsername(e.target.value)}
               placeholder="@username"
               required
-              className="h-9 rounded-lg text-sm"
+              className="h-9 rounded-lg border-border/80 bg-background text-sm"
             />
             <div className="flex items-center justify-end gap-2 pt-2">
               <Button
                 type="button"
                 variant="ghost"
+                size="sm"
                 onClick={() => setInviteOpen(false)}
-                className="rounded-full text-xs"
+                className="h-9 rounded-lg text-xs"
               >
                 Cancel
               </Button>
-              <Button type="submit" className="rounded-full px-4 text-xs font-semibold">
+              <Button type="submit" size="sm" className="h-9 rounded-lg px-4 text-xs font-semibold">
                 Send Request
               </Button>
             </div>
