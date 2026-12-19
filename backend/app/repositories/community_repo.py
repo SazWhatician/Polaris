@@ -153,7 +153,9 @@ def _apply_loaded_domain(domain: str, raw: Any) -> None:
             item
             for item in raw
             if isinstance(item, dict)
-            and (str(item.get("id") or "") not in _LEGACY_CIRCLE_IDS or bool(item.get("created_by")))
+            and (
+                str(item.get("id") or "") not in _LEGACY_CIRCLE_IDS or bool(item.get("created_by"))
+            )
         ]
         _store_circles[:] = cleaned
     elif domain == "profiles" and isinstance(raw, dict):
@@ -1120,9 +1122,7 @@ class CommunityRepository:
                 return items
             except Exception as exc:
                 log.warning("community_repo.list_friendships_fallback", error=str(exc))
-        return [
-            dict(d) for d in _store_friendships.values() if user_id in (d.get("users") or [])
-        ]
+        return [dict(d) for d in _store_friendships.values() if user_id in (d.get("users") or [])]
 
     def _delete_friendship_sync(self, db: FirestoreClient, pair_id: str) -> bool:
         ref = db.collection("community_friendships").document(pair_id)
