@@ -3,8 +3,6 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import {
-  Activity,
-  ArrowLeft,
   CheckCircle2,
   Compass,
   Edit3,
@@ -20,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { SiteHeader } from "@/components/site-header";
 import { CommunityProfileSetupModal } from "@/components/community/cloudflare-community-login";
 import { CoStudyBar } from "@/components/community/co-study-bar";
 import { CommunityOnboardingModal } from "@/components/community/community-onboarding-modal";
@@ -27,10 +26,10 @@ import { CreateCircleDialog } from "@/components/community/create-circle-dialog"
 import { FriendsTab } from "@/components/community/friends-tab";
 import { PostsTab } from "@/components/community/posts-tab";
 import { TrendingTab } from "@/components/community/trending-tab";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
 import { useCommunityStore } from "@/lib/community-store";
+import { cn } from "@/lib/utils";
 
 type ActiveTab = "posts" | "scholars" | "trending";
 
@@ -57,42 +56,98 @@ export default function CommunityPage() {
   const pendingCount = friends.filter((f) => f.status === "pending_received").length;
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              href="/user"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">Workspace</span>
-            </Link>
+    <div className="min-h-screen bg-background pb-24 pt-14 text-foreground selection:bg-primary/25 sm:pt-16">
+      <SiteHeader />
 
-            <span className="h-4 w-px bg-zinc-200 dark:bg-zinc-800" />
-
-            <div className="flex min-w-0 items-center gap-2">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-zinc-950">
-                <GraduationCap className="h-4 w-4" />
-              </div>
-              <span className="truncate text-sm font-bold tracking-tight">Polaris Scholars</span>
+      <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
+        {/* Editorial Commons Masthead */}
+        <header className="flex flex-col justify-between gap-5 border-b border-border/70 pb-5 lg:flex-row lg:items-end">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+              <span>Academic Commons</span>
               {stats?.current_term && (
-                <Badge
-                  variant="secondary"
-                  className="hidden rounded-full text-[10px] font-semibold sm:inline-flex"
-                >
-                  {stats.current_term}
-                </Badge>
+                <>
+                  <span>/</span>
+                  <span className="text-foreground">{stats.current_term}</span>
+                </>
               )}
+            </div>
+
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                {activeCircle ? activeCircle.name : "Polaris Commons"}
+              </h1>
+              <div className="flex flex-wrap items-center gap-x-3 font-mono text-[11px] tabular-nums text-muted-foreground">
+                <span>{stats?.total_scholars ?? 0} scholars</span>
+                <span className="text-emerald-600 dark:text-emerald-400">
+                  {stats?.active_now ?? 0} active
+                </span>
+                <span>{stats?.total_posts ?? 0} threads</span>
+              </div>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Compact Tab Segmented Switcher */}
+            {user && (
+              <nav
+                aria-label="Community sections"
+                className="inline-flex items-center rounded-lg border border-border/75 bg-muted/35 p-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("posts")}
+                  data-agent-target="community-tab-posts"
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                    activeTab === "posts"
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  <span>Feed</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("scholars")}
+                  data-agent-target="community-tab-scholars"
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                    activeTab === "scholars"
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  <span>Scholars</span>
+                  {pendingCount > 0 && (
+                    <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 font-mono text-[10px] font-bold text-black">
+                      {pendingCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("trending")}
+                  data-agent-target="community-tab-trending"
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                    activeTab === "trending"
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <Flame className="h-3.5 w-3.5" />
+                  <span>Discover</span>
+                </button>
+              </nav>
+            )}
+
             {user && isDemo && (
               <Link href="/login">
-                <Button size="sm" className="h-8 rounded-full px-3.5 text-xs font-semibold">
-                  <LogIn className="mr-1.5 h-3.5 w-3.5" />
+                <Button size="sm" className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold">
+                  <LogIn className="h-3.5 w-3.5" />
                   Sign In
                 </Button>
               </Link>
@@ -104,287 +159,232 @@ export default function CommunityPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setEditProfileOpen(true)}
-                className="h-8 rounded-full px-3 text-xs font-semibold"
+                className="h-9 gap-1.5 rounded-lg border-border/80 px-3 text-xs font-medium"
               >
-                <span className="max-w-[140px] truncate">@{profile.username}</span>
+                <span className="max-w-[130px] truncate font-mono">@{profile.username}</span>
                 {profile.is_edu_verified && (
-                  <CheckCircle2 className="ml-1.5 h-3.5 w-3.5 text-emerald-500" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
                 )}
-                <Edit3 className="ml-1.5 h-3 w-3 text-zinc-400" />
+                <Edit3 className="h-3 w-3 text-muted-foreground" />
               </Button>
             )}
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Content */}
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        {authLoading ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-24 text-zinc-500">
-            <Loader2 className="h-6 w-6 animate-spin" />
-            <span className="text-xs font-medium">Connecting to Polaris Scholars...</span>
-          </div>
-        ) : !user ? (
-          <div className="mx-auto my-12 max-w-lg space-y-4 rounded-2xl border border-zinc-200 bg-white p-7 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-white dark:bg-white dark:text-zinc-950">
-              <GraduationCap className="h-6 w-6" />
+        {/* Body */}
+        <div className="mt-5">
+          {authLoading ? (
+            <div className="flex flex-col items-center justify-center gap-3 py-24 text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin" />
+              <span className="text-xs font-medium">Loading Polaris Commons...</span>
             </div>
-            <div className="space-y-1.5">
-              <h1 className="text-lg font-bold">Welcome to Polaris Scholars</h1>
-              <p className="text-xs leading-relaxed text-zinc-500">
-                Share course notes and interactive syllabi, join Silent Co-Study Pomodoro rooms, and
-                connect with peers across campuses.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-              <Link href="/login">
-                <Button className="rounded-full px-5 text-xs font-semibold">
-                  <LogIn className="mr-1.5 h-3.5 w-3.5" />
-                  Sign In with Polaris
-                </Button>
-              </Link>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void signInAsDemo()}
-                className="rounded-full px-5 text-xs font-semibold"
-              >
-                <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                Preview Read-Only Demo
-              </Button>
-            </div>
-          </div>
-        ) : !isDemo && !profileLoaded ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-24 text-zinc-500">
-            <Loader2 className="h-6 w-6 animate-spin" />
-            <span className="text-xs font-medium">Loading your scholar profile...</span>
-          </div>
-        ) : !isDemo && !profile ? (
-          <CommunityProfileSetupModal />
-        ) : (
-          <div className="space-y-5">
-            {isDemo && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200">
-                <span>
-                  Demo Mode — Sign in with your Polaris account to post, vote, or join circles.
-                </span>
-                <Link
-                  href="/login"
-                  className="font-bold underline underline-offset-2 hover:opacity-80"
-                >
-                  Sign In Now
-                </Link>
+          ) : !user ? (
+            <div className="mx-auto my-12 max-w-lg space-y-5 rounded-xl border border-border/75 bg-card/50 p-8 text-center">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+                <GraduationCap className="h-5 w-5" />
               </div>
-            )}
+              <div className="space-y-1.5">
+                <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                  Join Polaris Commons
+                </h2>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Share grounded study notes and syllabus trees, run silent Pomodoro focus rooms,
+                  and collaborate with peers across campuses.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <Link href="/login">
+                  <Button size="sm" className="h-9 gap-1.5 rounded-lg px-4 text-xs font-semibold">
+                    <LogIn className="h-3.5 w-3.5" />
+                    Sign In
+                  </Button>
+                </Link>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void signInAsDemo()}
+                  className="h-9 gap-1.5 rounded-lg px-4 text-xs font-semibold"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-primary" />
+                  Preview Demo
+                </Button>
+              </div>
+            </div>
+          ) : !isDemo && !profileLoaded ? (
+            <div className="flex flex-col items-center justify-center gap-3 py-24 text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin" />
+              <span className="text-xs font-medium">Loading your scholar profile...</span>
+            </div>
+          ) : !isDemo && !profile ? (
+            <CommunityProfileSetupModal />
+          ) : (
+            <div className="space-y-5">
+              {isDemo && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+                  <span>
+                    Read-only demo view — sign in with your Polaris account to publish threads,
+                    endorse notes, or join circles.
+                  </span>
+                  <Link href="/login" className="font-semibold underline underline-offset-2">
+                    Sign In
+                  </Link>
+                </div>
+              )}
 
-            {/* Silent Co-Study Bar */}
-            <CoStudyBar circleId={selectedCircleId || undefined} circleName={activeCircle?.name} />
+              {/* Silent Study Room Focus Strip */}
+              <CoStudyBar
+                circleId={selectedCircleId || undefined}
+                circleName={activeCircle?.name}
+              />
 
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-              {/* Left Sidebar */}
-              <aside className="space-y-4 lg:col-span-3">
-                {/* Primary Navigation Tabs */}
-                <nav className="space-y-1 rounded-2xl border border-zinc-200 bg-white p-2 dark:border-zinc-800/80 dark:bg-zinc-950">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("posts")}
-                    data-agent-target="community-tab-posts"
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
-                      activeTab === "posts"
-                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
-                        : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
-                    }`}
-                  >
-                    <MessageSquare className="h-4 w-4" />
-                    Academic Feed
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("scholars")}
-                    data-agent-target="community-tab-scholars"
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
-                      activeTab === "scholars"
-                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
-                        : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Users className="h-4 w-4" />
-                      Scholars & Network
-                    </span>
-                    {pendingCount > 0 && (
-                      <Badge className="h-4 rounded-full bg-amber-500 px-1.5 text-[10px] text-white">
-                        {pendingCount}
-                      </Badge>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("trending")}
-                    data-agent-target="community-tab-trending"
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
-                      activeTab === "trending"
-                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
-                        : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
-                    }`}
-                  >
-                    <Flame className="h-4 w-4" />
-                    Trending & Circles
-                  </button>
-                </nav>
-
-                {/* Academic Circles Filter */}
-                <div className="space-y-2.5 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800/80 dark:bg-zinc-950">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
-                      <Compass className="h-3.5 w-3.5" />
-                      Circles
+              <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+                {/* Sticky Left Circles Rail */}
+                <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-3">
+                  <div className="overflow-hidden rounded-xl border border-border/75 bg-card/35">
+                    <div className="flex items-center justify-between border-b border-border/60 px-3.5 py-2.5">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                        <Compass className="h-3.5 w-3.5" />
+                        Study Circles
+                      </span>
+                      {!isDemo && (
+                        <button
+                          type="button"
+                          onClick={() => setCreateCircleOpen(true)}
+                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary transition-colors hover:bg-primary/10"
+                        >
+                          <Plus className="h-3 w-3" />
+                          New
+                        </button>
+                      )}
                     </div>
-                    {!isDemo && (
-                      <Button
+
+                    <div className="divide-y divide-border/40">
+                      <button
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setCreateCircleOpen(true)}
-                        className="h-6 rounded-full px-2 text-[10px] font-semibold"
-                      >
-                        <Plus className="mr-1 h-3 w-3" />
-                        New
-                      </Button>
-                    )}
-                  </div>
-
-                  <div className="space-y-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedCircleId("");
-                        setActiveTab("posts");
-                      }}
-                      className={`w-full rounded-xl px-3 py-1.5 text-left text-xs font-semibold transition-colors ${
-                        selectedCircleId === ""
-                          ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
-                          : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
-                      }`}
-                    >
-                      All Circles
-                    </button>
-
-                    {circles.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-zinc-200 p-3 text-center text-[11px] text-zinc-500 dark:border-zinc-800">
-                        <p className="mb-2">No circles yet. Create one to start a study group!</p>
-                        {!isDemo && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => setCreateCircleOpen(true)}
-                            className="h-7 rounded-full px-3 text-[11px] font-semibold"
-                          >
-                            <Plus className="mr-1 h-3 w-3" />
-                            Create Circle
-                          </Button>
+                        onClick={() => {
+                          setSelectedCircleId("");
+                          setActiveTab("posts");
+                        }}
+                        className={cn(
+                          "flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs transition-colors",
+                          selectedCircleId === ""
+                            ? "bg-primary/[0.08] font-semibold text-foreground"
+                            : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
                         )}
-                      </div>
-                    ) : (
-                      circles.map((circle) => (
-                        <div key={circle.id} className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedCircleId(circle.id);
-                              setActiveTab("posts");
-                            }}
-                            className={`flex flex-1 items-center gap-1.5 truncate rounded-xl px-3 py-1.5 text-left text-xs font-medium transition-colors ${
-                              selectedCircleId === circle.id
-                                ? "bg-zinc-900 font-semibold text-white dark:bg-white dark:text-zinc-950"
-                                : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
-                            }`}
-                          >
-                            <span className="truncate">{circle.name}</span>
-                            {circle.is_admin && (
-                              <span title="Circle Admin">
-                                <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-500" />
-                              </span>
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void toggleCircleJoin(circle.id)}
-                            className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-semibold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                          >
-                            {circle.is_joined ? "Joined" : "Join"}
-                          </button>
-                          {(circle.is_admin || user?.role === "admin") && (
-                            <button
+                      >
+                        <span>All Circles</span>
+                        <span className="font-mono text-[10px] tabular-nums opacity-70">
+                          {circles.length}
+                        </span>
+                      </button>
+
+                      {circles.length === 0 ? (
+                        <div className="space-y-2.5 p-4 text-center text-[11px] text-muted-foreground">
+                          <p>No circles yet. Start one for your course or lab group.</p>
+                          {!isDemo && (
+                            <Button
                               type="button"
-                              title="Delete circle"
-                              onClick={() => void removeCircle(circle.id)}
-                              className="shrink-0 rounded-lg p-1 text-zinc-400 hover:text-rose-600"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setCreateCircleOpen(true)}
+                              className="h-7 gap-1 rounded-lg px-2.5 text-[11px]"
                             >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
+                              <Plus className="h-3 w-3" />
+                              Create Circle
+                            </Button>
                           )}
                         </div>
-                      ))
-                    )}
-                  </div>
-                </div>
+                      ) : (
+                        circles.map((circle) => {
+                          const isSelected = selectedCircleId === circle.id;
+                          return (
+                            <div
+                              key={circle.id}
+                              className={cn(
+                                "group flex items-center gap-1 px-2 py-1.5 transition-colors",
+                                isSelected ? "bg-primary/[0.08]" : "hover:bg-muted/35",
+                              )}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCircleId(circle.id);
+                                  setActiveTab("posts");
+                                }}
+                                className="flex min-w-0 flex-1 flex-col items-start rounded-md px-1.5 py-0.5 text-left"
+                              >
+                                <span
+                                  className={cn(
+                                    "flex w-full items-center gap-1.5 truncate text-xs",
+                                    isSelected
+                                      ? "font-semibold text-foreground"
+                                      : "font-medium text-foreground/90",
+                                  )}
+                                >
+                                  <span className="truncate">{circle.name}</span>
+                                  {circle.is_admin && (
+                                    <ShieldCheck
+                                      aria-label="Circle admin"
+                                      className="h-3 w-3 shrink-0 text-emerald-500"
+                                    />
+                                  )}
+                                </span>
+                                <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                                  {circle.members_count} members · {circle.posts_count} posts
+                                </span>
+                              </button>
 
-                {/* Live Community Stats */}
-                <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800/80 dark:bg-zinc-950">
-                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
-                    <Activity className="h-3.5 w-3.5 text-emerald-500" />
-                    Live Network Stats
-                  </div>
+                              <button
+                                type="button"
+                                onClick={() => void toggleCircleJoin(circle.id)}
+                                className={cn(
+                                  "shrink-0 rounded-md px-2 py-1 text-[10px] font-semibold transition-colors",
+                                  circle.is_joined
+                                    ? "text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400"
+                                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                                )}
+                              >
+                                {circle.is_joined ? "Joined" : "Join"}
+                              </button>
 
-                  <div className="grid grid-cols-2 gap-2.5 text-xs">
-                    <div className="rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-900/60">
-                      <p className="text-[10px] text-zinc-500">Scholars</p>
-                      <p className="text-base font-bold">{stats?.total_scholars ?? 0}</p>
-                    </div>
-                    <div className="rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-900/60">
-                      <p className="text-[10px] text-zinc-500">Active Now</p>
-                      <p className="text-base font-bold text-emerald-600 dark:text-emerald-400">
-                        {stats?.active_now ?? 0}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-900/60">
-                      <p className="text-[10px] text-zinc-500">Total Posts</p>
-                      <p className="text-base font-bold">{stats?.total_posts ?? 0}</p>
-                    </div>
-                    <div className="rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-900/60">
-                      <p className="text-[10px] text-zinc-500">Academic Term</p>
-                      <p className="truncate pt-0.5 text-xs font-bold">
-                        {stats?.current_term ?? "—"}
-                      </p>
+                              {(circle.is_admin || user?.role === "admin") && (
+                                <button
+                                  type="button"
+                                  title="Delete circle"
+                                  onClick={() => void removeCircle(circle.id)}
+                                  className="shrink-0 rounded-md p-1 text-muted-foreground/70 opacity-100 transition-all hover:bg-destructive/10 hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
                     </div>
                   </div>
-                </div>
-              </aside>
+                </aside>
 
-              {/* Main Tab Workspace */}
-              <main className="lg:col-span-9">
-                {activeTab === "posts" && <PostsTab />}
-                {activeTab === "scholars" && <FriendsTab />}
-                {activeTab === "trending" && (
-                  <TrendingTab
-                    onSelectTag={() => setActiveTab("posts")}
-                    onSelectCircle={() => setActiveTab("posts")}
-                  />
-                )}
-              </main>
+                {/* Main Workspace Stage */}
+                <main className="lg:col-span-9">
+                  {activeTab === "posts" && <PostsTab />}
+                  {activeTab === "scholars" && <FriendsTab />}
+                  {activeTab === "trending" && (
+                    <TrendingTab
+                      onSelectTag={() => setActiveTab("posts")}
+                      onSelectCircle={() => setActiveTab("posts")}
+                    />
+                  )}
+                </main>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* Edit Profile Modal */}
       <CommunityOnboardingModal open={editProfileOpen} onOpenChange={setEditProfileOpen} />
 
-      {/* Create Circle Modal */}
       <CreateCircleDialog
         open={createCircleOpen}
         onOpenChange={setCreateCircleOpen}
