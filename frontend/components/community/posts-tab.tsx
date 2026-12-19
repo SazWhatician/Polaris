@@ -2,9 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import {
-  ArrowBigDown,
-  ArrowBigUp,
+  ArrowDown,
+  ArrowUp,
   Bookmark,
+  BookOpen,
+  Check,
   Flag,
   Flame,
   Loader2,
@@ -13,13 +15,13 @@ import {
   Plus,
   Search,
   Send,
+  ShieldCheck,
   Sparkles,
   Trash2,
   TrendingUp,
   X,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -32,6 +34,7 @@ import { Input } from "@/components/ui/input";
 import { DocumentResponse, listDocuments } from "@/lib/api/documents";
 import { SyllabusResponse, listSyllabi } from "@/lib/api/syllabus";
 import { ArtifactKind, PostFlair, SortMode, useCommunityStore } from "@/lib/community-store";
+import { cn } from "@/lib/utils";
 
 import { ArtifactAttachmentCard } from "./artifact-attachment-card";
 import { CreateCircleDialog } from "./create-circle-dialog";
@@ -54,10 +57,26 @@ const POST_FLAIRS: PostFlair[] = [
 ];
 
 const SORT_OPTIONS: Array<{ id: SortMode; label: string; icon: React.ReactNode }> = [
-  { id: "hot", label: "Hot", icon: <Flame className="h-3.5 w-3.5" /> },
-  { id: "new", label: "New", icon: <Sparkles className="h-3.5 w-3.5" /> },
-  { id: "top", label: "Top", icon: <TrendingUp className="h-3.5 w-3.5" /> },
+  { id: "hot", label: "Active", icon: <Flame className="h-3.5 w-3.5" /> },
+  { id: "new", label: "Recent", icon: <Sparkles className="h-3.5 w-3.5" /> },
+  { id: "top", label: "Endorsed", icon: <TrendingUp className="h-3.5 w-3.5" /> },
 ];
+
+const FLAIR_DOT: Record<PostFlair, string> = {
+  "Notes & Cheatsheets": "bg-emerald-500",
+  "Study Groups": "bg-sky-500",
+  "Exam Prep": "bg-amber-500",
+  Discussions: "bg-primary",
+  "Q&A": "bg-rose-500",
+};
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  const first = parts[0]?.charAt(0) ?? "";
+  const second = parts[1]?.charAt(0) ?? "";
+  if (first && second) return `${first}${second}`.toUpperCase();
+  return (name.slice(0, 2) || "SC").toUpperCase();
+}
 
 function formatRelativeTime(iso: string): string {
   const ts = Date.parse(iso);
@@ -96,6 +115,7 @@ export function PostsTab() {
     setSelectedTag,
     setSearchQuery,
     setBookmarkedOnly,
+    toggleCircleJoin,
     refreshFeed,
     loadMorePosts,
     publishPost,
@@ -129,13 +149,12 @@ export function PostsTab() {
   const [reportReason, setReportReason] = useState("Spam or irrelevant content");
 
   const isDemo = Boolean(authUser?.is_demo ?? authUser?.isDemo);
+  const activeCircle = circles.find((c) => c.id === selectedCircleId);
 
-  // Keep search input synced on external clear
   useEffect(() => {
     setLocalSearch(searchQuery);
   }, [searchQuery]);
 
-  // 300ms debounced backend search
   useEffect(() => {
     if (localSearch === searchQuery) return;
     const id = window.setTimeout(() => {
@@ -144,7 +163,6 @@ export function PostsTab() {
     return () => window.clearTimeout(id);
   }, [localSearch, searchQuery, setSearchQuery]);
 
-  // Load user's Syllabi and Ready Documents when opening composer
   useEffect(() => {
     if (!composerOpen) return;
     setCircleId(selectedCircleId || circles[0]?.id || "");
@@ -180,7 +198,7 @@ export function PostsTab() {
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!circleId || !title.trim() || !body.trim()) return;
+    if (!circleId || title.trim().length < 4 || body.trim().length < 4) return;
 
     let artifact_kind: ArtifactKind = "none";
     let artifact_source_id: string | null = null;
@@ -253,16 +271,77 @@ export function PostsTab() {
 
   return (
     <div className="space-y-4">
-      {/* Top Toolbar: Search + Sort + Create */}
+      {/* Contextual Circle Header Banner when scoped */}
+      {activeCircle && (
+        <div className="flex flex-col justify-between gap-3 rounded-xl border border-border/75 bg-card/50 px-5 py-4 sm:flex-row sm:items-center">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              <BookOpen className="h-3.5 w-3.5 text-primary" />
+              <span>Study Circle</span>
+              {activeCircle.campus && (
+                <>
+                  <span>·</span>
+                  <span>{activeCircle.campus}</span>
+                </>
+              )}
+              {activeCircle.is_admin && (
+                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                  <ShieldCheck className="h-3 w-3" />
+                  Admin
+                </span>
+              )}
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {activeCircle.description}
+            </p>
+            <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
+              {activeCircle.members_count} members · {activeCircle.posts_count} threads
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={activeCircle.is_joined ? "secondary" : "default"}
+              onClick={() => void toggleCircleJoin(activeCircle.id)}
+              className="h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold"
+            >
+              {activeCircle.is_joined ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  Joined
+                </>
+              ) : (
+                <>
+                  <Plus className="h-3.5 w-3.5" />
+                  Join Circle
+                </>
+              )}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setSelectedCircleId("")}
+              className="h-8 rounded-lg px-2.5 text-xs text-muted-foreground"
+            >
+              All Circles
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Command Toolbar */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="relative max-w-md flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
-            placeholder="Search posts, tags, courses, or scholars..."
+            placeholder="Search threads, tags, or scholars..."
             data-agent-target="community-search-input"
-            className="h-9 rounded-full border-zinc-200 bg-white pl-9 pr-8 text-sm dark:border-zinc-800 dark:bg-zinc-950"
+            className="h-9 rounded-lg border-border/80 bg-background pl-9 pr-8 text-xs"
           />
           {localSearch && (
             <button
@@ -272,7 +351,7 @@ export function PostsTab() {
                 setSearchQuery("");
               }}
               aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -280,17 +359,18 @@ export function PostsTab() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="inline-flex items-center rounded-lg border border-border/75 bg-muted/35 p-0.5">
             {SORT_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => setSortBy(opt.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                   sortBy === opt.id
-                    ? "shadow-xs bg-white text-zinc-900 dark:bg-zinc-800 dark:text-white"
-                    : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
-                }`}
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
               >
                 {opt.icon}
                 {opt.label}
@@ -303,9 +383,9 @@ export function PostsTab() {
             variant={bookmarkedOnly ? "default" : "outline"}
             size="sm"
             onClick={() => setBookmarkedOnly(!bookmarkedOnly)}
-            className="h-9 rounded-full px-3 text-xs font-semibold"
+            className="h-9 gap-1.5 rounded-lg border-border/80 px-3 text-xs font-medium"
           >
-            <Bookmark className={`mr-1.5 h-3.5 w-3.5 ${bookmarkedOnly ? "fill-current" : ""}`} />
+            <Bookmark className={cn("h-3.5 w-3.5", bookmarkedOnly && "fill-current")} />
             Saved
           </Button>
 
@@ -314,40 +394,45 @@ export function PostsTab() {
             size="sm"
             onClick={() => setComposerOpen(true)}
             data-agent-target="community-create-post-btn"
-            className="h-9 rounded-full bg-zinc-900 px-4 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+            className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
           >
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            New Discussion
+            <Plus className="h-3.5 w-3.5" />
+            New Thread
           </Button>
         </div>
       </div>
 
-      {/* Flair Pills & Active Filters */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {FLAIRS.map((fl) => (
-          <button
-            key={fl}
-            type="button"
-            onClick={() => setSelectedFlair(fl)}
-            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-              selectedFlair === fl
-                ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-950"
-                : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400"
-            }`}
-          >
-            {fl}
-          </button>
-        ))}
+      {/* Category Filter Strip */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-border/60 pb-3">
+        {FLAIRS.map((fl) => {
+          const active = selectedFlair === fl;
+          return (
+            <button
+              key={fl}
+              type="button"
+              onClick={() => setSelectedFlair(fl)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors",
+                active
+                  ? "border-primary/45 bg-primary/10 font-semibold text-foreground"
+                  : "border-transparent bg-muted/35 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+              )}
+            >
+              {fl !== "All" && <span className={cn("h-1.5 w-1.5 rounded-full", FLAIR_DOT[fl])} />}
+              {fl}
+            </button>
+          );
+        })}
 
         {selectedTag !== "All" && (
-          <Badge
-            variant="secondary"
-            className="cursor-pointer gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
+          <button
+            type="button"
             onClick={() => setSelectedTag("All")}
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground"
           >
             #{selectedTag}
-            <X className="h-3 w-3" />
-          </Badge>
+            <X className="h-3 w-3 text-muted-foreground" />
+          </button>
         )}
 
         {hasActiveFilters && (
@@ -363,301 +448,308 @@ export function PostsTab() {
                 bookmarkedOnly: false,
               });
             }}
-            className="ml-1 text-xs text-zinc-500 underline hover:text-zinc-900 dark:hover:text-white"
+            className="ml-auto font-mono text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
           >
             Reset filters
           </button>
         )}
       </div>
 
-      {/* Feed List */}
+      {/* Editorial Thread Ledger */}
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center gap-2 py-16 text-zinc-500">
+        <div className="flex flex-col items-center justify-center gap-2 py-16 text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin" />
-          <span className="text-xs">Loading academic feed...</span>
+          <span className="text-xs">Loading threads...</span>
         </div>
       ) : posts.length === 0 ? (
-        <div className="space-y-3 rounded-2xl border border-dashed border-zinc-300 px-6 py-14 text-center dark:border-zinc-800">
-          <p className="text-sm font-semibold text-zinc-900 dark:text-white">
-            No matching discussions found
-          </p>
-          <p className="mx-auto max-w-md text-xs text-zinc-500">
+        <div className="space-y-3 rounded-xl border border-dashed border-border/80 bg-card/30 px-6 py-16 text-center">
+          <p className="text-sm font-semibold text-foreground">No matching threads yet</p>
+          <p className="mx-auto max-w-md text-xs leading-relaxed text-muted-foreground">
             {bookmarkedOnly
-              ? "Bookmark any post in the feed to save notes and syllabi here."
-              : "Be the first scholar to start a thread or attach a syllabus tree."}
+              ? "Bookmark any thread to keep key study notes and syllabus trees right here."
+              : "Start a discussion or attach a syllabus snapshot from your workspace."}
           </p>
           <Button
             type="button"
             size="sm"
             onClick={() => setComposerOpen(true)}
-            className="rounded-full text-xs"
+            className="mt-1 h-9 gap-1.5 rounded-lg px-4 text-xs font-semibold"
           >
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            Create First Post
+            <Plus className="h-3.5 w-3.5" />
+            Publish First Thread
           </Button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/75 bg-card/40">
           {posts.map((post) => {
             const canDelete = authUser?.uid === post.author_id || authUser?.role === "admin";
             const commentsOpen = Boolean(expandedComments[post.id]);
             const comments = commentsByPost[post.id] ?? [];
 
             return (
-              <article
-                key={post.id}
-                className="rounded-2xl border border-zinc-200 bg-white p-4 transition-colors hover:border-zinc-300 dark:border-zinc-800/80 dark:bg-zinc-950 dark:hover:border-zinc-700 sm:p-5"
-              >
-                {/* Header */}
-                <div className="mb-2.5 flex items-start justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCircleId(post.circle_id)}
-                      className="font-bold text-zinc-900 hover:underline dark:text-zinc-100"
-                    >
-                      c/{post.circle_name}
-                    </button>
-                    <span>•</span>
-                    <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                      {post.author_display_name}
-                    </span>
-                    <span className="text-zinc-400">@{post.author_username}</span>
-                    {post.author_college && (
-                      <span className="hidden text-zinc-400 sm:inline">
-                        · {post.author_college}
-                      </span>
-                    )}
-                    <span>· {formatRelativeTime(post.created_at)}</span>
+              <article key={post.id} className="group p-5 transition-colors hover:bg-muted/20">
+                {/* Author & Context Meta Row */}
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted text-[11px] font-semibold text-foreground">
+                      {getInitials(post.author_display_name || post.author_username)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                        <span className="font-semibold text-foreground">
+                          {post.author_display_name}
+                        </span>
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          @{post.author_username}
+                        </span>
+                        {post.author_college && (
+                          <span className="hidden text-[11px] text-muted-foreground sm:inline">
+                            · {post.author_college}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCircleId(post.circle_id)}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {post.circle_name}
+                        </button>
+                        <span>·</span>
+                        <span>{formatRelativeTime(post.created_at)}</span>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Badge
-                      variant="secondary"
-                      className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                    >
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-muted/50 px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                      <span
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full",
+                          FLAIR_DOT[post.flair] || "bg-primary",
+                        )}
+                      />
                       {post.flair}
-                    </Badge>
+                    </span>
                     {canDelete && (
-                      <Button
+                      <button
                         type="button"
-                        variant="ghost"
-                        size="icon"
                         onClick={() => void removePost(post.id)}
-                        title="Delete post"
-                        className="h-7 w-7 rounded-full text-zinc-400 hover:text-rose-600"
+                        title="Delete thread"
+                        className="rounded-md p-1.5 text-muted-foreground/70 transition-colors hover:bg-destructive/10 hover:text-destructive"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      </button>
                     )}
-                    <Button
+                    <button
                       type="button"
-                      variant="ghost"
-                      size="icon"
                       onClick={() => setReportTargetId(post.id)}
-                      title="Report post"
-                      className="h-7 w-7 rounded-full text-zinc-400 hover:text-amber-600"
+                      title="Report thread"
+                      className="rounded-md p-1.5 text-muted-foreground/70 transition-colors hover:bg-amber-500/10 hover:text-amber-600"
                     >
                       <Flag className="h-3.5 w-3.5" />
-                    </Button>
+                    </button>
                   </div>
                 </div>
 
-                {/* Title & Body */}
-                <h3 className="mb-1.5 text-base font-bold leading-snug text-zinc-900 dark:text-white">
-                  {post.title}
-                </h3>
-                <p className="mb-3 whitespace-pre-wrap text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
-                  {post.body}
-                </p>
+                {/* Content */}
+                <div className="space-y-3 sm:pl-[42px]">
+                  <div className="space-y-1.5">
+                    <h3 className="text-[16px] font-semibold leading-snug tracking-tight text-foreground">
+                      {post.title}
+                    </h3>
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+                      {post.body}
+                    </p>
+                  </div>
 
-                {/* Attached Syllabus or Document Snapshot */}
-                {post.artifact && post.artifact.kind !== "none" && (
-                  <div className="mb-3">
+                  {post.artifact && post.artifact.kind !== "none" && (
                     <ArtifactAttachmentCard artifact={post.artifact} postId={post.id} />
-                  </div>
-                )}
+                  )}
 
-                {/* Tags */}
-                {post.tags.length > 0 && (
-                  <div className="mb-3 flex flex-wrap gap-1.5">
-                    {post.tags.map((tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => setSelectedTag(selectedTag === tag ? "All" : tag)}
-                        className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                          selectedTag === tag
-                            ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
-                            : "bg-zinc-100 text-zinc-600 hover:text-zinc-900 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
-                        }`}
-                      >
-                        #{tag}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                  {post.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {post.tags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => setSelectedTag(selectedTag === tag ? "All" : tag)}
+                          className={cn(
+                            "rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors",
+                            selectedTag === tag
+                              ? "bg-primary/15 font-semibold text-primary"
+                              : "bg-muted/45 text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          #{tag}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
-                {/* Actions Row */}
-                <div className="flex items-center justify-between border-t border-zinc-100 pt-2 dark:border-zinc-900">
-                  <div className="flex items-center gap-2">
-                    <div className="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-50 px-1 py-0.5 dark:border-zinc-800 dark:bg-zinc-900/60">
+                  {/* Subtle Interaction Footer */}
+                  <div className="flex items-center justify-between pt-1">
+                    <div className="flex items-center gap-2">
+                      <div className="inline-flex items-center rounded-lg border border-border/70 bg-background/60">
+                        <button
+                          type="button"
+                          aria-label="Upvote"
+                          onClick={() => void castVote(post.id, post.user_vote === 1 ? 0 : 1)}
+                          className={cn(
+                            "rounded-l-lg px-2 py-1 transition-colors hover:bg-muted",
+                            post.user_vote === 1
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="min-w-[24px] text-center font-mono text-xs font-semibold tabular-nums text-foreground">
+                          {post.net_score}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Downvote"
+                          onClick={() => void castVote(post.id, post.user_vote === -1 ? 0 : -1)}
+                          className={cn(
+                            "rounded-r-lg px-2 py-1 transition-colors hover:bg-muted",
+                            post.user_vote === -1
+                              ? "text-rose-600 dark:text-rose-400"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
                       <button
                         type="button"
-                        aria-label="Upvote"
-                        onClick={() => void castVote(post.id, post.user_vote === 1 ? 0 : 1)}
-                        className={`rounded-full p-1 transition-colors ${
-                          post.user_vote === 1
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
-                        }`}
+                        onClick={() => toggleComments(post.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
                       >
-                        <ArrowBigUp
-                          className={`h-4 w-4 ${post.user_vote === 1 ? "fill-current" : ""}`}
-                        />
-                      </button>
-                      <span className="px-1.5 text-xs font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
-                        {post.net_score}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Downvote"
-                        onClick={() => void castVote(post.id, post.user_vote === -1 ? 0 : -1)}
-                        className={`rounded-full p-1 transition-colors ${
-                          post.user_vote === -1
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
-                        }`}
-                      >
-                        <ArrowBigDown
-                          className={`h-4 w-4 ${post.user_vote === -1 ? "fill-current" : ""}`}
-                        />
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        <span className="tabular-nums">{post.comments_count}</span>
+                        <span className="hidden sm:inline">
+                          {post.comments_count === 1 ? "reply" : "replies"}
+                        </span>
                       </button>
                     </div>
 
                     <button
                       type="button"
-                      onClick={() => toggleComments(post.id)}
-                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                      onClick={() => void toggleSavePost(post.id)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
+                        post.is_bookmarked
+                          ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                      )}
                     >
-                      <MessageSquare className="h-3.5 w-3.5" />
-                      {post.comments_count}
+                      <Bookmark
+                        className={cn("h-3.5 w-3.5", post.is_bookmarked && "fill-current")}
+                      />
+                      <span>{post.is_bookmarked ? "Saved" : "Save"}</span>
                     </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => void toggleSavePost(post.id)}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
-                      post.is_bookmarked
-                        ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                        : "text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                    }`}
-                  >
-                    <Bookmark
-                      className={`h-3.5 w-3.5 ${post.is_bookmarked ? "fill-current" : ""}`}
-                    />
-                    {post.is_bookmarked ? "Saved" : "Save"}
-                  </button>
-                </div>
-
-                {/* Lazy Comments Drawer */}
-                {commentsOpen && (
-                  <div className="mt-3 space-y-3 border-t border-zinc-100 pt-3 dark:border-zinc-900">
-                    {loadingComments[post.id] ? (
-                      <div className="flex items-center gap-2 py-2 text-xs text-zinc-500">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Loading discussion replies...
-                      </div>
-                    ) : comments.length === 0 ? (
-                      <p className="py-1 text-xs text-zinc-500">
-                        No replies yet. Add a note or answer below.
-                      </p>
-                    ) : (
-                      <div className="max-h-64 space-y-2.5 overflow-y-auto pr-1">
-                        {comments.map((cmt) => (
-                          <div
-                            key={cmt.id}
-                            className="rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-zinc-900/60"
-                          >
-                            <div className="mb-0.5 flex items-center gap-1.5 text-zinc-500">
-                              <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                                {cmt.author_display_name}
-                              </span>
-                              <span>@{cmt.author_username}</span>
-                              <span>· {formatRelativeTime(cmt.created_at)}</span>
+                  {/* Replies Thread */}
+                  {commentsOpen && (
+                    <div className="mt-3 space-y-3 border-l-2 border-border/60 pl-4 pt-1">
+                      {loadingComments[post.id] ? (
+                        <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Loading replies...
+                        </div>
+                      ) : comments.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          No replies yet. Add a note or answer below.
+                        </p>
+                      ) : (
+                        <div className="max-h-64 space-y-2.5 overflow-y-auto pr-1">
+                          {comments.map((cmt) => (
+                            <div key={cmt.id} className="space-y-0.5 text-xs">
+                              <div className="flex flex-wrap items-center gap-x-1.5 text-muted-foreground">
+                                <span className="font-semibold text-foreground">
+                                  {cmt.author_display_name}
+                                </span>
+                                <span className="font-mono text-[11px]">
+                                  @{cmt.author_username}
+                                </span>
+                                <span>· {formatRelativeTime(cmt.created_at)}</span>
+                              </div>
+                              <p className="whitespace-pre-wrap leading-relaxed text-foreground/85">
+                                {cmt.body}
+                              </p>
                             </div>
-                            <p className="whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">
-                              {cmt.body}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                          ))}
+                        </div>
+                      )}
 
-                    <form
-                      onSubmit={(e) => void handleAddComment(post.id, e)}
-                      className="flex items-center gap-2"
-                    >
-                      <Input
-                        value={commentDrafts[post.id] ?? ""}
-                        onChange={(e) =>
-                          setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value }))
-                        }
-                        placeholder="Write a helpful reply..."
-                        maxLength={2000}
-                        className="h-8 rounded-full border-zinc-200 bg-zinc-50 text-xs dark:border-zinc-800 dark:bg-zinc-900"
-                      />
-                      <Button type="submit" size="sm" className="h-8 rounded-full px-3 text-xs">
-                        <Send className="h-3 w-3" />
-                      </Button>
-                    </form>
-                  </div>
-                )}
+                      <form
+                        onSubmit={(e) => void handleAddComment(post.id, e)}
+                        className="flex items-center gap-2"
+                      >
+                        <Input
+                          value={commentDrafts[post.id] ?? ""}
+                          onChange={(e) =>
+                            setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value }))
+                          }
+                          placeholder="Write a reply..."
+                          maxLength={2000}
+                          className="h-8 rounded-lg border-border/80 bg-background text-xs"
+                        />
+                        <Button type="submit" size="sm" className="h-8 rounded-lg px-3 text-xs">
+                          <Send className="h-3 w-3" />
+                        </Button>
+                      </form>
+                    </div>
+                  )}
+                </div>
               </article>
             );
           })}
-
-          {hasMorePosts && (
-            <div className="flex justify-center pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isLoadingMore}
-                onClick={() => void loadMorePosts()}
-                className="rounded-full px-6 text-xs font-semibold"
-              >
-                {isLoadingMore ? (
-                  <>
-                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                    Loading...
-                  </>
-                ) : (
-                  "Load More Discussions"
-                )}
-              </Button>
-            </div>
-          )}
         </div>
       )}
 
-      {/* Create Discussion Dialog */}
+      {hasMorePosts && (
+        <div className="flex justify-center pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isLoadingMore}
+            onClick={() => void loadMorePosts()}
+            className="h-9 rounded-lg px-5 text-xs font-semibold"
+          >
+            {isLoadingMore ? (
+              <>
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                Loading...
+              </>
+            ) : (
+              "Load More Threads"
+            )}
+          </Button>
+        </div>
+      )}
+
+      {/* Create Thread Dialog */}
       <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
-        <DialogContent className="rounded-2xl border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 sm:max-w-lg">
+        <DialogContent className="rounded-xl border-border bg-card sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold">New Scholar Discussion</DialogTitle>
-            <DialogDescription className="text-xs">
-              Share study notes, ask course questions, or attach an interactive Polaris syllabus.
+            <DialogTitle className="text-base font-semibold tracking-tight">
+              New Scholar Thread
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Share study notes, ask course questions, or attach a Polaris syllabus tree.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreateSubmit} className="space-y-3.5">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                  Circle
-                </label>
+                <label className="text-xs font-medium text-foreground">Circle</label>
                 {circles.length === 0 ? (
                   <Button
                     type="button"
@@ -673,7 +765,7 @@ export function PostsTab() {
                     value={circleId}
                     onChange={(e) => setCircleId(e.target.value)}
                     required
-                    className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950"
+                    className="h-9 w-full rounded-lg border border-border/80 bg-background px-2.5 text-xs text-foreground"
                   >
                     {circles.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -685,13 +777,11 @@ export function PostsTab() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                  Flair
-                </label>
+                <label className="text-xs font-medium text-foreground">Category</label>
                 <select
                   value={flair}
                   onChange={(e) => setFlair(e.target.value as PostFlair)}
-                  className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950"
+                  className="h-9 w-full rounded-lg border border-border/80 bg-background px-2.5 text-xs text-foreground"
                 >
                   {POST_FLAIRS.map((fl) => (
                     <option key={fl} value={fl}>
@@ -703,9 +793,7 @@ export function PostsTab() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                Title
-              </label>
+              <label className="text-xs font-medium text-foreground">Title</label>
               <Input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -713,12 +801,12 @@ export function PostsTab() {
                 minLength={4}
                 maxLength={180}
                 required
-                className="h-9 rounded-lg text-sm"
+                className="h-9 rounded-lg border-border/80 bg-background text-sm"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Body</label>
+              <label className="text-xs font-medium text-foreground">Body</label>
               <textarea
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
@@ -727,23 +815,24 @@ export function PostsTab() {
                 minLength={4}
                 maxLength={5000}
                 required
-                className="w-full resize-none rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:border-zinc-800 dark:bg-zinc-950"
+                className="w-full resize-none rounded-lg border border-border/80 bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                <Paperclip className="h-3.5 w-3.5 text-zinc-400" />
-                Attach from My Polaris (optional)
+              <label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                <Paperclip className="h-3.5 w-3.5 text-muted-foreground" />
+                Attach from My Polaris{" "}
+                <span className="font-normal text-muted-foreground">(optional)</span>
               </label>
               <select
                 value={selectedArtifact}
                 onChange={(e) => setSelectedArtifact(e.target.value)}
                 disabled={loadingArtifacts}
-                className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950"
+                className="h-9 w-full rounded-lg border border-border/80 bg-background px-2.5 text-xs text-foreground"
               >
                 <option value="none">
-                  {loadingArtifacts ? "Loading your workspace..." : "No Polaris artifact attached"}
+                  {loadingArtifacts ? "Loading your workspace..." : "No attachment"}
                 </option>
                 {syllabi.map((syl) => (
                   <option key={syl.id} value={`syllabus:${syl.id}`}>
@@ -759,14 +848,12 @@ export function PostsTab() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                Tags (comma-separated)
-              </label>
+              <label className="text-xs font-medium text-foreground">Tags (comma-separated)</label>
               <Input
                 value={tagsText}
                 onChange={(e) => setTagsText(e.target.value)}
                 placeholder="e.g. algorithms, dynamic-programming, midterm"
-                className="h-9 rounded-lg text-xs"
+                className="h-9 rounded-lg border-border/80 bg-background text-xs"
               />
             </div>
 
@@ -774,15 +861,17 @@ export function PostsTab() {
               <Button
                 type="button"
                 variant="ghost"
+                size="sm"
                 onClick={() => setComposerOpen(false)}
-                className="rounded-full text-xs"
+                className="h-9 rounded-lg text-xs"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
+                size="sm"
                 disabled={isSubmitting || !circleId}
-                className="rounded-full bg-zinc-900 px-5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950"
+                className="h-9 rounded-lg px-5 text-xs font-semibold"
               >
                 {isSubmitting ? (
                   <>
@@ -790,7 +879,7 @@ export function PostsTab() {
                     Publishing...
                   </>
                 ) : (
-                  "Publish Post"
+                  "Publish Thread"
                 )}
               </Button>
             </div>
@@ -805,11 +894,11 @@ export function PostsTab() {
           if (!open) setReportTargetId(null);
         }}
       >
-        <DialogContent className="rounded-2xl border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 sm:max-w-md">
+        <DialogContent className="rounded-xl border-border bg-card sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold">Report Discussion</DialogTitle>
-            <DialogDescription className="text-xs">
-              Flag misleading, off-topic, or policy-violating posts for moderation.
+            <DialogTitle className="text-base font-semibold">Report Thread</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Flag misleading, off-topic, or policy-violating content for moderation.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleReportSubmit} className="space-y-3">
@@ -820,18 +909,24 @@ export function PostsTab() {
               minLength={3}
               maxLength={300}
               required
-              className="h-9 rounded-lg text-sm"
+              className="h-9 rounded-lg border-border/80 bg-background text-sm"
             />
             <div className="flex items-center justify-end gap-2 pt-2">
               <Button
                 type="button"
                 variant="ghost"
+                size="sm"
                 onClick={() => setReportTargetId(null)}
-                className="rounded-full text-xs"
+                className="h-9 rounded-lg text-xs"
               >
                 Cancel
               </Button>
-              <Button type="submit" variant="destructive" className="rounded-full text-xs">
+              <Button
+                type="submit"
+                variant="destructive"
+                size="sm"
+                className="h-9 rounded-lg text-xs"
+              >
                 Submit Report
               </Button>
             </div>
