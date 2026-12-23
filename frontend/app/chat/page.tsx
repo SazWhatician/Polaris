@@ -13,7 +13,12 @@ import { Button } from "@/components/ui/button";
 import { HeroWave } from "@/components/ui/ai-input-hero";
 import { ChatMessage } from "@/components/chat-message";
 
-import { getStoredChatSessions, saveChatSession, type ChatSession } from "@/lib/chat-history-store";
+import {
+  fetchChatSessions,
+  getStoredChatSessions,
+  saveChatSession,
+  type ChatSession,
+} from "@/lib/chat-history-store";
 
 interface Message {
   id: string;
@@ -39,6 +44,9 @@ function ChatContent() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const initialQueryExecuted = useRef(false);
   const sessionLoaded = useRef(false);
+  const sessionCreatedAtRef = useRef<string | null>(null);
+  const sessionTitleRef = useRef<string | null>(null);
+  const isDemo = Boolean(user?.is_demo ?? user?.isDemo);
   useGsapEntrance(".chat-msg-reveal", 0.05);
 
   useEffect(() => {
@@ -52,19 +60,25 @@ function ChatContent() {
   // Load session from ?session= param if provided
   useEffect(() => {
     const sParam = searchParams.get("session");
-    if (sParam && !sessionLoaded.current) {
-      sessionLoaded.current = true;
-      const sessions = getStoredChatSessions();
-      const match = sessions.find((s) => s.id === sParam);
-      if (match) {
-        setSessionId(match.id);
-        setMessages(match.messages);
-        if (match.model) {
-          setSelectedModel(match.model.includes("Groq") ? "groq-llama3-70b" : "nvidia-nim-embed");
-        }
+    if (!sParam || !user?.uid || sessionLoaded.current) return;
+    sessionLoaded.current = true;
+
+    const applyMatch = (match: ChatSession | undefined) => {
+      if (!match) return;
+      setSessionId(match.id);
+      setMessages(match.messages);
+      sessionCreatedAtRef.current = match.createdAt;
+      sessionTitleRef.current = match.title;
+      if (match.model) {
+        setSelectedModel(match.model.includes("Groq") ? "groq-llama3-70b" : "nvidia-nim-embed");
       }
-    }
-  }, [searchParams]);
+    };
+
+    applyMatch(getStoredChatSessions(user.uid).find((s) => s.id === sParam));
+    void fetchChatSessions(user.uid, isDemo).then((sessions) => {
+      applyMatch(sessions.find((s) => s.id === sParam));
+    });
+  }, [searchParams, user?.uid, isDemo]);
 
   useEffect(() => {
     const qParam = searchParams.get("q");
@@ -127,18 +141,23 @@ function ChatContent() {
         citations: accumulatedCitations,
       };
       const finalMsgs = [...messages, userMsg, finalAssistantMsg];
+      const nowIso = new Date().toISOString();
+      if (!sessionCreatedAtRef.current) sessionCreatedAtRef.current = nowIso;
+      if (!sessionTitleRef.current) {
+        sessionTitleRef.current = q.slice(0, 50) + (q.length > 50 ? "..." : "");
+      }
 
       const currentSession: ChatSession = {
         id: sessionId,
         userId: user?.uid,
-        title: q.slice(0, 50) + (q.length > 50 ? "..." : ""),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        title: sessionTitleRef.current,
+        createdAt: sessionCreatedAtRef.current,
+        updatedAt: nowIso,
         messages: finalMsgs,
         model: selectedModel === "groq-llama3-70b" ? "Groq Llama-3.1 70B" : "NVIDIA NIM Grounded",
         citationCount: finalMsgs.reduce((acc, m) => acc + (m.citations?.length || 0), 0),
       };
-      saveChatSession(currentSession);
+      saveChatSession(currentSession, { isDemo });
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
         const errorDesc = err instanceof Error ? err.message : String(err);
@@ -166,6 +185,8 @@ function ChatContent() {
   const handleNewChat = () => {
     setSessionId(cryptoId());
     setMessages([]);
+    sessionCreatedAtRef.current = null;
+    sessionTitleRef.current = null;
     router.replace("/chat");
   };
 

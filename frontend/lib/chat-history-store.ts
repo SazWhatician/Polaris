@@ -1,3 +1,4 @@
+import { api } from "@/lib/api/client";
 import { type Citation } from "@/lib/api/chat";
 
 export interface ChatSessionMessage {
@@ -20,129 +21,139 @@ export interface ChatSession {
   citationCount: number;
 }
 
-const STORAGE_KEY = "polaris_chat_sessions_v1";
+interface ServerChatSession {
+  id: string;
+  user_id: string;
+  title: string;
+  model?: string | null;
+  document_ids?: string[];
+  messages: ChatSessionMessage[];
+  citation_count: number;
+  created_at: string;
+  updated_at: string;
+}
 
-const DEFAULT_DEMO_SESSIONS: ChatSession[] = [
-  {
-    id: "session-cs101-intro",
-    title: "Graph Search & Prerequisite Analysis",
-    createdAt: new Date(Date.now() - 3600 * 1000 * 4).toISOString(),
-    updatedAt: new Date(Date.now() - 3600 * 1000 * 4).toISOString(),
-    citationCount: 4,
-    model: "Groq Llama-3.1 70B",
-    messages: [
-      {
-        id: "msg-1",
-        role: "user",
-        content: "What are the core prerequisites for Dynamic Programming algorithms?",
-        timestamp: "02:15 PM",
-      },
-      {
-        id: "msg-2",
-        role: "assistant",
-        content:
-          "Based on your uploaded syllabus and lecture notes (Algorithms_Chapter4.pdf), Dynamic Programming requires mastery of: 1) Recursion and Call Stacks, 2) Optimal Substructure properties, and 3) Overlapping Subproblems with memoization.",
-        citations: [
-          {
-            document_id: "doc-algo-ch4",
-            document_filename: "Algorithms_Chapter4.pdf",
-            page_number: 12,
-            chunk_index: 2,
-            text: "Dynamic programming simplifies complex problems by breaking them down into simpler sub-problems in a recursive manner.",
-            score: 0.94,
-          },
-        ],
-        timestamp: "02:15 PM",
-      },
-    ],
-  },
-  {
-    id: "session-quantum-physics",
-    title: "Quantum Superposition & Wave Mechanics",
-    createdAt: new Date(Date.now() - 3600 * 1000 * 24).toISOString(),
-    updatedAt: new Date(Date.now() - 3600 * 1000 * 24).toISOString(),
-    citationCount: 3,
-    model: "NVIDIA NIM Grounded",
-    messages: [
-      {
-        id: "msg-3",
-        role: "user",
-        content: "How does Schrödinger's wave equation model particle probability density?",
-        timestamp: "Yesterday",
-      },
-      {
-        id: "msg-4",
-        role: "assistant",
-        content:
-          "Schrödinger's equation describes the evolution of a quantum state over time. The squared magnitude of the wave function |ψ(x,t)|² yields the probability density of finding the particle at position x.",
-        citations: [
-          {
-            document_id: "doc-phys-wave",
-            document_filename: "Quantum_Mechanics_Notes.pdf",
-            page_number: 45,
-            chunk_index: 1,
-            text: "Born interpretation: probability density P(x) = |ψ(x)|²",
-            score: 0.98,
-          },
-        ],
-        timestamp: "Yesterday",
-      },
-    ],
-  },
-];
+const STORAGE_KEY_PREFIX = "polaris_chat_sessions_v2:";
 
-export function getStoredChatSessions(): ChatSession[] {
-  if (typeof window === "undefined") return DEFAULT_DEMO_SESSIONS;
+function storageKey(uid?: string): string {
+  return `${STORAGE_KEY_PREFIX}${uid || "anon"}`;
+}
+
+function fromServer(s: ServerChatSession): ChatSession {
+  return {
+    id: s.id,
+    userId: s.user_id,
+    title: s.title,
+    model: s.model ?? undefined,
+    documentIds: s.document_ids ?? [],
+    messages: Array.isArray(s.messages) ? s.messages : [],
+    citationCount: s.citation_count ?? 0,
+    createdAt: s.created_at,
+    updatedAt: s.updated_at,
+  };
+}
+
+function toServerPayload(session: ChatSession) {
+  return {
+    title: session.title,
+    model: session.model ?? null,
+    document_ids: session.documentIds ?? [],
+    messages: session.messages,
+    citation_count: session.citationCount,
+    created_at: session.createdAt,
+    updated_at: session.updatedAt,
+  };
+}
+
+function writeCache(uid: string | undefined, sessions: ChatSession[]): void {
+  if (typeof window === "undefined") return;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_DEMO_SESSIONS));
-      return DEFAULT_DEMO_SESSIONS;
-    }
+    localStorage.setItem(storageKey(uid), JSON.stringify(sessions));
+    window.dispatchEvent(new CustomEvent("polaris:chat-history-updated", { detail: sessions }));
+  } catch (err) {
+    console.error("Failed to cache chat sessions", err);
+  }
+}
+
+export function getStoredChatSessions(uid?: string): ChatSession[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(storageKey(uid));
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : DEFAULT_DEMO_SESSIONS;
+    return Array.isArray(parsed) ? (parsed as ChatSession[]) : [];
   } catch {
-    return DEFAULT_DEMO_SESSIONS;
+    return [];
   }
 }
 
-export function saveChatSession(session: ChatSession): void {
-  if (typeof window === "undefined") return;
+export async function fetchChatSessions(uid?: string, isDemo = false): Promise<ChatSession[]> {
+  const cached = getStoredChatSessions(uid);
+  if (!uid || isDemo) return cached;
   try {
-    const sessions = getStoredChatSessions();
-    const existingIndex = sessions.findIndex((s) => s.id === session.id);
-    let updated: ChatSession[];
-    if (existingIndex >= 0) {
-      updated = [...sessions];
-      updated[existingIndex] = session;
-    } else {
-      updated = [session, ...sessions];
-    }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    window.dispatchEvent(new CustomEvent("polaris:chat-history-updated", { detail: updated }));
+    const rows = await api<ServerChatSession[]>("/api/chat/sessions");
+    const mapped = rows.map(fromServer);
+    writeCache(uid, mapped);
+    return mapped;
   } catch (err) {
-    console.error("Failed to save chat session", err);
+    console.warn("Could not fetch server chat sessions; using local cache", err);
+    return cached;
   }
 }
 
-export function deleteChatSession(id: string): void {
+export function saveChatSession(
+  session: ChatSession,
+  options?: { isDemo?: boolean },
+): void {
   if (typeof window === "undefined") return;
-  try {
-    const sessions = getStoredChatSessions();
-    const updated = sessions.filter((s) => s.id !== id);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    window.dispatchEvent(new CustomEvent("polaris:chat-history-updated", { detail: updated }));
-  } catch (err) {
-    console.error("Failed to delete chat session", err);
+  const uid = session.userId;
+  const sessions = getStoredChatSessions(uid);
+  const existingIndex = sessions.findIndex((s) => s.id === session.id);
+  const updated =
+    existingIndex >= 0
+      ? sessions.map((s, idx) => (idx === existingIndex ? session : s))
+      : [session, ...sessions];
+  updated.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  writeCache(uid, updated);
+
+  if (uid && !options?.isDemo) {
+    void api(`/api/chat/sessions/${encodeURIComponent(session.id)}`, {
+      method: "PUT",
+      body: JSON.stringify(toServerPayload(session)),
+    }).catch((err) => {
+      console.warn("Failed to sync chat session to server", err);
+    });
   }
 }
 
-export function clearAllChatSessions(): void {
+export function deleteChatSession(
+  id: string,
+  options?: { uid?: string; isDemo?: boolean },
+): void {
   if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
-    window.dispatchEvent(new CustomEvent("polaris:chat-history-updated", { detail: [] }));
-  } catch (err) {
-    console.error("Failed to clear chat sessions", err);
+  const uid = options?.uid;
+  const updated = getStoredChatSessions(uid).filter((s) => s.id !== id);
+  writeCache(uid, updated);
+
+  if (uid && !options?.isDemo) {
+    void api(`/api/chat/sessions/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }).catch((err) => {
+      console.warn("Failed to delete chat session on server", err);
+    });
+  }
+}
+
+export function clearAllChatSessions(options?: { uid?: string; isDemo?: boolean }): void {
+  if (typeof window === "undefined") return;
+  const uid = options?.uid;
+  writeCache(uid, []);
+
+  if (uid && !options?.isDemo) {
+    void api("/api/chat/sessions", {
+      method: "DELETE",
+    }).catch((err) => {
+      console.warn("Failed to clear chat sessions on server", err);
+    });
   }
 }

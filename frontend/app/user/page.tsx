@@ -36,6 +36,7 @@ import {
   type DocumentResponse,
 } from "@/lib/api/documents";
 import {
+  fetchChatSessions,
   getStoredChatSessions,
   deleteChatSession,
   clearAllChatSessions,
@@ -64,6 +65,7 @@ const PRESET_AVATARS = [
 
 function UserProfileContent() {
   const { user, signOut, signInAsDemo, updateProfileFields } = useAuth();
+  const isDemo = Boolean(user?.is_demo ?? user?.isDemo);
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<"uploads" | "history" | "community">("uploads");
@@ -102,10 +104,9 @@ function UserProfileContent() {
     }
   };
 
-  // Load chat history
+  // Load chat history (cached first, then hydrated from server)
   const loadSessions = () => {
-    const s = getStoredChatSessions();
-    setSessions(s);
+    setSessions(getStoredChatSessions(user?.uid));
   };
 
   useEffect(() => {
@@ -113,14 +114,15 @@ function UserProfileContent() {
     if (user) {
       loadDocs();
       loadSessions();
+      void fetchChatSessions(user.uid, isDemo).then((items) => setSessions(items));
     }
-  }, [user, router]);
+  }, [user, isDemo, router]);
 
   useEffect(() => {
     const handleUpdate = () => loadSessions();
     window.addEventListener("polaris:chat-history-updated", handleUpdate);
     return () => window.removeEventListener("polaris:chat-history-updated", handleUpdate);
-  }, []);
+  }, [user?.uid]);
 
   const handleDeleteDoc = async (id: string, name: string) => {
     try {
@@ -147,13 +149,13 @@ function UserProfileContent() {
   };
 
   const handleDeleteSession = (id: string) => {
-    deleteChatSession(id);
+    deleteChatSession(id, { uid: user?.uid, isDemo });
     setSessions((prev) => prev.filter((s) => s.id !== id));
     toast.info("Chat session deleted");
   };
 
   const handleClearHistory = () => {
-    clearAllChatSessions();
+    clearAllChatSessions({ uid: user?.uid, isDemo });
     setSessions([]);
     setConfirmClearHistory(false);
     toast.success("Chat history deleted");
