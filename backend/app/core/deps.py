@@ -27,12 +27,13 @@ def mint_polaris_token(
     user: AuthenticatedUser,
     *,
     settings: Settings | None = None,
-    ttl_seconds: int = 86_400,
+    ttl_seconds: int | None = None,
 ) -> tuple[str, str]:
     """Mint a signed HS256 Polaris session or demo JWT. Returns (token, expires_at_iso)."""
     s = settings or get_settings()
+    effective_ttl = s.session_ttl_seconds if ttl_seconds is None else ttl_seconds
     now = datetime.now(UTC)
-    exp = now + timedelta(seconds=ttl_seconds)
+    exp = now + timedelta(seconds=effective_ttl)
     payload: dict[str, Any] = {
         "iss": _ISSUER,
         "sub": user.uid,

@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
-import json
 import os
 import re
 import secrets
@@ -15,14 +14,30 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from app.core.config import get_settings
 from app.core.firebase import get_firestore
 from app.core.logging import get_logger
+from app.core.snapshot_store import (
+    disk_path as _store_disk_path,
+)
+from app.core.snapshot_store import (
+    get_lock as _get_lock,
+)
+from app.core.snapshot_store import (
+    is_persistence_enabled as _store_persistence_enabled,
+)
+from app.core.snapshot_store import (
+    read_snapshot_sync,
+    write_snapshot_sync,
+)
+from app.core.snapshot_store import (
+    supabase_bucket as _store_supabase_bucket,
+)
 from app.core.supabase import get_supabase_client
 
 log = get_logger(__name__)
 
 _USERNAME_RE = re.compile(r"^[a-z0-9_]{3,24}$")
+_USERS_REMOTE_PATH = "_system/users.json"
 
 
 class UserRecord(BaseModel):
@@ -42,6 +57,8 @@ class UserRecord(BaseModel):
 
 _mem_users: dict[str, UserRecord] = {}
 _disk_loaded: bool = False
+_remote_loaded: bool = False
+_dirty: bool = False
 
 
 def hash_password(password: str) -> str:
@@ -70,54 +87,107 @@ def normalize_username(raw: str) -> str:
     return cleaned
 
 
+def _is_persistence_enabled() -> bool:
+    return _store_persistence_enabled()
+
+
 def _disk_registry_path() -> Path | None:
     """Return a durable local JSON path outside unit tests."""
-    if os.environ.get("PYTEST_CURRENT_TEST"):
+    if not _is_persistence_enabled():
         return None
-    settings = get_settings()
-    if settings.app_env == "test":
+    return _store_disk_path("_polaris_users.json")
+
+
+def _supabase_bucket() -> Any:
+    if not _is_persistence_enabled():
         return None
-    base = (
-        Path(settings.storage_dir)
-        if settings.storage_dir
-        else Path(__file__).resolve().parents[2] / "storage"
-    )
-    try:
-        base.mkdir(parents=True, exist_ok=True)
-        return base / "_polaris_users.json"
-    except OSError:
-        return None
+    return _store_supabase_bucket()
 
 
-def _ensure_disk_loaded() -> None:
-    global _disk_loaded
-    if _disk_loaded:
+def clear_user_caches() -> None:
+    global _disk_loaded, _remote_loaded, _dirty
+    _mem_users.clear()
+    _disk_loaded = False
+    _remote_loaded = False
+    _dirty = False
+
+
+def _apply_users_snapshot(raw: Any, *, merge_dirty: bool = False) -> None:
+    if not isinstance(raw, dict):
         return
-    _disk_loaded = True
-    path = _disk_registry_path()
-    if path is None or not path.is_file():
-        return
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(raw, dict):
-            for uid, payload in raw.items():
-                if uid not in _mem_users and isinstance(payload, dict):
-                    _mem_users[uid] = UserRecord.model_validate(payload)
-    except Exception as exc:
-        log.warning("user_repo.disk_load_failed", error=str(exc))
+    for uid, payload in raw.items():
+        if not isinstance(payload, dict):
+            continue
+        try:
+            loaded = UserRecord.model_validate(payload)
+        except Exception:
+            continue
+        existing = _mem_users.get(uid)
+        if existing is None:
+            _mem_users[uid] = loaded
+        elif merge_dirty:
+            _mem_users[uid] = _merge_record(existing, loaded)
+        else:
+            _mem_users[uid] = _merge_record(loaded, existing)
 
 
-def _save_disk_sync() -> None:
-    path = _disk_registry_path()
-    if path is None:
+def _ensure_users_loaded_sync() -> None:
+    global _disk_loaded, _remote_loaded, _dirty
+    if not _is_persistence_enabled() or _remote_loaded:
         return
-    try:
+    with _get_lock("users"):
+        if _remote_loaded:
+            return
+        raw, remote_ok = read_snapshot_sync(
+            remote_path=_USERS_REMOTE_PATH,
+            local_path=_disk_registry_path(),
+            bucket=_supabase_bucket(),
+            log_key="user_repo",
+        )
+        if remote_ok:
+            was_dirty = _dirty
+            if raw is not None:
+                _apply_users_snapshot(raw, merge_dirty=was_dirty)
+            _remote_loaded = True
+            _disk_loaded = True
+            if was_dirty:
+                snapshot = {uid: rec.model_dump(mode="json") for uid, rec in _mem_users.items()}
+                if write_snapshot_sync(
+                    remote_path=_USERS_REMOTE_PATH,
+                    local_path=_disk_registry_path(),
+                    payload=snapshot,
+                    bucket=_supabase_bucket(),
+                    allow_remote=True,
+                    log_key="user_repo",
+                ):
+                    _dirty = False
+        elif not _disk_loaded:
+            if raw is not None:
+                _apply_users_snapshot(raw)
+            _disk_loaded = True
+
+
+async def _ensure_users_loaded() -> None:
+    if not _is_persistence_enabled() or _remote_loaded:
+        return
+    await asyncio.to_thread(_ensure_users_loaded_sync)
+
+
+def _save_snapshot_sync() -> None:
+    global _dirty
+    if not _is_persistence_enabled():
+        return
+    with _get_lock("users"):
         snapshot = {uid: rec.model_dump(mode="json") for uid, rec in _mem_users.items()}
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(snapshot), encoding="utf-8")
-        tmp.replace(path)
-    except Exception as exc:
-        log.warning("user_repo.disk_save_failed", error=str(exc))
+        ok = write_snapshot_sync(
+            remote_path=_USERS_REMOTE_PATH,
+            local_path=_disk_registry_path(),
+            payload=snapshot,
+            bucket=_supabase_bucket(),
+            allow_remote=_remote_loaded,
+            log_key="user_repo",
+        )
+        _dirty = not (ok and _remote_loaded)
 
 
 def _merge_record(primary: UserRecord, secondary: UserRecord | None) -> UserRecord:
@@ -155,7 +225,7 @@ class UserRepository:
         return get_firestore()
 
     async def get(self, uid: str) -> UserRecord | None:
-        _ensure_disk_loaded()
+        await _ensure_users_loaded()
         cached = _mem_users.get(uid)
         if cached is not None:
             return cached
@@ -166,22 +236,24 @@ class UserRepository:
                 res = await asyncio.to_thread(lambda: tbl.select("*").eq("id", uid).execute())
                 if res.data:
                     rec = _from_row(res.data[0])
-                    if not rec.username:
+                    if not rec.username or not rec.password_hash:
                         fs_rec = await self._get_firestore_user(uid)
                         rec = _merge_record(rec, fs_rec)
-                    _mem_users[rec.uid] = rec
-                    return rec
+                    _mem_users[rec.uid] = _merge_record(rec, _mem_users.get(rec.uid))
+                    await asyncio.to_thread(_save_snapshot_sync)
+                    return _mem_users[rec.uid]
             except Exception as exc:
                 log.warning("user_repo.get_fallback", error=str(exc))
 
         fs_rec = await self._get_firestore_user(uid)
         if fs_rec is not None:
-            _mem_users[fs_rec.uid] = fs_rec
-            return fs_rec
+            _mem_users[fs_rec.uid] = _merge_record(fs_rec, _mem_users.get(fs_rec.uid))
+            await asyncio.to_thread(_save_snapshot_sync)
+            return _mem_users[fs_rec.uid]
         return None
 
     async def get_by_email(self, email: str) -> UserRecord | None:
-        _ensure_disk_loaded()
+        await _ensure_users_loaded()
         target = email.strip().lower()
         for rec in _mem_users.values():
             if rec.email and rec.email.lower() == target:
@@ -193,11 +265,12 @@ class UserRepository:
                 res = await asyncio.to_thread(lambda: tbl.select("*").eq("email", target).execute())
                 if res.data:
                     rec = _from_row(res.data[0])
-                    if not rec.username:
+                    if not rec.username or not rec.password_hash:
                         fs_rec = await self._get_firestore_user(rec.uid)
                         rec = _merge_record(rec, fs_rec)
-                    _mem_users[rec.uid] = rec
-                    return rec
+                    _mem_users[rec.uid] = _merge_record(rec, _mem_users.get(rec.uid))
+                    await asyncio.to_thread(_save_snapshot_sync)
+                    return _mem_users[rec.uid]
             except Exception as exc:
                 log.warning("user_repo.get_by_email_fallback", error=str(exc))
 
@@ -214,14 +287,15 @@ class UserRepository:
                 )
                 if docs and docs[0].exists:
                     rec = UserRecord.model_validate(docs[0].to_dict())
-                    _mem_users[rec.uid] = rec
-                    return rec
+                    _mem_users[rec.uid] = _merge_record(rec, _mem_users.get(rec.uid))
+                    await asyncio.to_thread(_save_snapshot_sync)
+                    return _mem_users[rec.uid]
             except Exception as exc:
                 log.warning("user_repo.firestore_email_fallback", error=str(exc))
         return None
 
     async def get_by_username(self, username: str) -> UserRecord | None:
-        _ensure_disk_loaded()
+        await _ensure_users_loaded()
         clean = username.strip().lstrip("@").lower()
         for rec in _mem_users.values():
             if rec.username and rec.username.lstrip("@").lower() == clean:
@@ -235,8 +309,9 @@ class UserRepository:
                 )
                 if res.data:
                     rec = _from_row(res.data[0])
-                    _mem_users[rec.uid] = rec
-                    return rec
+                    _mem_users[rec.uid] = _merge_record(rec, _mem_users.get(rec.uid))
+                    await asyncio.to_thread(_save_snapshot_sync)
+                    return _mem_users[rec.uid]
             except Exception as exc:
                 log.warning("user_repo.get_by_username_fallback", error=str(exc))
 
@@ -253,8 +328,9 @@ class UserRepository:
                 )
                 if docs and docs[0].exists:
                     rec = UserRecord.model_validate(docs[0].to_dict())
-                    _mem_users[rec.uid] = rec
-                    return rec
+                    _mem_users[rec.uid] = _merge_record(rec, _mem_users.get(rec.uid))
+                    await asyncio.to_thread(_save_snapshot_sync)
+                    return _mem_users[rec.uid]
             except Exception as exc:
                 log.warning("user_repo.firestore_username_fallback", error=str(exc))
         return None
@@ -342,7 +418,7 @@ class UserRepository:
     async def list_users(
         self, *, query: str = "", status_filter: str = "all", limit: int = 200
     ) -> list[UserRecord]:
-        _ensure_disk_loaded()
+        await _ensure_users_loaded()
         tbl = self._table()
         if tbl is not None:
             try:
@@ -354,6 +430,19 @@ class UserRepository:
                     _mem_users[rec.uid] = _merge_record(rec, _mem_users.get(rec.uid))
             except Exception as exc:
                 log.warning("user_repo.list_fallback", error=str(exc))
+
+        db = self._firestore()
+        if db is not None:
+            try:
+                docs = await asyncio.to_thread(
+                    lambda: list(db.collection("polaris_users").limit(limit).stream())
+                )
+                for doc in docs:
+                    if doc.exists:
+                        rec = UserRecord.model_validate(doc.to_dict() or {})
+                        _mem_users[rec.uid] = _merge_record(rec, _mem_users.get(rec.uid))
+            except Exception as exc:
+                log.warning("user_repo.firestore_list_fallback", error=str(exc))
 
         items = list(_mem_users.values())
         q = query.strip().lower()
@@ -391,7 +480,7 @@ class UserRepository:
         return updated
 
     async def _sync_row(self, rec: UserRecord) -> None:
-        await asyncio.to_thread(_save_disk_sync)
+        await asyncio.to_thread(_save_snapshot_sync)
 
         db = self._firestore()
         if db is not None:

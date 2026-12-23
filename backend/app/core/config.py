@@ -108,6 +108,7 @@ class Settings(BaseSettings):
     google_client_id: str | None = None
     google_client_secret: str | None = None
     demo_duration_seconds: int = 900
+    session_ttl_seconds: int = 30 * 86_400
     demo_max_uploads: int = 2
     demo_max_chats: int = 10
 
@@ -138,6 +139,11 @@ class Settings(BaseSettings):
         )
         if seed:
             return hashlib.sha256(f"polaris-auth:{seed}".encode()).hexdigest()
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "AUTH_SECRET is unset; sessions will reset on restart. Set AUTH_SECRET in env."
+        )
         return _PROCESS_FALLBACK_SECRET
 
     # --- RAG ---
