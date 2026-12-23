@@ -441,6 +441,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Chat Sessions */
+        get: operations["list_chat_sessions_api_chat_sessions_get"];
+        put?: never;
+        post?: never;
+        /** Clear Chat Sessions */
+        delete: operations["clear_chat_sessions_api_chat_sessions_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upsert Chat Session */
+        put: operations["upsert_chat_session_api_chat_sessions__session_id__put"];
+        post?: never;
+        /** Delete Chat Session */
+        delete: operations["delete_chat_session_api_chat_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/stream": {
         parameters: {
             query?: never;
@@ -464,6 +500,41 @@ export interface paths {
          */
         post: operations["chat_stream_api_chat_stream_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Chat Messages */
+        get: operations["list_chat_messages_api_community_chat_get"];
+        put?: never;
+        /** Send Chat Message */
+        post: operations["send_chat_message_api_community_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/chat/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Chat Message */
+        delete: operations["delete_chat_message_api_community_chat__message_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1668,6 +1739,60 @@ export interface components {
             /** Top K */
             top_k?: number | null;
         };
+        /** ChatSessionRecord */
+        ChatSessionRecord: {
+            /**
+             * Citation Count
+             * @default 0
+             */
+            citation_count: number;
+            /** Created At */
+            created_at?: string;
+            /** Document Ids */
+            document_ids?: string[];
+            /** Id */
+            id: string;
+            /** Messages */
+            messages?: {
+                [key: string]: unknown;
+            }[];
+            /** Model */
+            model?: string | null;
+            /**
+             * Title
+             * @default Untitled Chat
+             */
+            title: string;
+            /** Updated At */
+            updated_at?: string;
+            /** User Id */
+            user_id: string;
+        };
+        /** ChatSessionUpsertRequest */
+        ChatSessionUpsertRequest: {
+            /**
+             * Citation Count
+             * @default 0
+             */
+            citation_count: number;
+            /** Created At */
+            created_at?: string | null;
+            /** Document Ids */
+            document_ids?: string[];
+            /** Messages */
+            messages?: {
+                [key: string]: unknown;
+            }[];
+            /** Model */
+            model?: string | null;
+            /**
+             * Title
+             * @default Untitled Chat
+             */
+            title: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
         /** Circle */
         Circle: {
             /** Admin Ids */
@@ -1750,6 +1875,41 @@ export interface components {
         CommentCreateRequest: {
             /** Body */
             body: string;
+        };
+        /** CommunityChatCreateRequest */
+        CommunityChatCreateRequest: {
+            /** Body */
+            body: string;
+            /**
+             * Channel Id
+             * @default commons
+             */
+            channel_id: string;
+        };
+        /** CommunityChatMessage */
+        CommunityChatMessage: {
+            /** Author Avatar Url */
+            author_avatar_url?: string | null;
+            /** Author Display Name */
+            author_display_name: string;
+            /** Author Id */
+            author_id: string;
+            /** Author Username */
+            author_username: string;
+            /** Body */
+            body: string;
+            /**
+             * Channel Id
+             * @default commons
+             */
+            channel_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /** Id */
+            id: string;
         };
         /** CommunityPost */
         CommunityPost: {
@@ -4276,6 +4436,108 @@ export interface operations {
             };
         };
     };
+    list_chat_sessions_api_chat_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSessionRecord"][];
+                };
+            };
+        };
+    };
+    clear_chat_sessions_api_chat_sessions_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    upsert_chat_session_api_chat_sessions__session_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatSessionUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSessionRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_chat_session_api_chat_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     chat_stream_api_chat_stream_post: {
         parameters: {
             query?: never;
@@ -4297,6 +4559,102 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_chat_messages_api_community_chat_get: {
+        parameters: {
+            query?: {
+                channel_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityChatMessage"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_chat_message_api_community_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityChatCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityChatMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_chat_message_api_community_chat__message_id__delete: {
+        parameters: {
+            query?: {
+                channel_id?: string;
+            };
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
