@@ -1,9 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
-import os
-import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -13,14 +10,29 @@ from cachetools import TTLCache
 from google.cloud.firestore import Client as FirestoreClient
 from google.cloud.firestore import Increment, Query, transactional
 
-from app.core.config import get_settings
 from app.core.firebase import get_firestore
 from app.core.logging import get_logger
-from app.core.supabase import get_supabase_client
+from app.core.snapshot_store import (
+    disk_path as _store_disk_path,
+)
+from app.core.snapshot_store import (
+    get_lock as _get_lock,
+)
+from app.core.snapshot_store import (
+    is_persistence_enabled as _store_persistence_enabled,
+)
+from app.core.snapshot_store import (
+    read_snapshot_sync,
+    write_snapshot_sync,
+)
+from app.core.snapshot_store import (
+    supabase_bucket as _store_supabase_bucket,
+)
 from app.models.community import (
     BookmarkResponse,
     Circle,
     Comment,
+    CommunityChatMessage,
     CommunityPost,
     CommunityProfile,
     FriendshipStatus,
@@ -32,6 +44,8 @@ log = get_logger(__name__)
 # Short count cache (non-authoritative telemetry only)
 _stats_cache: TTLCache[str, dict[str, Any]] = TTLCache(maxsize=2, ttl=120)
 
+MAX_CHAT_MESSAGES_PER_CHANNEL = 200
+
 # Authoritative in-memory stores (never expire mid-process; persisted to disk & Supabase Storage)
 _store_circles: list[dict[str, Any]] = []
 _store_profiles: dict[str, dict[str, Any]] = {}
@@ -41,10 +55,11 @@ _store_votes: dict[str, int] = {}
 _store_bookmarks: dict[str, list[str]] = {}
 _store_friendships: dict[str, dict[str, Any]] = {}
 _store_reports: dict[str, dict[str, Any]] = {}
+_store_chat: dict[str, list[dict[str, Any]]] = {}
 
 _loaded_domains: set[str] = set()
-_domain_locks: dict[str, threading.RLock] = {}
-_locks_guard = threading.Lock()
+_disk_loaded_domains: set[str] = set()
+_dirty_domains: set[str] = set()
 
 _LEGACY_CIRCLE_IDS: set[str] = {
     "comm-global-cs",
@@ -57,97 +72,57 @@ _LEGACY_CIRCLE_IDS: set[str] = {
 DEFAULT_CIRCLES: list[Circle] = []
 
 
-def _get_lock(domain: str) -> threading.RLock:
-    with _locks_guard:
-        lock = _domain_locks.get(domain)
-        if lock is None:
-            lock = threading.RLock()
-            _domain_locks[domain] = lock
-        return lock
-
-
 def _is_persistence_enabled() -> bool:
-    if os.environ.get("PYTEST_CURRENT_TEST"):
-        return False
-    return get_settings().app_env != "test"
+    return _store_persistence_enabled()
 
 
 def _disk_path(domain: str) -> Path | None:
     if not _is_persistence_enabled():
         return None
-    settings = get_settings()
-    base = (
-        Path(settings.storage_dir)
-        if settings.storage_dir
-        else Path(__file__).resolve().parents[2] / "storage"
-    )
-    try:
-        base.mkdir(parents=True, exist_ok=True)
-        return base / f"_community_{domain}.json"
-    except OSError:
-        return None
+    return _store_disk_path(f"_community_{domain}.json")
 
 
 def _supabase_bucket() -> Any:
     if not _is_persistence_enabled():
         return None
-    sb = get_supabase_client()
-    if sb is None:
-        return None
-    try:
-        settings = get_settings()
-        return sb.storage.from_(settings.supabase_storage_bucket)
-    except Exception:
-        return None
+    return _store_supabase_bucket()
 
 
-def _read_domain_snapshot_sync(domain: str) -> Any | None:
-    bucket = _supabase_bucket()
-    if bucket is not None:
-        try:
-            raw_bytes = bucket.download(f"_community/{domain}.json")
-            if isinstance(raw_bytes, (bytes, bytearray)) and raw_bytes:
-                return json.loads(raw_bytes.decode("utf-8"))
-        except Exception:
-            # Normal before first write or if local file holds the initial state
-            pass
-
-    path = _disk_path(domain)
-    if path is not None and path.is_file():
-        try:
-            return json.loads(path.read_text(encoding="utf-8"))
-        except Exception as exc:
-            log.warning("community_repo.disk_load_failed", domain=domain, error=str(exc))
-    return None
+def _read_domain_snapshot_sync(domain: str) -> tuple[Any | None, bool]:
+    return read_snapshot_sync(
+        remote_path=f"_community/{domain}.json",
+        local_path=_disk_path(domain),
+        bucket=_supabase_bucket(),
+        log_key=f"community_repo.{domain}",
+    )
 
 
-def _write_domain_snapshot_sync(domain: str, payload: Any) -> None:
+def _write_domain_snapshot_sync(domain: str, payload: Any, *, allow_remote: bool = True) -> bool:
     if not _is_persistence_enabled():
-        return
-    serialized = json.dumps(payload)
-
-    path = _disk_path(domain)
-    if path is not None:
-        try:
-            tmp = path.with_suffix(".tmp")
-            tmp.write_text(serialized, encoding="utf-8")
-            tmp.replace(path)
-        except Exception as exc:
-            log.warning("community_repo.disk_save_failed", domain=domain, error=str(exc))
-
-    bucket = _supabase_bucket()
-    if bucket is not None:
-        try:
-            bucket.upload(
-                f"_community/{domain}.json",
-                serialized.encode("utf-8"),
-                file_options={"content-type": "application/json", "upsert": "true"},
-            )
-        except Exception as exc:
-            log.warning("community_repo.supabase_save_failed", domain=domain, error=str(exc))
+        return True
+    return write_snapshot_sync(
+        remote_path=f"_community/{domain}.json",
+        local_path=_disk_path(domain),
+        payload=payload,
+        bucket=_supabase_bucket(),
+        allow_remote=allow_remote,
+        log_key=f"community_repo.{domain}",
+    )
 
 
-def _apply_loaded_domain(domain: str, raw: Any) -> None:
+def _merge_message_lists(
+    remote_items: list[dict[str, Any]], local_items: list[dict[str, Any]], *, cap: int | None = None
+) -> list[dict[str, Any]]:
+    by_id: dict[str, dict[str, Any]] = {}
+    for item in [*remote_items, *local_items]:
+        if isinstance(item, dict) and item.get("id"):
+            by_id[str(item["id"])] = item
+    merged = list(by_id.values())
+    merged.sort(key=lambda m: str(m.get("created_at") or ""))
+    return merged[-cap:] if cap is not None else merged
+
+
+def _apply_loaded_domain(domain: str, raw: Any, *, merge_dirty: bool = False) -> None:
     if domain == "circles" and isinstance(raw, list):
         cleaned = [
             item
@@ -157,48 +132,91 @@ def _apply_loaded_domain(domain: str, raw: Any) -> None:
                 str(item.get("id") or "") not in _LEGACY_CIRCLE_IDS or bool(item.get("created_by"))
             )
         ]
-        _store_circles[:] = cleaned
+        if merge_dirty:
+            by_id = {str(c.get("id")): c for c in cleaned if c.get("id")}
+            for item in _store_circles:
+                if item.get("id"):
+                    by_id[str(item["id"])] = item
+            _store_circles[:] = list(by_id.values())
+        else:
+            _store_circles[:] = cleaned
     elif domain == "profiles" and isinstance(raw, dict):
         for uid, payload in raw.items():
-            if isinstance(payload, dict):
+            if isinstance(payload, dict) and (not merge_dirty or str(uid) not in _store_profiles):
                 _store_profiles[str(uid)] = payload
     elif domain == "posts" and isinstance(raw, dict):
         for pid, payload in raw.items():
-            if isinstance(payload, dict):
+            if isinstance(payload, dict) and (not merge_dirty or str(pid) not in _store_posts):
                 _store_posts[str(pid)] = payload
     elif domain == "comments" and isinstance(raw, dict):
         for pid, items in raw.items():
             if isinstance(items, list):
-                _store_comments[str(pid)] = [c for c in items if isinstance(c, dict)]
+                remote_clean = [c for c in items if isinstance(c, dict)]
+                if merge_dirty and str(pid) in _store_comments:
+                    _store_comments[str(pid)] = _merge_message_lists(
+                        remote_clean, _store_comments[str(pid)]
+                    )
+                else:
+                    _store_comments[str(pid)] = remote_clean
     elif domain == "votes" and isinstance(raw, dict):
         for key, val in raw.items():
             if isinstance(val, int) and val in (-1, 1):
-                _store_votes[str(key)] = val
+                if not merge_dirty or str(key) not in _store_votes:
+                    _store_votes[str(key)] = val
     elif domain == "bookmarks" and isinstance(raw, dict):
         for uid, pids in raw.items():
             if isinstance(pids, list):
-                _store_bookmarks[str(uid)] = [str(p) for p in pids]
+                remote_list = [str(p) for p in pids]
+                if merge_dirty and str(uid) in _store_bookmarks:
+                    _store_bookmarks[str(uid)] = list(
+                        dict.fromkeys([*remote_list, *_store_bookmarks[str(uid)]])
+                    )
+                else:
+                    _store_bookmarks[str(uid)] = remote_list
     elif domain == "friendships" and isinstance(raw, dict):
         for pair_id, payload in raw.items():
-            if isinstance(payload, dict):
+            if isinstance(payload, dict) and (
+                not merge_dirty or str(pair_id) not in _store_friendships
+            ):
                 _store_friendships[str(pair_id)] = payload
     elif domain == "reports" and isinstance(raw, dict):
         for rep_id, payload in raw.items():
-            if isinstance(payload, dict):
+            if isinstance(payload, dict) and (not merge_dirty or str(rep_id) not in _store_reports):
                 _store_reports[str(rep_id)] = payload
+    elif domain == "chat" and isinstance(raw, dict):
+        for ch_id, items in raw.items():
+            if isinstance(items, list):
+                remote_clean = [m for m in items if isinstance(m, dict)]
+                if merge_dirty and str(ch_id) in _store_chat:
+                    _store_chat[str(ch_id)] = _merge_message_lists(
+                        remote_clean, _store_chat[str(ch_id)], cap=MAX_CHAT_MESSAGES_PER_CHANNEL
+                    )
+                else:
+                    _store_chat[str(ch_id)] = remote_clean[-MAX_CHAT_MESSAGES_PER_CHANNEL:]
 
 
 def _ensure_loaded_sync(domain: str) -> None:
     if not _is_persistence_enabled() or domain in _loaded_domains:
         return
-    lock = _get_lock(domain)
-    with lock:
+    with _get_lock(f"community:{domain}"):
         if domain in _loaded_domains:
             return
-        raw = _read_domain_snapshot_sync(domain)
-        if raw is not None:
-            _apply_loaded_domain(domain, raw)
-        _loaded_domains.add(domain)
+        raw, remote_ok = _read_domain_snapshot_sync(domain)
+        if remote_ok:
+            was_dirty = domain in _dirty_domains
+            if raw is not None:
+                _apply_loaded_domain(domain, raw, merge_dirty=was_dirty)
+            _loaded_domains.add(domain)
+            _disk_loaded_domains.add(domain)
+            if was_dirty:
+                if _write_domain_snapshot_sync(
+                    domain, _snapshot_for_domain(domain), allow_remote=True
+                ):
+                    _dirty_domains.discard(domain)
+        elif domain not in _disk_loaded_domains:
+            if raw is not None:
+                _apply_loaded_domain(domain, raw)
+            _disk_loaded_domains.add(domain)
 
 
 async def _ensure_loaded(domain: str) -> None:
@@ -224,6 +242,8 @@ def _snapshot_for_domain(domain: str) -> Any:
         return dict(_store_friendships)
     if domain == "reports":
         return dict(_store_reports)
+    if domain == "chat":
+        return {k: list(v) for k, v in _store_chat.items()}
     return {}
 
 
@@ -232,10 +252,15 @@ async def _persist_domain(domain: str) -> None:
         return
 
     def _save() -> None:
-        lock = _get_lock(domain)
-        with lock:
-            _loaded_domains.add(domain)
-            _write_domain_snapshot_sync(domain, _snapshot_for_domain(domain))
+        with _get_lock(f"community:{domain}"):
+            allow_remote = domain in _loaded_domains
+            ok = _write_domain_snapshot_sync(
+                domain, _snapshot_for_domain(domain), allow_remote=allow_remote
+            )
+            if ok and allow_remote:
+                _dirty_domains.discard(domain)
+            else:
+                _dirty_domains.add(domain)
 
     await asyncio.to_thread(_save)
 
@@ -270,7 +295,10 @@ def clear_community_caches() -> None:
     _store_bookmarks.clear()
     _store_friendships.clear()
     _store_reports.clear()
+    _store_chat.clear()
     _loaded_domains.clear()
+    _disk_loaded_domains.clear()
+    _dirty_domains.clear()
 
 
 class CommunityRepository:
@@ -1207,3 +1235,116 @@ class CommunityRepository:
         posts_count = sum(1 for p in _store_posts.values() if not p.get("is_deleted"))
         _stats_cache["counts"] = {"total_scholars": scholars_count, "total_posts": posts_count}
         return scholars_count, posts_count
+
+    # ------- Community Chat -------
+
+    def _list_chat_sync(
+        self, db: FirestoreClient, channel_id: str, limit: int
+    ) -> list[dict[str, Any]]:
+        query = (
+            db.collection("community_chat")
+            .document(channel_id)
+            .collection("messages")
+            .order_by("created_at", direction=Query.DESCENDING)
+            .limit(limit)
+        )
+        rows = [d.to_dict() or {} for d in query.stream() if d.exists]
+        rows.reverse()
+        return rows
+
+    async def list_chat_messages(
+        self, channel_id: str, limit: int = 50
+    ) -> list[CommunityChatMessage]:
+        await _ensure_loaded("chat")
+        db = self._client()
+        if db is not None:
+            try:
+                raw = await asyncio.to_thread(self._list_chat_sync, db, channel_id, limit)
+                _store_chat[channel_id] = raw[-MAX_CHAT_MESSAGES_PER_CHANNEL:]
+                await _persist_domain("chat")
+                return [CommunityChatMessage.model_validate(d) for d in raw]
+            except Exception as exc:
+                log.warning("community_repo.list_chat_fallback", error=str(exc))
+        raw = _store_chat.get(channel_id, [])
+        items = [CommunityChatMessage.model_validate(d) for d in raw]
+        items.sort(key=lambda m: m.created_at)
+        return items[-limit:]
+
+    async def get_chat_message(
+        self, channel_id: str, message_id: str
+    ) -> CommunityChatMessage | None:
+        await _ensure_loaded("chat")
+        for item in _store_chat.get(channel_id, []):
+            if str(item.get("id")) == message_id:
+                return CommunityChatMessage.model_validate(item)
+        db = self._client()
+        if db is not None:
+            try:
+                snap = await asyncio.to_thread(
+                    lambda: (
+                        db.collection("community_chat")
+                        .document(channel_id)
+                        .collection("messages")
+                        .document(message_id)
+                        .get()
+                    )
+                )
+                if snap.exists:
+                    return CommunityChatMessage.model_validate(snap.to_dict() or {})
+            except Exception as exc:
+                log.warning("community_repo.get_chat_fallback", error=str(exc))
+        return None
+
+    async def add_chat_message(self, message: CommunityChatMessage) -> CommunityChatMessage:
+        await _ensure_loaded("chat")
+        payload = message.model_dump(mode="json")
+        with _get_lock("community:chat"):
+            existing = list(_store_chat.get(message.channel_id, []))
+            existing.append(payload)
+            _store_chat[message.channel_id] = existing[-MAX_CHAT_MESSAGES_PER_CHANNEL:]
+        await _persist_domain("chat")
+
+        db = self._client()
+        if db is not None:
+            try:
+                await asyncio.to_thread(
+                    lambda: (
+                        db.collection("community_chat")
+                        .document(message.channel_id)
+                        .collection("messages")
+                        .document(message.id)
+                        .set(payload)
+                    )
+                )
+            except Exception as exc:
+                log.warning("community_repo.add_chat_fallback", error=str(exc))
+        return message
+
+    async def delete_chat_message(self, channel_id: str, message_id: str) -> bool:
+        await _ensure_loaded("chat")
+        removed = False
+        with _get_lock("community:chat"):
+            existing = _store_chat.get(channel_id, [])
+            filtered = [m for m in existing if str(m.get("id")) != message_id]
+            if len(filtered) != len(existing):
+                _store_chat[channel_id] = filtered
+                removed = True
+        if removed:
+            await _persist_domain("chat")
+
+        db = self._client()
+        if db is not None:
+            try:
+                await asyncio.to_thread(
+                    lambda: (
+                        db.collection("community_chat")
+                        .document(channel_id)
+                        .collection("messages")
+                        .document(message_id)
+                        .delete()
+                    )
+                )
+                removed = True
+            except Exception as exc:
+                log.warning("community_repo.delete_chat_fallback", error=str(exc))
+        return removed

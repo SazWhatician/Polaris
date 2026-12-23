@@ -14,6 +14,8 @@ from app.models.community import (
     CircleCreateRequest,
     Comment,
     CommentCreateRequest,
+    CommunityChatCreateRequest,
+    CommunityChatMessage,
     CommunityPost,
     CommunityProfile,
     CommunityProfileUpsertRequest,
@@ -297,3 +299,32 @@ async def active_presence(
     circle_id: str | None = Query(default=None),
 ) -> ActivePresenceSummary:
     return get_active_presence(circle_id)
+
+
+@router.get("/chat", response_model=list[CommunityChatMessage])
+async def list_chat_messages(
+    _user: CurrentUser,
+    service: CommService,
+    channel_id: str = Query(default="commons", max_length=80),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> list[CommunityChatMessage]:
+    return await service.list_chat_messages(channel_id=channel_id, limit=limit)
+
+
+@router.post("/chat", response_model=CommunityChatMessage, status_code=status.HTTP_201_CREATED)
+async def send_chat_message(
+    body: CommunityChatCreateRequest,
+    user: CurrentUser,
+    service: CommService,
+) -> CommunityChatMessage:
+    return await service.send_chat_message(user, body)
+
+
+@router.delete("/chat/{message_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_chat_message(
+    message_id: str,
+    user: CurrentUser,
+    service: CommService,
+    channel_id: str = Query(default="commons", max_length=80),
+) -> None:
+    await service.delete_chat_message(user, channel_id, message_id)

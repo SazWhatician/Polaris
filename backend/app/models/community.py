@@ -194,3 +194,19 @@ class TrendingResponse(BaseModel):
 
 class ReportCreateRequest(BaseModel):
     reason: str = Field(min_length=4, max_length=300)
+
+
+class CommunityChatCreateRequest(BaseModel):
+    channel_id: str = Field(default="commons", min_length=1, max_length=80)
+    body: str = Field(min_length=1, max_length=1500)
+
+
+class CommunityChatMessage(BaseModel):
+    id: str
+    channel_id: str = "commons"
+    author_id: str
+    author_username: str
+    author_display_name: str
+    author_avatar_url: str | None = None
+    body: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

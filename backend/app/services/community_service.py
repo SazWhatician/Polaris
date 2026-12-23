@@ -16,6 +16,8 @@ from app.models.community import (
     Circle,
     CircleCreateRequest,
     Comment,
+    CommunityChatCreateRequest,
+    CommunityChatMessage,
     CommunityPost,
     CommunityProfile,
     CommunityProfileUpsertRequest,
@@ -865,3 +867,70 @@ class CommunityService:
             top_circles=top_circles,
             ranked_posts=ranked_posts,
         )
+
+    # ------- Persistent Community Chat -------
+
+    async def _resolve_channel_id(self, raw_channel_id: str) -> tuple[str, Circle | None]:
+        channel_id = (raw_channel_id or "commons").strip() or "commons"
+        if channel_id == "commons":
+            return "commons", None
+        circles = await self.repo.ensure_default_circles()
+        circle = next((c for c in circles if c.id == channel_id), None)
+        if circle is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Circle not found")
+        return circle.id, circle
+
+    async def list_chat_messages(
+        self, channel_id: str = "commons", limit: int = 50
+    ) -> list[CommunityChatMessage]:
+        resolved_id, _ = await self._resolve_channel_id(channel_id)
+        return await self.repo.list_chat_messages(resolved_id, limit=min(max(1, limit), 200))
+
+    async def send_chat_message(
+        self, user: AuthenticatedUser, req: CommunityChatCreateRequest
+    ) -> CommunityChatMessage:
+        enforce_write_access(user)
+        check_rate_limit(user.uid, "comment")
+        resolved_id, _ = await self._resolve_channel_id(req.channel_id)
+
+        body = req.body.strip()
+        if not body:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Message cannot be empty")
+
+        profile = await self.repo.get_profile(user.uid)
+        username = (
+            (profile.username if profile else None)
+            or user.username
+            or (user.email.split("@")[0] if user.email else "scholar")
+        ).lstrip("@")
+        display_name = (profile.display_name if profile else None) or user.name or username
+        avatar_url = (profile.avatar_url if profile else None) or user.picture
+
+        msg = CommunityChatMessage(
+            id=f"chat_{uuid4().hex[:12]}",
+            channel_id=resolved_id,
+            author_id=user.uid,
+            author_username=username,
+            author_display_name=display_name,
+            author_avatar_url=avatar_url,
+            body=body,
+            created_at=datetime.now(UTC),
+        )
+        return await self.repo.add_chat_message(msg)
+
+    async def delete_chat_message(
+        self, user: AuthenticatedUser, channel_id: str, message_id: str
+    ) -> None:
+        enforce_write_access(user)
+        resolved_id, circle = await self._resolve_channel_id(channel_id)
+        msg = await self.repo.get_chat_message(resolved_id, message_id)
+        if msg is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Message not found")
+        is_circle_admin = bool(
+            circle and (user.uid in circle.admin_ids or circle.created_by == user.uid)
+        )
+        if msg.author_id != user.uid and user.role != "admin" and not is_circle_admin:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN, detail="Not authorized to delete message"
+            )
+        await self.repo.delete_chat_message(resolved_id, message_id)
