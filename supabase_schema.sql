@@ -31,14 +31,17 @@ alter table public.user_profiles add column if not exists banned_at timestamptz;
 
 alter table public.user_profiles enable row level security;
 
+drop policy if exists "Users can view own profile" on public.user_profiles;
+drop policy if exists "Users can insert/update own profile" on public.user_profiles;
+
 create policy "Users can view own profile"
     on public.user_profiles for select
-    using (true);
+    using (auth.uid()::text = id);
 
 create policy "Users can insert/update own profile"
-    on public.user_profiles for all
-    using (true)
-    with check (true);
+    on public.user_profiles for update
+    using (auth.uid()::text = id)
+    with check (auth.uid()::text = id);
 
 -- 3. Documents Table
 create table if not exists public.documents (
@@ -95,21 +98,66 @@ create policy "Users can insert/delete own pages"
     on public.pages for all
     using (auth.uid()::text = user_id or user_id like 'demo-%' or user_id like 'user-%');
 
--- 5. Supabase Storage Bucket Setup
+-- 5. Per-User AI Chat History Table
+create table if not exists public.chat_sessions (
+    id text not null,
+    user_id text not null,
+    title text not null default 'Untitled Chat',
+    model text,
+    document_ids jsonb not null default '[]'::jsonb,
+    messages jsonb not null default '[]'::jsonb,
+    citation_count integer not null default 0,
+    created_at timestamptz default timezone('utc'::text, now()) not null,
+    updated_at timestamptz default timezone('utc'::text, now()) not null,
+    primary key (user_id, id)
+);
+
+create index if not exists idx_chat_sessions_user_updated
+    on public.chat_sessions(user_id, updated_at desc);
+
+alter table public.chat_sessions enable row level security;
+
+drop policy if exists "Users can manage own chat sessions" on public.chat_sessions;
+create policy "Users can manage own chat sessions"
+    on public.chat_sessions for all
+    using (auth.uid()::text = user_id)
+    with check (auth.uid()::text = user_id);
+
+-- 6. Supabase Storage Bucket Setup
 -- Create 'polaris-documents' bucket if it doesn't exist
 insert into storage.buckets (id, name, public)
 values ('polaris-documents', 'polaris-documents', false)
 on conflict (id) do update set public = false;
 
--- Storage policies for authenticated user uploads
+drop policy if exists "Authenticated users can upload documents" on storage.objects;
+drop policy if exists "Users can read their own documents" on storage.objects;
+drop policy if exists "Users can delete their own documents" on storage.objects;
+
+-- Storage policies exclude backend-internal prefixes (_system/, _community/, _chats/),
+-- which are accessed exclusively via the backend service role key.
 create policy "Authenticated users can upload documents"
     on storage.objects for insert
-    with check (bucket_id = 'polaris-documents');
+    with check (
+        bucket_id = 'polaris-documents'
+        and name not like '_system/%'
+        and name not like '_community/%'
+        and name not like '_chats/%'
+    );
 
 create policy "Users can read their own documents"
     on storage.objects for select
-    using (bucket_id = 'polaris-documents');
+    using (
+        bucket_id = 'polaris-documents'
+        and name not like '_system/%'
+        and name not like '_community/%'
+        and name not like '_chats/%'
+    );
 
 create policy "Users can delete their own documents"
     on storage.objects for delete
-    using (bucket_id = 'polaris-documents');
+    using (
+        bucket_id = 'polaris-documents'
+        and name not like '_system/%'
+        and name not like '_community/%'
+        and name not like '_chats/%'
+    );
