@@ -408,3 +408,40 @@ export async function getActivePresence(circleId?: string): Promise<ActivePresen
   const qs = circleId ? `?circle_id=${encodeURIComponent(circleId)}` : "";
   return api<ActivePresenceSummary>(`/api/community/presence/active${qs}`);
 }
+
+export interface CommunityChatMessage {
+  id: string;
+  channel_id: string;
+  author_id: string;
+  author_username: string;
+  author_display_name: string;
+  author_avatar_url: string | null;
+  body: string;
+  created_at: string;
+}
+
+export async function listChatMessages(
+  channelId = "commons",
+  limit = 50,
+): Promise<CommunityChatMessage[]> {
+  const qs = new URLSearchParams({ channel_id: channelId, limit: String(limit) });
+  return api<CommunityChatMessage[]>(`/api/community/chat?${qs.toString()}`);
+}
+
+export async function sendChatMessage(
+  channelId: string,
+  body: string,
+): Promise<CommunityChatMessage> {
+  return api<CommunityChatMessage>("/api/community/chat", {
+    method: "POST",
+    body: JSON.stringify({ channel_id: channelId, body }),
+  });
+}
+
+export async function deleteChatMessage(messageId: string, channelId = "commons"): Promise<void> {
+  const qs = new URLSearchParams({ channel_id: channelId });
+  await api<void>(`/api/community/chat/${encodeURIComponent(messageId)}?${qs.toString()}`, {
+    method: "DELETE",
+  });
+}
+

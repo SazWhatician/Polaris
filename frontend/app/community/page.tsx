@@ -11,6 +11,7 @@ import {
   Loader2,
   LogIn,
   MessageSquare,
+  MessageSquareText,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 
 import { SiteHeader } from "@/components/site-header";
+import { ChatTab } from "@/components/community/chat-tab";
 import { CommunityProfileSetupModal } from "@/components/community/cloudflare-community-login";
 import { CoStudyBar } from "@/components/community/co-study-bar";
 import { CommunityOnboardingModal } from "@/components/community/community-onboarding-modal";
@@ -31,7 +33,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useCommunityStore } from "@/lib/community-store";
 import { cn } from "@/lib/utils";
 
-type ActiveTab = "posts" | "scholars" | "trending";
+type ActiveTab = "posts" | "chat" | "scholars" | "trending";
 
 export default function CommunityPage() {
   const { user, loading: authLoading, signInAsDemo } = useAuth();
@@ -107,6 +109,20 @@ export default function CommunityPage() {
                 >
                   <MessageSquare className="h-3.5 w-3.5" />
                   <span>Feed</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("chat")}
+                  data-agent-target="community-tab-chat"
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                    activeTab === "chat"
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <MessageSquareText className="h-3.5 w-3.5" />
+                  <span>Chat</span>
                 </button>
                 <button
                   type="button"
@@ -264,7 +280,7 @@ export default function CommunityPage() {
                         type="button"
                         onClick={() => {
                           setSelectedCircleId("");
-                          setActiveTab("posts");
+                          if (activeTab !== "chat") setActiveTab("posts");
                         }}
                         className={cn(
                           "flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs transition-colors",
@@ -310,7 +326,7 @@ export default function CommunityPage() {
                                 type="button"
                                 onClick={() => {
                                   setSelectedCircleId(circle.id);
-                                  setActiveTab("posts");
+                                  if (activeTab !== "chat") setActiveTab("posts");
                                 }}
                                 className="flex min-w-0 flex-1 flex-col items-start rounded-md px-1.5 py-0.5 text-left"
                               >
@@ -369,6 +385,13 @@ export default function CommunityPage() {
                 {/* Main Workspace Stage */}
                 <main className="lg:col-span-9">
                   {activeTab === "posts" && <PostsTab />}
+                  {activeTab === "chat" && (
+                    <ChatTab
+                      channelId={activeCircle?.id || "commons"}
+                      channelName={activeCircle?.name || "Commons Lounge"}
+                      isCircleAdmin={Boolean(activeCircle?.is_admin)}
+                    />
+                  )}
                   {activeTab === "scholars" && <FriendsTab />}
                   {activeTab === "trending" && (
                     <TrendingTab
