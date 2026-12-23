@@ -73,10 +73,8 @@ class DocumentRepository:
                     for d in docs:
                         _mem_docs[(d.user_id, d.id)] = d
                     return docs
-            except Exception:
-                from app.core import supabase as sb_module
-
-                sb_module._supabase_client = None
+            except Exception as exc:
+                log.warning("supabase.document_list_fallback", error=str(exc))
 
         items = [d for (uid, _), d in _mem_docs.items() if uid == user_id]
         items.sort(key=lambda d: d.created_at, reverse=True)
