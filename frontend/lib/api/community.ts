@@ -444,4 +444,3 @@ export async function deleteChatMessage(messageId: string, channelId = "commons"
     method: "DELETE",
   });
 }
-

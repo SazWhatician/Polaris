@@ -101,10 +101,7 @@ export async function fetchChatSessions(uid?: string, isDemo = false): Promise<C
   }
 }
 
-export function saveChatSession(
-  session: ChatSession,
-  options?: { isDemo?: boolean },
-): void {
+export function saveChatSession(session: ChatSession, options?: { isDemo?: boolean }): void {
   if (typeof window === "undefined") return;
   const uid = session.userId;
   const sessions = getStoredChatSessions(uid);
@@ -126,10 +123,7 @@ export function saveChatSession(
   }
 }
 
-export function deleteChatSession(
-  id: string,
-  options?: { uid?: string; isDemo?: boolean },
-): void {
+export function deleteChatSession(id: string, options?: { uid?: string; isDemo?: boolean }): void {
   if (typeof window === "undefined") return;
   const uid = options?.uid;
   const updated = getStoredChatSessions(uid).filter((s) => s.id !== id);
