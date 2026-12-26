@@ -39,39 +39,39 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "flex select-none flex-col justify-between rounded-2xl border border-border bg-card/90 p-5 shadow-sm transition-colors hover:border-foreground/20",
+        "flex select-none flex-col justify-between gap-2 rounded-xl border border-border/70 bg-card/40 px-4 py-3.5 transition-colors hover:border-border",
         className,
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1.5">
-          <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
-          <p className="truncate text-2xl font-semibold tabular-nums tracking-tight text-foreground">
-            {displayVal}
-          </p>
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+          {label}
+        </span>
+        <Icon className="h-3.5 w-3.5 shrink-0 text-primary/80" />
+      </div>
 
-          {(trend || tag) && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              {trend && (
-                <span
-                  className={cn(
-                    "rounded-md px-1.5 py-0.5 text-[11px] font-medium",
-                    trendPositive
-                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                      : "bg-rose-500/10 text-rose-600 dark:text-rose-400",
-                  )}
-                >
-                  {trend}
-                </span>
-              )}
-              {tag && <span className="text-[11px] text-muted-foreground">{tag}</span>}
-            </div>
-          )}
-        </div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-mono text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+          {displayVal}
+        </span>
 
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/50 text-muted-foreground">
-          <Icon className="h-4 w-4" />
-        </div>
+        {(trend || tag) && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            {trend && (
+              <span
+                className={cn(
+                  "font-mono text-[10px] font-medium",
+                  trendPositive
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400",
+                )}
+              >
+                {trend}
+              </span>
+            )}
+            {tag && <span className="text-muted-foreground">· {tag}</span>}
+          </div>
+        )}
       </div>
     </div>
   );
