@@ -22,9 +22,10 @@ import { PlanDiffDrawer } from "@/components/planner/plan-diff-drawer";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { HowToUse } from "@/components/ui/how-to-use";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { StatCard } from "@/components/ui/stat-card";
+import { TelemetryRibbon } from "@/components/ui/telemetry-ribbon";
 import {
   exportPlanToIcs,
   getDefaultExamDate,
@@ -328,17 +329,39 @@ export default function RevisionPlanPage() {
   return (
     <div className="min-h-screen pb-32 pt-14 text-foreground selection:bg-primary/30 selection:text-foreground sm:pt-16">
       <SiteHeader />
-      <main ref={containerRef} className="mx-auto max-w-7xl space-y-6 px-3 py-4 sm:px-6 lg:px-8">
+      <main
+        ref={containerRef}
+        className="mx-auto max-w-[1360px] space-y-5 px-4 py-6 sm:px-6 lg:px-8"
+      >
         <div className="gsap-plan">
           <PageHeader
             category="Study Timetable"
-            title="Autonomous Revision Planner"
-            description="Prerequisite-aware multi-block scheduler with spaced repetition checkpoints, one-click rebalance, semantic diffs, and .ics calendar export."
+            title="Revision Planner"
+            description="Prerequisite-aware multi-block scheduler with spaced repetition, one-click rebalance, diffs, and calendar export."
             icon={Calendar}
-            badgeText="LangGraph State Engine"
-            badgeVariant="indigo"
+            badgeText="Schedule Engine"
           />
         </div>
+
+        <HowToUse
+          id="plan"
+          className="gsap-plan"
+          steps={[
+            {
+              title: "Pick syllabus gaps",
+              description:
+                "Select a course syllabus or specific missing topics to schedule around.",
+            },
+            {
+              title: "Set exam date & daily hours",
+              description: "Enter your target exam horizon, weekday/weekend hours, and rest days.",
+            },
+            {
+              title: "Check off & rebalance",
+              description: "Mark blocks done, rebalance missed days, or export directly to .ics.",
+            },
+          ]}
+        />
 
         {/* Source Topic Gaps Picker */}
         <div className="gsap-plan">
@@ -472,31 +495,29 @@ export default function RevisionPlanPage() {
         <div className="gsap-plan space-y-4">
           {plan ? (
             <>
-              {/* Telemetry & Action Strip */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <StatCard
-                  label="Total Allocated"
-                  value={`${plan.total_hours_allocated}h`}
-                  icon={Clock}
-                  tag={`Exam ${plan.exam_date}`}
-                />
-                <StatCard
-                  label="Plan Completion"
-                  value={Math.round(plan.completion_percent)}
-                  numericValue={Math.round(plan.completion_percent)}
-                  suffix="%"
-                  icon={CheckCircle2}
-                  tag={`${plan.schedules.reduce((n, d) => n + d.blocks.length, 0)} blocks`}
-                />
-                <StatCard
-                  label="Days Until Exam"
-                  value={daysUntilExam}
-                  numericValue={daysUntilExam}
-                  suffix="d"
-                  icon={Calendar}
-                  tag={plan.parent_plan_id ? "Rebalanced" : "Active Horizon"}
-                />
-              </div>
+              {/* Hairline Telemetry Strip */}
+              <TelemetryRibbon
+                items={[
+                  {
+                    label: "Total Allocated",
+                    value: `${plan.total_hours_allocated}h`,
+                    hint: `exam ${plan.exam_date}`,
+                    tone: "primary",
+                  },
+                  {
+                    label: "Completion",
+                    value: `${Math.round(plan.completion_percent)}%`,
+                    hint: `${plan.schedules.reduce((n, d) => n + d.blocks.length, 0)} blocks`,
+                    tone: "emerald",
+                  },
+                  {
+                    label: "Days Remaining",
+                    value: `${daysUntilExam}d`,
+                    hint: plan.parent_plan_id ? "rebalanced" : "active horizon",
+                    tone: daysUntilExam <= 7 ? "amber" : "default",
+                  },
+                ]}
+              />
 
               {/* Action Toolbar & Completion Progress Bar */}
               <Card className="bento-card space-y-3 p-4">
