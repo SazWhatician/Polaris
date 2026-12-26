@@ -22,11 +22,10 @@ import {
   LayoutGrid,
   LogOut,
   MessageSquare,
-  Moon,
+  Palette,
   Play,
   Shield,
   Sparkles,
-  Sun,
   Target,
   Trash2,
   TrendingUp,
@@ -37,6 +36,8 @@ import { cn } from "@/lib/utils";
 import { getStoredTodos, openCopilotModal, openTodoDrawer } from "@/lib/todo-store";
 import { useAuth } from "@/lib/auth-context";
 import { useNotifications, type PolarisNotification } from "@/lib/notifications";
+import { POLARIS_THEMES, THEME_ORDER, type PolarisThemeName } from "@/lib/polaris-themes";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   NotchCornerLeftWing,
   NotchCornerRightWing,
@@ -227,7 +228,15 @@ export function SiteHeader() {
   const allNavItems = [...PRIMARY_LINKS, ...WORKSPACE_LINKS];
   const activeRouteItem = allNavItems.find((item) => item.href === pathname) ?? PRIMARY_LINKS[0]!;
   const isWorkspaceRoute = WORKSPACE_LINKS.some((item) => item.href === pathname);
-  const isDark = mounted ? resolvedTheme === "dark" : true;
+  const activeThemeId = (
+    mounted && THEME_ORDER.includes(resolvedTheme as PolarisThemeName) ? resolvedTheme : "dark"
+  ) as PolarisThemeName;
+  const activeThemeMeta = POLARIS_THEMES[activeThemeId];
+  const cycleTheme = () => {
+    const idx = THEME_ORDER.indexOf(activeThemeId);
+    const next = THEME_ORDER[(idx + 1) % THEME_ORDER.length] ?? "dark";
+    setTheme(next);
+  };
   const userInitial = (user?.displayName?.[0] || user?.email?.[0] || "S").toUpperCase();
   const handleLabel = user?.username ? `@${user.username}` : user?.displayName || "Account";
 
@@ -353,15 +362,11 @@ export function SiteHeader() {
               </Link>
             )}
 
-            <button
-              type="button"
-              data-agent-target="theme-toggle-btn"
-              onClick={() => setTheme(isDark ? "light" : "dark")}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-zinc-800 dark:hover:bg-zinc-200"
-            >
-              {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-              <span>{isDark ? "Light Appearance" : "Dark Appearance"}</span>
-            </button>
+            <div className="mt-1 border-t border-zinc-800 px-1 pt-2 dark:border-zinc-300">
+              <div data-agent-target="theme-toggle-btn">
+                <ThemeToggle compact />
+              </div>
+            </div>
           </div>
 
           <div className="border-t border-zinc-800 pt-1 dark:border-zinc-300">
@@ -479,12 +484,17 @@ export function SiteHeader() {
     <div className="flex items-center gap-1">
       <button
         type="button"
-        onClick={() => setTheme(isDark ? "light" : "dark")}
-        aria-label="Toggle appearance"
-        title={isDark ? "Switch to light mode" : "Switch to dark mode"}
-        className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white dark:text-zinc-700 dark:hover:bg-zinc-300 dark:hover:text-zinc-950"
+        onClick={cycleTheme}
+        aria-label={`Switch theme (current: ${activeThemeMeta.displayName})`}
+        title={`Theme: ${activeThemeMeta.displayName} — click to cycle`}
+        className="flex h-7 items-center gap-1.5 rounded-full px-2 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white dark:text-zinc-700 dark:hover:bg-zinc-300 dark:hover:text-zinc-950"
       >
-        {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+        <span
+          aria-hidden="true"
+          className="h-2.5 w-2.5 rounded-full border border-white/30"
+          style={{ backgroundColor: activeThemeMeta.swatchAccent }}
+        />
+        <Palette className="h-3.5 w-3.5" />
       </button>
     </div>
   );
