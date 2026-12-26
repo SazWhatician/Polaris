@@ -497,6 +497,24 @@ export default function GapsPage() {
           }
         />
 
+        <HowToUse
+          id="gaps"
+          steps={[
+            {
+              title: "Select or create a syllabus",
+              description: "Choose a syllabus above or paste a new outline to map exam topics.",
+            },
+            {
+              title: "Scan coverage against notes",
+              description: "Run coverage mapping to see which topics are backed by uploaded PDFs.",
+            },
+            {
+              title: "Close missing concepts",
+              description: "Follow weak or uncovered rows straight to study resources and quizzes.",
+            },
+          ]}
+        />
+
         {/* Empty State */}
         {syllabi.length === 0 && !loadingSyllabi && (
           <div className="bento-card flex flex-col items-center justify-center rounded-2xl border-dashed p-12 text-center">
