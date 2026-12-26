@@ -6,22 +6,17 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   BookOpen,
-  Briefcase,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   Code,
   Compass,
   ExternalLink,
-  FileText,
   History,
   MessageSquare,
   Play,
   RefreshCw,
   Send,
   Sparkles,
-  Terminal,
   Youtube,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -34,10 +29,8 @@ import { TelemetryRibbon } from "@/components/ui/telemetry-ribbon";
 import {
   analyzeCareerPath,
   askPathfinderAgent,
-  fetchCareerGoals,
   fetchPathfinderState,
   updatePathfinderProgress,
-  type CareerGoal,
   type CareerPlan,
   type PathfinderAskResponse,
   type SkillGap,
@@ -47,7 +40,6 @@ import { useAuth } from "@/lib/auth-context";
 import { useGsapEntrance } from "@/lib/use-animation-system";
 import { cn } from "@/lib/utils";
 
-type Mode = "preset" | "custom";
 type SkillFilter = "all" | "missing" | "weak" | "ready";
 
 interface FollowUpEntry {
@@ -66,11 +58,6 @@ export default function PathfinderPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
 
-  const [mode, setMode] = useState<Mode>("preset");
-  const [goals, setGoals] = useState<CareerGoal[]>([]);
-  const [loadingGoals, setLoadingGoals] = useState(true);
-  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
-
   const [customRole, setCustomRole] = useState("");
   const [jobDescription, setJobDescription] = useState("");
   const [useRag, setUseRag] = useState(true);
@@ -80,7 +67,6 @@ export default function PathfinderPage() {
   const [analyzing, setAnalyzing] = useState(false);
 
   const [skillFilter, setSkillFilter] = useState<SkillFilter>("all");
-  const [traceOpen, setTraceOpen] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   // Inline video discovery per skill
@@ -100,26 +86,14 @@ export default function PathfinderPage() {
   }, [loading, user, router]);
 
   const loadBootstrap = useCallback(async () => {
-    setLoadingGoals(true);
     try {
-      const [goalItems, state] = await Promise.all([
-        fetchCareerGoals(),
-        fetchPathfinderState().catch(() => ({ latest_plan: null, history: [] })),
-      ]);
-      setGoals(goalItems);
+      const state = await fetchPathfinderState();
       setHistory(state.history || []);
       if (state.latest_plan) {
         setPlan(state.latest_plan);
-        setSelectedGoalId(state.latest_plan.career_goal.id);
-      } else if (goalItems[0]) {
-        setSelectedGoalId(goalItems[0].id);
       }
-    } catch (err) {
-      toast.error("Failed to load Pathfinder", {
-        description: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setLoadingGoals(false);
+    } catch {
+      // No saved plan yet
     }
   }, []);
 
@@ -127,33 +101,10 @@ export default function PathfinderPage() {
     if (user) void loadBootstrap();
   }, [user, loadBootstrap]);
 
-  const handleAnalyzePreset = async (goalId?: string) => {
-    const targetId = goalId || selectedGoalId;
-    if (!targetId) return;
-
-    setAnalyzing(true);
-    setFollowUps([]);
-    setExpandedSkill(null);
-    try {
-      const result = await analyzeCareerPath({ career_goal_id: targetId, use_rag: useRag });
-      setPlan(result);
-      setHistory((prev) =>
-        [result, ...prev.filter((p) => p.plan_id !== result.plan_id)].slice(0, 5),
-      );
-      toast.success(`Analyzed ${result.career_goal.title}`);
-    } catch (err) {
-      toast.error("Analysis failed", {
-        description: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setAnalyzing(false);
-    }
-  };
-
-  const handleAnalyzeCustom = async (e?: FormEvent) => {
+  const handleAnalyzeCustom = async (e?: FormEvent, override?: { role?: string; jd?: string }) => {
     e?.preventDefault();
-    const role = customRole.trim();
-    const jd = jobDescription.trim();
+    const role = (override?.role ?? customRole).trim();
+    const jd = (override?.jd ?? jobDescription).trim();
     if (!role && !jd) {
       toast.error("Enter a target role or paste a job description.");
       return;
@@ -172,9 +123,9 @@ export default function PathfinderPage() {
       setHistory((prev) =>
         [result, ...prev.filter((p) => p.plan_id !== result.plan_id)].slice(0, 5),
       );
-      toast.success(`Built custom roadmap for ${result.career_goal.title}`);
+      toast.success(`Built roadmap for ${result.career_goal.title}`);
     } catch (err) {
-      toast.error("Custom analysis failed", {
+      toast.error("Analysis failed", {
         description: err instanceof Error ? err.message : String(err),
       });
     } finally {
@@ -294,7 +245,7 @@ export default function PathfinderPage() {
           <PageHeader
             category="Agentic Career Pathfinder"
             title="Skill Matrix & Pathfinder"
-            description="Evidence-backed LangGraph agent that audits your notes, syllabus, graph, and twin against any preset track or pasted job description."
+            description="Enter any target role or paste a job description to audit your notes, syllabus, graph, and twin into an actionable roadmap."
             icon={Compass}
             badgeText={plan?.used_llm ? "AI-Grounded" : "Multi-Tool Agent"}
           />
@@ -305,53 +256,29 @@ export default function PathfinderPage() {
           className="gsap-pathfinder"
           steps={[
             {
-              title: "Pick a role or paste a real JD",
+              title: "Enter a role or paste a JD",
               description:
-                "Choose a preset engineering track or switch to Custom Role / JD Paste to decompose any internship listing.",
+                "Type any engineering role or paste a real job/internship listing to decompose it into core verifiable skills.",
             },
             {
-              title: "Inspect evidence & agent trace",
+              title: "Inspect evidence-backed scores",
               description:
-                "Every skill score cites your notes, syllabus coverage, graph nodes, or twin — expand the trace to see self-verification retries.",
+                "Every skill cites your uploaded notes, syllabus coverage, concept graph nodes, or Academic Twin.",
             },
             {
               title: "Close gaps directly",
               description:
-                "Check off mastered skills, fetch curated lectures inline, jump to RAG Chat, or ask the Pathfinder Agent what to do next.",
+                "Check off mastered skills, fetch curated lectures inline, jump to RAG Chat, or ask Pathfinder what to do next.",
             },
           ]}
         />
 
-        {/* Target Input Panel (Presets vs Custom Role / JD) */}
+        {/* Target Role / JD Input Panel */}
         <section className="gsap-pathfinder space-y-3 rounded-xl border border-border/70 bg-card/35 p-4 sm:p-5">
           <div className="flex flex-col justify-between gap-3 border-b border-border/60 pb-3 sm:flex-row sm:items-center">
-            <div className="inline-flex w-fit items-center gap-1 rounded-lg border border-border/70 bg-muted/40 p-1">
-              <button
-                type="button"
-                onClick={() => setMode("preset")}
-                className={cn(
-                  "rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                  mode === "preset"
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                Preset Tracks
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("custom")}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                  mode === "custom"
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <FileText className="h-3.5 w-3.5" />
-                <span>Custom Role / Paste JD</span>
-              </button>
-            </div>
+            <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+              Target Role / Job Description
+            </span>
 
             <div className="flex flex-wrap items-center gap-3">
               <label className="inline-flex cursor-pointer items-center gap-2 font-mono text-[11px] text-muted-foreground">
@@ -391,104 +318,49 @@ export default function PathfinderPage() {
             </div>
           </div>
 
-          {mode === "preset" ? (
-            loadingGoals ? (
-              <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
-                <RefreshCw className="h-4 w-4 animate-spin" />
-                <span>Loading career tracks...</span>
+          <form onSubmit={handleAnalyzeCustom} className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+              <div className="space-y-1.5 lg:col-span-1">
+                <label className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                  Target Role Title
+                </label>
+                <input
+                  type="text"
+                  value={customRole}
+                  onChange={(e) => setCustomRole(e.target.value)}
+                  placeholder="e.g. Embedded Systems Engineer"
+                  className="w-full rounded-lg border border-border/80 bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none"
+                />
               </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {goals.map((g) => {
-                  const isSelected =
-                    plan?.career_goal.id === g.id || (!plan && selectedGoalId === g.id);
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      disabled={analyzing}
-                      onClick={() => {
-                        setSelectedGoalId(g.id);
-                        void handleAnalyzePreset(g.id);
-                      }}
-                      data-agent-target={`career-goal-${g.id}`}
-                      className={cn(
-                        "group flex flex-col justify-between rounded-xl border p-4 text-left transition-colors disabled:opacity-60",
-                        isSelected
-                          ? "border-primary/60 bg-primary/5"
-                          : "border-border/70 bg-card/40 hover:border-foreground/30",
-                      )}
-                    >
-                      <div>
-                        <div className="mb-2.5 flex items-center justify-between">
-                          <span className="flex h-7 w-7 items-center justify-center rounded-md border border-border/70 bg-muted/50 text-foreground">
-                            <Briefcase className="h-3.5 w-3.5" />
-                          </span>
-                          {isSelected && (
-                            <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-primary">
-                              Active
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="text-sm font-semibold text-foreground">{g.title}</h3>
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                          {g.description}
-                        </p>
-                      </div>
-                      <div className="mt-3 flex items-center justify-between border-t border-border/50 pt-2.5 font-mono text-[10px] text-muted-foreground">
-                        <span>{g.required_skills.length} skills</span>
-                        <ArrowRight className="h-3 w-3 text-foreground transition-transform group-hover:translate-x-0.5" />
-                      </div>
-                    </button>
-                  );
-                })}
+              <div className="space-y-1.5 lg:col-span-2">
+                <label className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                  Job Description / Internship Requirements (optional)
+                </label>
+                <textarea
+                  rows={3}
+                  value={jobDescription}
+                  onChange={(e) => setJobDescription(e.target.value)}
+                  placeholder="Paste a real job posting or list of required tools, frameworks, and concepts..."
+                  className="w-full resize-y rounded-lg border border-border/80 bg-background px-3 py-2 text-xs leading-relaxed text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none"
+                />
               </div>
-            )
-          ) : (
-            <form onSubmit={handleAnalyzeCustom} className="space-y-3">
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-                <div className="space-y-1.5 lg:col-span-1">
-                  <label className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                    Target Role Title
-                  </label>
-                  <input
-                    type="text"
-                    value={customRole}
-                    onChange={(e) => setCustomRole(e.target.value)}
-                    placeholder="e.g. Embedded Systems Engineer"
-                    className="w-full rounded-lg border border-border/80 bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1.5 lg:col-span-2">
-                  <label className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                    Job Description / Internship Requirements (optional)
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={jobDescription}
-                    onChange={(e) => setJobDescription(e.target.value)}
-                    placeholder="Paste a real job posting or list of required tools, frameworks, and concepts..."
-                    className="w-full resize-y rounded-lg border border-border/80 bg-background px-3 py-2 text-xs leading-relaxed text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end">
-                <Button
-                  type="submit"
-                  disabled={analyzing}
-                  data-agent-target="analyze-career-btn"
-                  className="gap-2 rounded-lg bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90"
-                >
-                  {analyzing ? (
-                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-3.5 w-3.5" />
-                  )}
-                  <span>{analyzing ? "Running Agent..." : "Decompose & Audit Role"}</span>
-                </Button>
-              </div>
-            </form>
-          )}
+            </div>
+            <div className="flex justify-end">
+              <Button
+                type="submit"
+                disabled={analyzing}
+                data-agent-target="analyze-career-btn"
+                className="gap-2 rounded-lg bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90"
+              >
+                {analyzing ? (
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                <span>{analyzing ? "Running Agent..." : "Decompose & Audit Role"}</span>
+              </Button>
+            </div>
+          </form>
         </section>
 
         {/* Running State */}
@@ -496,11 +368,10 @@ export default function PathfinderPage() {
           <section className="flex flex-col items-center justify-center gap-2 rounded-xl border border-border/70 bg-card/35 px-6 py-12 text-center">
             <RefreshCw className="h-5 w-5 animate-spin text-primary" />
             <p className="text-sm font-medium text-foreground">
-              Pathfinder agent is auditing your workspace…
+              Auditing your notes, syllabus, and concept graph…
             </p>
-            <p className="max-w-md font-mono text-[11px] text-muted-foreground">
-              resolve_goal → twin + graph + syllabus + qdrant → evaluate_skills → verify_retry →
-              synthesize_roadmap
+            <p className="max-w-md text-xs text-muted-foreground">
+              Matching required skills against verified evidence and building your phased roadmap.
             </p>
           </section>
         )}
@@ -574,9 +445,10 @@ export default function PathfinderPage() {
                     size="sm"
                     variant="outline"
                     onClick={() =>
-                      plan.career_goal.source === "preset"
-                        ? void handleAnalyzePreset(plan.career_goal.id)
-                        : void handleAnalyzeCustom()
+                      void handleAnalyzeCustom(undefined, {
+                        role: customRole.trim() || plan.career_goal.title,
+                        jd: jobDescription.trim() || undefined,
+                      })
                     }
                     className="h-8 gap-1.5 rounded-lg text-xs"
                   >
@@ -592,51 +464,6 @@ export default function PathfinderPage() {
                 </div>
               </div>
             </section>
-
-            {/* Collapsible Agent Execution Trace */}
-            {plan.agent_trace.length > 0 && (
-              <section className="overflow-hidden rounded-xl border border-border/70 bg-card/30">
-                <button
-                  type="button"
-                  onClick={() => setTraceOpen((prev) => !prev)}
-                  className="flex w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-muted/30"
-                >
-                  <span className="inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                    <Terminal className="h-3.5 w-3.5 text-primary" />
-                    <span>Agent Trace ({plan.agent_trace.length} tool steps)</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                    <span>{traceOpen ? "Hide" : "Show"}</span>
-                    {traceOpen ? (
-                      <ChevronDown className="h-3.5 w-3.5" />
-                    ) : (
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    )}
-                  </span>
-                </button>
-                {traceOpen && (
-                  <ol className="divide-y divide-border/50 border-t border-border/60">
-                    {plan.agent_trace.map((t, i) => (
-                      <li
-                        key={`${t.step}-${i}`}
-                        className="grid grid-cols-1 gap-1.5 px-4 py-2.5 text-xs md:grid-cols-12 md:items-baseline md:gap-4"
-                      >
-                        <div className="flex items-center gap-2 md:col-span-3">
-                          <span className="font-mono text-[10px] tabular-nums text-primary">
-                            {String(i + 1).padStart(2, "0")}
-                          </span>
-                          <span className="truncate font-mono text-[11px] font-medium text-foreground">
-                            {t.tool}
-                          </span>
-                        </div>
-                        <p className="text-muted-foreground md:col-span-4">{t.thought}</p>
-                        <p className="text-foreground/90 md:col-span-5">{t.observation}</p>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </section>
-            )}
 
             {/* Skill Evidence Matrix */}
             <section className="overflow-hidden rounded-xl border border-border/70 bg-card/35">
