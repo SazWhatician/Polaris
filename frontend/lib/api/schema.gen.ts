@@ -1099,9 +1099,29 @@ export interface paths {
         put?: never;
         /**
          * Analyze Career Path
-         * @description Run the pathfinder agent: compare user skills against a career goal and generate a learning plan.
+         * @description Run the autonomous Pathfinder agent against a preset role, custom role, or pasted JD.
          */
         post: operations["analyze_career_path_api_pathfinder_analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pathfinder/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Pathfinder Agent
+         * @description Ask a follow-up question grounded in the user's active Pathfinder plan and notes.
+         */
+        post: operations["ask_pathfinder_agent_api_pathfinder_ask_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1117,9 +1137,49 @@ export interface paths {
         };
         /**
          * List Career Goals
-         * @description List all available career goals from the seed roadmap data.
+         * @description List all preset career goals from seed roadmap data.
          */
         get: operations["list_career_goals_api_pathfinder_goals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pathfinder/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Pathfinder Progress
+         * @description Persist skill or project completion toggles on a saved Pathfinder plan.
+         */
+        patch: operations["update_pathfinder_progress_api_pathfinder_progress_patch"];
+        trace?: never;
+    };
+    "/api/pathfinder/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pathfinder State
+         * @description Return the user's persisted latest Pathfinder plan and recent run history.
+         */
+        get: operations["get_pathfinder_state_api_pathfinder_state_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1568,6 +1628,17 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** AgentTraceStep */
+        AgentTraceStep: {
+            /** Observation */
+            observation: string;
+            /** Step */
+            step: string;
+            /** Thought */
+            thought: string;
+            /** Tool */
+            tool: string;
+        };
         /** AuthTokenResponse */
         AuthTokenResponse: {
             /** Access Token */
@@ -1690,7 +1761,10 @@ export interface components {
         };
         /** CareerGoal */
         CareerGoal: {
-            /** Description */
+            /**
+             * Description
+             * @default
+             */
             description: string;
             /** Id */
             id: string;
@@ -1700,11 +1774,19 @@ export interface components {
             recommended_projects?: components["schemas"]["RecommendedProject"][];
             /** Required Skills */
             required_skills?: string[];
+            /**
+             * Source
+             * @default preset
+             * @enum {string}
+             */
+            source: "preset" | "custom" | "jd";
             /** Title */
             title: string;
         };
         /** CareerPlan */
         CareerPlan: {
+            /** Agent Trace */
+            agent_trace?: components["schemas"]["AgentTraceStep"][];
             career_goal: components["schemas"]["CareerGoal"];
             /**
              * Learning Path
@@ -1714,6 +1796,16 @@ export interface components {
             /** Missing Skills */
             missing_skills?: string[];
             /**
+             * Next Action
+             * @default
+             */
+            next_action: string;
+            /**
+             * Plan Id
+             * @default
+             */
+            plan_id: string;
+            /**
              * Readiness Score
              * @default 0
              */
@@ -1722,13 +1814,32 @@ export interface components {
             ready_skills?: string[];
             /** Recommended Projects */
             recommended_projects?: components["schemas"]["RecommendedProject"][];
+            /** Roadmap Phases */
+            roadmap_phases?: components["schemas"]["RoadmapPhase"][];
             /** Skill Gaps */
             skill_gaps?: components["schemas"]["SkillGap"][];
+            /**
+             * Strengths Summary
+             * @default
+             */
+            strengths_summary: string;
             /**
              * Summary
              * @default
              */
             summary: string;
+            /**
+             * Updated At
+             * @default
+             */
+            updated_at: string;
+            /**
+             * Used Llm
+             * @default false
+             */
+            used_llm: boolean;
+            /** Weak Skills */
+            weak_skills?: string[];
         };
         /** ChatRequest */
         ChatRequest: {
@@ -2291,6 +2402,26 @@ export interface components {
          * @enum {string}
          */
         DocumentStatus: "requested" | "uploaded" | "queued" | "processing" | "ocr_complete" | "indexing" | "indexed" | "failed";
+        /** EvidenceSource */
+        EvidenceSource: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Label */
+            label: string;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "notes" | "syllabus" | "graph" | "twin" | "semantic";
+        };
         /** FriendConnection */
         FriendConnection: {
             /** Pair Id */
@@ -2554,13 +2685,73 @@ export interface components {
             /** Items */
             items: components["schemas"]["Page"][];
         };
+        /** PathfinderAskRequest */
+        PathfinderAskRequest: {
+            /** Plan Id */
+            plan_id?: string | null;
+            /** Question */
+            question: string;
+        };
+        /** PathfinderAskResponse */
+        PathfinderAskResponse: {
+            /** Answer */
+            answer: string;
+            /** Referenced Skills */
+            referenced_skills?: string[];
+            /**
+             * Used Llm
+             * @default false
+             */
+            used_llm: boolean;
+            /**
+             * Used Notes
+             * @default false
+             */
+            used_notes: boolean;
+        };
+        /** PathfinderProgressPatch */
+        PathfinderProgressPatch: {
+            /**
+             * Completed
+             * @default true
+             */
+            completed: boolean;
+            /** Plan Id */
+            plan_id?: string | null;
+            /** Project Title */
+            project_title?: string | null;
+            /** Skill */
+            skill?: string | null;
+        };
         /** PathfinderRequest */
         PathfinderRequest: {
             /**
              * Career Goal Id
-             * @description ID of the career goal to analyze against
+             * @description ID of a preset career goal to analyze against
              */
-            career_goal_id: string;
+            career_goal_id?: string | null;
+            /**
+             * Custom Role
+             * @description Custom target role title
+             */
+            custom_role?: string | null;
+            /**
+             * Job Description
+             * @description Optional pasted job description
+             */
+            job_description?: string | null;
+            /**
+             * Use Rag
+             * @description Search uploaded course notes in Qdrant for skill evidence
+             * @default true
+             */
+            use_rag: boolean;
+        };
+        /** PathfinderStateResponse */
+        PathfinderStateResponse: {
+            /** History */
+            history?: components["schemas"]["CareerPlan"][];
+            latest_plan?: components["schemas"]["CareerPlan"] | null;
         };
         /** PlanDiffItem */
         PlanDiffItem: {
@@ -2867,8 +3058,26 @@ export interface components {
         };
         /** RecommendedProject */
         RecommendedProject: {
+            /**
+             * Completed
+             * @default false
+             */
+            completed: boolean;
             /** Description */
             description: string;
+            /**
+             * Difficulty
+             * @default intermediate
+             * @enum {string}
+             */
+            difficulty: "starter" | "intermediate" | "capstone";
+            /**
+             * Estimated Hours
+             * @default 12
+             */
+            estimated_hours: number;
+            /** Target Skills */
+            target_skills?: string[];
             /** Title */
             title: string;
         };
@@ -3077,6 +3286,25 @@ export interface components {
              */
             weekend_hours?: number | null;
         };
+        /** RoadmapPhase */
+        RoadmapPhase: {
+            /**
+             * Estimated Weeks
+             * @default 1
+             */
+            estimated_weeks: number;
+            /**
+             * Goal
+             * @default
+             */
+            goal: string;
+            /** Phase */
+            phase: number;
+            /** Skills */
+            skills?: string[];
+            /** Title */
+            title: string;
+        };
         /** ScholarListItem */
         ScholarListItem: {
             /** Avatar Url */
@@ -3160,13 +3388,37 @@ export interface components {
         };
         /** SkillGap */
         SkillGap: {
+            /**
+             * Action Hint
+             * @default
+             */
+            action_hint: string;
+            /**
+             * Completed
+             * @default false
+             */
+            completed: boolean;
+            /** Evidence */
+            evidence?: components["schemas"]["EvidenceSource"][];
+            /**
+             * Match Score
+             * @default 0
+             */
+            match_score: number;
+            /**
+             * Priority
+             * @default core
+             * @enum {string}
+             */
+            priority: "core" | "recommended";
             /** Skill */
             skill: string;
             /**
              * Status
              * @default missing
+             * @enum {string}
              */
-            status: string;
+            status: "ready" | "weak" | "missing";
         };
         /** StudyBlock */
         StudyBlock: {
@@ -5761,6 +6013,39 @@ export interface operations {
             };
         };
     };
+    ask_pathfinder_agent_api_pathfinder_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PathfinderAskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PathfinderAskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_career_goals_api_pathfinder_goals_get: {
         parameters: {
             query?: never;
@@ -5777,6 +6062,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CareerGoal"][];
+                };
+            };
+        };
+    };
+    update_pathfinder_progress_api_pathfinder_progress_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PathfinderProgressPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CareerPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pathfinder_state_api_pathfinder_state_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PathfinderStateResponse"];
                 };
             };
         };
