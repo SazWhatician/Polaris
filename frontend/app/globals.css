@@ -214,6 +214,153 @@
     --cta-alt-fg: #f5e6c8;
     --cta-alt-border: rgba(229, 169, 75, 0.22);
     --cta-icon: #e5a94b;
+    --radius: 0.625rem;
+  }
+
+  /* ── Theme 4 · Atelier Ivory (luxury parchment editorial light) ────── */
+  .theme-ivory {
+    --background: 40 44% 94%;
+    --foreground: 28 24% 10%;
+
+    --card: 40 45% 97%;
+    --card-foreground: 28 24% 10%;
+
+    --popover: 40 45% 98%;
+    --popover-foreground: 28 24% 10%;
+
+    --primary: 35 60% 38%;
+    --primary-foreground: 40 45% 97%;
+
+    --secondary: 38 30% 89%;
+    --secondary-foreground: 28 24% 14%;
+
+    --muted: 38 28% 89%;
+    --muted-foreground: 30 14% 40%;
+
+    --accent: 37 36% 84%;
+    --accent-foreground: 28 24% 10%;
+
+    --destructive: 4 68% 42%;
+    --destructive-foreground: 40 45% 97%;
+
+    --border: 36 24% 80%;
+    --input: 36 24% 80%;
+    --ring: 35 60% 38%;
+
+    --radius: 0.375rem;
+
+    --base-orbit: #f6f1e6;
+    --accent-glow: #9a6d28;
+
+    --glass-bg: rgba(251, 248, 241, 0.94);
+    --glass-border: rgba(154, 109, 40, 0.22);
+    --glass-bevel-top: rgba(255, 253, 248, 1);
+    --glass-bevel-bottom: rgba(30, 24, 18, 0.06);
+    --glass-shadow:
+      0 12px 28px -14px rgba(30, 24, 18, 0.14), inset 0 1px 0 0 var(--glass-bevel-top);
+
+    --hero-heading: #1e1812;
+    --hero-heading-alt: #5a4220;
+    --hero-heading-end: #9a6d28;
+    --hero-subhead: rgba(30, 24, 18, 0.68);
+    --hero-badge-bg: rgba(154, 109, 40, 0.1);
+    --hero-badge-border: rgba(154, 109, 40, 0.28);
+    --hero-badge-fg: #6b4a18;
+    --hero-badge-dot: #9a6d28;
+    --cta-bg: #1e1812;
+    --cta-fg: #f6f1e6;
+    --cta-alt-bg: rgba(30, 24, 18, 0.05);
+    --cta-alt-fg: #1e1812;
+    --cta-alt-border: rgba(154, 109, 40, 0.3);
+    --cta-icon: #9a6d28;
+  }
+
+  /* ── Theme 5 · Noir Emerald (midnight luxury pine & champagne gold) ── */
+  .theme-emerald {
+    --background: 158 52% 4%;
+    --foreground: 145 28% 92%;
+
+    --card: 158 44% 7%;
+    --card-foreground: 145 28% 92%;
+
+    --popover: 158 44% 8%;
+    --popover-foreground: 145 28% 92%;
+
+    --primary: 43 56% 54%;
+    --primary-foreground: 158 52% 4%;
+
+    --secondary: 158 32% 11%;
+    --secondary-foreground: 145 28% 90%;
+
+    --muted: 158 30% 11%;
+    --muted-foreground: 150 18% 60%;
+
+    --accent: 158 34% 14%;
+    --accent-foreground: 43 56% 72%;
+
+    --destructive: 0 60% 42%;
+    --destructive-foreground: 145 28% 94%;
+
+    --border: 158 28% 16%;
+    --input: 158 28% 16%;
+    --ring: 43 56% 54%;
+
+    --radius: 0.75rem;
+
+    --base-orbit: #040d0a;
+    --accent-glow: #c9a84c;
+
+    --glass-bg: rgba(6, 20, 15, 0.88);
+    --glass-border: rgba(201, 168, 76, 0.18);
+    --glass-bevel-top: rgba(201, 168, 76, 0.22);
+    --glass-bevel-bottom: rgba(0, 0, 0, 0.65);
+    --glass-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.82), inset 0 1px 0 0 var(--glass-bevel-top);
+
+    --hero-heading: #ecf7f1;
+    --hero-heading-alt: #f3e2b2;
+    --hero-heading-end: #2dd4bf;
+    --hero-subhead: rgba(236, 247, 241, 0.64);
+    --hero-badge-bg: rgba(201, 168, 76, 0.1);
+    --hero-badge-border: rgba(201, 168, 76, 0.28);
+    --hero-badge-fg: #f3e2b2;
+    --hero-badge-dot: #c9a84c;
+    --cta-bg: #c9a84c;
+    --cta-fg: #040d0a;
+    --cta-alt-bg: rgba(201, 168, 76, 0.08);
+    --cta-alt-fg: #ecf7f1;
+    --cta-alt-border: rgba(201, 168, 76, 0.25);
+    --cta-icon: #c9a84c;
+  }
+
+  /* Distinct atmospheric background shift per theme */
+  html.theme-amber body {
+    background-image: radial-gradient(
+      ellipse 85% 45% at 50% 0%,
+      rgba(229, 169, 75, 0.1),
+      transparent 70%
+    );
+    background-attachment: fixed;
+  }
+
+  html.theme-ivory body {
+    background-image: radial-gradient(
+      ellipse 90% 45% at 50% 0%,
+      rgba(154, 109, 40, 0.08),
+      transparent 72%
+    );
+    background-attachment: fixed;
+  }
+
+  html.theme-ivory h1,
+  html.theme-ivory h2 {
+    letter-spacing: -0.025em;
+  }
+
+  html.theme-emerald body {
+    background-image:
+      radial-gradient(ellipse 80% 40% at 15% 0%, rgba(16, 185, 129, 0.11), transparent 65%),
+      radial-gradient(ellipse 70% 35% at 85% 0%, rgba(201, 168, 76, 0.08), transparent 65%);
+    background-attachment: fixed;
   }
 
   html {
@@ -285,6 +432,16 @@
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
   }
+  .theme-ivory .polaris-luxury-logo {
+    background: linear-gradient(135deg, #1e1812 0%, #6b4a18 55%, #9a6d28 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .theme-emerald .polaris-luxury-logo {
+    background: linear-gradient(135deg, #f3e2b2 0%, #c9a84c 50%, #2dd4bf 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
 
   /* ── Clean Architectural Card & Bento Surface System ─────── */
   .liquid-glass {
@@ -347,6 +504,29 @@
     background: rgba(255, 255, 255, 0.94);
     border: 1px solid hsl(var(--border));
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  }
+
+  .theme-amber .bento-card {
+    background: linear-gradient(180deg, hsl(30 55% 9% / 0.95) 0%, hsl(30 55% 7% / 0.95) 100%);
+    border-color: rgba(229, 169, 75, 0.22);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 217, 138, 0.09),
+      0 8px 24px -16px rgba(0, 0, 0, 0.7);
+  }
+
+  .theme-ivory .bento-card {
+    background: hsl(40 45% 98%);
+    border-color: rgba(154, 109, 40, 0.24);
+    border-radius: 10px;
+    box-shadow: 0 2px 10px -4px rgba(30, 24, 18, 0.08);
+  }
+
+  .theme-emerald .bento-card {
+    background: linear-gradient(180deg, hsl(158 44% 8% / 0.95) 0%, hsl(158 44% 6% / 0.96) 100%);
+    border-color: rgba(201, 168, 76, 0.2);
+    box-shadow:
+      inset 0 1px 0 rgba(201, 168, 76, 0.1),
+      0 10px 26px -16px rgba(0, 0, 0, 0.85);
   }
 
   .bento-card:hover {
