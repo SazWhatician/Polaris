@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 
 import { SiteHeader } from "@/components/site-header";
+import { HowToUse } from "@/components/ui/how-to-use";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -91,18 +92,42 @@ export default function PathfinderPage() {
     <div className="min-h-screen pb-32 pt-14 text-foreground selection:bg-primary/30 selection:text-foreground sm:pt-16">
       <SiteHeader />
 
-      <main ref={containerRef} className="mx-auto max-w-7xl space-y-6 px-3 py-4 sm:px-6 lg:px-8">
-        {/* Standardized Page Header */}
+      <main
+        ref={containerRef}
+        className="mx-auto max-w-[1360px] space-y-5 px-4 py-6 sm:px-6 lg:px-8"
+      >
+        {/* Editorial Masthead */}
         <div className="gsap-pathfinder">
           <PageHeader
             category="Career Pathfinder"
-            title="Career Pathfinder & Skill Matrix"
-            description="Autonomous multi-agent composer that bridges course syllabus concepts to real-world engineering roles and project roadmaps."
+            title="Skill Matrix & Pathfinder"
+            description="Bridge your course syllabus concepts to engineering roles, missing competencies, and concrete project roadmaps."
             icon={Compass}
-            badgeText="Multi-Agent Composer"
-            badgeVariant="amber"
+            badgeText="Role Alignment"
           />
         </div>
+
+        <HowToUse
+          id="pathfinder"
+          className="gsap-pathfinder"
+          steps={[
+            {
+              title: "Choose a target role",
+              description:
+                "Select one of the engineering career tracks below to analyze your coverage.",
+            },
+            {
+              title: "Inspect skill gaps",
+              description:
+                "Compare concepts you already mastered against missing industry requirements.",
+            },
+            {
+              title: "Follow the project path",
+              description:
+                "Work through suggested milestones and study resources to close each gap.",
+            },
+          ]}
+        />
 
         {/* Goal Selector Grid */}
         <div className="gsap-pathfinder space-y-3">
