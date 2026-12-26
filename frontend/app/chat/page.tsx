@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth-context";
 import { streamChat, type Citation } from "@/lib/api/chat";
 import { useGsapEntrance } from "@/lib/use-animation-system";
 import { Button } from "@/components/ui/button";
+import { HowToUse } from "@/components/ui/how-to-use";
 import { HeroWave } from "@/components/ui/ai-input-hero";
 import { ChatMessage } from "@/components/chat-message";
 
@@ -223,7 +224,7 @@ function ChatContent() {
           {messages.length > 0 && (
             <div className="sm:pt-18 z-10 mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col justify-between px-2 pb-2 pt-16 sm:px-4 sm:pb-3">
               {/* Top Settings Bar */}
-              <div className="flex shrink-0 items-center justify-between rounded-2xl border border-border/80 bg-white/85 p-2.5 text-xs font-medium text-foreground shadow-md backdrop-blur-xl dark:bg-zinc-900/85 sm:p-3">
+              <div className="flex shrink-0 items-center justify-between rounded-xl border border-border/70 bg-card/85 p-2.5 text-xs font-medium text-foreground backdrop-blur-xl sm:p-3">
                 <div className="flex items-center gap-2 sm:gap-3">
                   <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground sm:text-[11px]">
                     <Settings2 className="h-3.5 w-3.5 text-primary" /> Model:
@@ -255,6 +256,28 @@ function ChatContent() {
                   </Button>
                 </div>
               </div>
+
+              <HowToUse
+                id="chat"
+                className="mt-2 shrink-0"
+                steps={[
+                  {
+                    title: "Pick your grounded model",
+                    description:
+                      "Switch between Groq Llama-3.1 70B for fast synthesis or NVIDIA NIM for strict note grounding.",
+                  },
+                  {
+                    title: "Ask citation-backed questions",
+                    description:
+                      "Reference topics or files from your library to inspect exact chunk citations inline.",
+                  },
+                  {
+                    title: "Start fresh anytime",
+                    description:
+                      "Use New Chat above to isolate a new course thread while keeping history saved.",
+                  },
+                ]}
+              />
 
               {/* Glassmorphism Full-Screen Chat Stream Container */}
               <div
