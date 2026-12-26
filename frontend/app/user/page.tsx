@@ -15,7 +15,6 @@ import {
   Search,
   Trash2,
   RefreshCw,
-  Layers,
   ArrowRight,
   Copy,
   Check,
@@ -26,8 +25,11 @@ import {
 import { toast } from "sonner";
 
 import { SiteHeader } from "@/components/site-header";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { HowToUse } from "@/components/ui/how-to-use";
+import { TelemetryRibbon } from "@/components/ui/telemetry-ribbon";
 import { useAuth } from "@/lib/auth-context";
 import {
   listDocuments,
@@ -87,6 +89,11 @@ function UserProfileContent() {
 
   const [onboardingModalOpen, setOnboardingModalOpen] = useState(false);
   const [friendsDrawerOpen, setFriendsDrawerOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const { posts: communityPosts } = useCommunityStore();
   const containerRef = useGsapEntrance(".gsap-user", 0.04);
@@ -257,10 +264,10 @@ function UserProfileContent() {
 
       <main
         ref={containerRef}
-        className="relative z-10 mx-auto max-w-7xl space-y-5 px-3 py-5 sm:px-6 lg:px-8"
+        className="relative z-10 mx-auto max-w-[1360px] space-y-5 px-4 py-6 sm:px-6 lg:px-8"
       >
         {/* ── HERO: Clean Student Profile Card ────────────── */}
-        <div className="gsap-user rounded-2xl border border-border/80 bg-card/90 p-6 shadow-sm sm:p-8">
+        <div className="gsap-user rounded-xl border border-border/70 bg-card/40 p-5 sm:p-6">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             {/* Left: Interactive Avatar & Identity details */}
             <div className="flex items-center gap-4 sm:gap-5">
@@ -405,6 +412,13 @@ function UserProfileContent() {
             </div>
           </div>
 
+          <div className="mt-5 flex flex-col justify-between gap-3 border-t border-border/60 pt-4 sm:flex-row sm:items-center">
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+              Workspace Appearance
+            </span>
+            <ThemeToggle />
+          </div>
+
           {showAvatarPicker && (
             <div className="mt-5 rounded-2xl border border-border/80 bg-muted/40 p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -465,71 +479,55 @@ function UserProfileContent() {
           )}
         </div>
 
-        {/* Stats Summary */}
-        <div className="gsap-user grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-          <div className="bento-card flex flex-col justify-between p-4 sm:p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">Ingested Files</span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/60 text-muted-foreground">
-                <FileText className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <div className="text-2xl font-semibold tabular-nums text-foreground">
-                {docs.length}
-              </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">{totalMB} MB stored</p>
-            </div>
-          </div>
+        <HowToUse
+          id="user"
+          className="gsap-user"
+          steps={[
+            {
+              title: "Personalize profile & theme",
+              description:
+                "Click your avatar to swap or upload a photo, and switch between all 5 workspace themes above.",
+            },
+            {
+              title: "Manage uploads & chats",
+              description:
+                "Review OCR status, inspect PDF pages, reprocess failed files, or reopen saved RAG threads.",
+            },
+            {
+              title: "Track community activity",
+              description:
+                "Switch to Community to inspect your published posts and manage scholar connections.",
+            },
+          ]}
+        />
 
-          <div className="bento-card flex flex-col justify-between p-4 sm:p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">Pages Indexed</span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/60 text-muted-foreground">
-                <Layers className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <div className="text-2xl font-semibold tabular-nums text-foreground">
-                {totalPages}
-              </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">Across course PDFs</p>
-            </div>
-          </div>
-
-          <div className="bento-card flex flex-col justify-between p-4 sm:p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">Saved Chats</span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/60 text-muted-foreground">
-                <MessageSquare className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <div className="text-2xl font-semibold tabular-nums text-foreground">
-                {sessions.length}
-              </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">Study conversations</p>
-            </div>
-          </div>
-
-          <div className="bento-card flex flex-col justify-between p-4 sm:p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">Community Posts</span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/60 text-muted-foreground">
-                <Users className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <div
-                className="text-2xl font-semibold tabular-nums text-foreground"
-                suppressHydrationWarning
-              >
-                {communityPosts.length}
-              </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">Community discussions</p>
-            </div>
-          </div>
-        </div>
+        {/* Hairline Telemetry Ribbon */}
+        <TelemetryRibbon
+          className="gsap-user"
+          items={[
+            {
+              label: "Ingested Files",
+              value: docs.length,
+              hint: `${totalMB} MB stored`,
+              tone: "primary",
+            },
+            {
+              label: "Pages Indexed",
+              value: totalPages,
+              hint: "across course PDFs",
+            },
+            {
+              label: "Saved Chats",
+              value: sessions.length,
+              hint: "study conversations",
+            },
+            {
+              label: "Community Posts",
+              value: mounted ? communityPosts.length : 0,
+              hint: "discussions",
+            },
+          ]}
+        />
 
         {/* Tab Bar */}
         <div className="gsap-user flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-muted/50 p-1">
