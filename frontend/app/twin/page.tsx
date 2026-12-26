@@ -10,13 +10,13 @@ import {
   TrendingUp,
   Search,
   RefreshCw,
-  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { SiteHeader } from "@/components/site-header";
+import { HowToUse } from "@/components/ui/how-to-use";
 import { PageHeader } from "@/components/ui/page-header";
-import { StatCard } from "@/components/ui/stat-card";
+import { TelemetryRibbon } from "@/components/ui/telemetry-ribbon";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
@@ -94,23 +94,25 @@ export default function TwinPage() {
     <div className="min-h-screen pb-32 pt-14 text-foreground selection:bg-primary/30 selection:text-foreground sm:pt-16">
       <SiteHeader />
 
-      <main ref={containerRef} className="mx-auto max-w-7xl space-y-6 px-3 py-4 sm:px-6 lg:px-8">
-        {/* Standardized Page Header */}
+      <main
+        ref={containerRef}
+        className="mx-auto max-w-[1360px] space-y-5 px-4 py-6 sm:px-6 lg:px-8"
+      >
+        {/* Editorial Masthead */}
         <div className="gsap-twin">
           <PageHeader
             category="Digital Twin"
             title="Academic Digital Twin"
-            description="Real-time prerequisite graph mastery model estimating readiness for target topics and analyzing learning velocity."
+            description="Live prerequisite mastery model estimating your readiness for target topics and study velocity."
             icon={Brain}
-            badgeText="Bayesian Concept State"
-            badgeVariant="emerald"
+            badgeText="Mastery State"
             actions={
               <Button
                 variant="outline"
                 size="sm"
                 onClick={loadTwin}
                 disabled={fetching}
-                className="gap-2 rounded-xl border-border/80 text-xs font-bold hover:bg-muted/80"
+                className="h-9 gap-1.5 rounded-lg border-border/80 px-3.5 text-xs font-semibold"
                 data-agent-target="refresh-twin"
               >
                 <RefreshCw
@@ -122,49 +124,43 @@ export default function TwinPage() {
           />
         </div>
 
-        {/* Stats Cards */}
-        <div className="gsap-twin grid grid-cols-1 gap-4 sm:grid-cols-4 sm:gap-6">
-          <StatCard
-            label="Known Mastered"
-            numericValue={knownCount}
-            value={knownCount.toString()}
-            icon={CheckCircle2}
-            colorScheme="emerald"
-            trend="Concepts mastered"
-            trendPositive
-            tag="Verified"
-          />
-          <StatCard
-            label="Weak Reinforce"
-            numericValue={weakCount}
-            value={weakCount.toString()}
-            icon={AlertTriangle}
-            colorScheme="amber"
-            trend="Needs review"
-            trendPositive={false}
-            tag="In progress"
-          />
-          <StatCard
-            label="Missing Topics"
-            numericValue={missingCount}
-            value={missingCount.toString()}
-            icon={XCircle}
-            colorScheme="rose"
-            trend="Not yet studied"
-            trendPositive={false}
-            tag="Queued"
-          />
-          <StatCard
-            label="Tracked Signals"
-            numericValue={twin?.signals_count ?? 0}
-            value={(twin?.signals_count ?? 0).toString()}
-            icon={Zap}
-            colorScheme="purple"
-            trend="Study telemetry"
-            trendPositive
-            tag="Active"
-          />
-        </div>
+        <HowToUse
+          id="twin"
+          className="gsap-twin"
+          steps={[
+            {
+              title: "Log study signals automatically",
+              description:
+                "Watching lectures, completing plan blocks, and running scans update your twin.",
+            },
+            {
+              title: "Review weak & missing areas",
+              description:
+                "Check which topics need reinforcement before tackling advanced modules.",
+            },
+            {
+              title: "Test topic readiness",
+              description:
+                "Search any target concept below to verify prerequisites and estimated readiness.",
+            },
+          ]}
+        />
+
+        {/* Hairline Telemetry Strip */}
+        <TelemetryRibbon
+          className="gsap-twin"
+          items={[
+            { label: "Mastered", value: knownCount, hint: "verified concepts", tone: "emerald" },
+            { label: "Needs Review", value: weakCount, hint: "reinforce", tone: "amber" },
+            { label: "Missing", value: missingCount, hint: "not yet studied", tone: "rose" },
+            {
+              label: "Signals",
+              value: twin?.signals_count ?? 0,
+              hint: "logged events",
+              tone: "primary",
+            },
+          ]}
+        />
 
         {/* Mastery Distribution Bar */}
         {totalCount > 0 && (
