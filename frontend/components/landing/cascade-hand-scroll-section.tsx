@@ -78,11 +78,12 @@ export function CascadeHandScrollSection() {
         );
       }
 
-      // 2. Show full hand in upper-center, then descend smoothly down the screen on scroll
+      // 2. Keep the oversized hand anchored past the bottom edge and glide it downward on scroll
+      const isCompact = () => window.innerWidth < 640;
       tl.fromTo(
         handEl,
         {
-          y: () => -Math.round(window.innerHeight * 0.1),
+          y: () => Math.round(window.innerHeight * (isCompact() ? 0.08 : 0.14)),
           scale: 1.0,
           rotation: 0,
           rotationZ: 0,
@@ -90,8 +91,8 @@ export function CascadeHandScrollSection() {
           force3D: true,
         },
         {
-          y: () => Math.round(window.innerHeight * 0.34),
-          scale: 0.96,
+          y: () => Math.round(window.innerHeight * (isCompact() ? 0.28 : 0.36)),
+          scale: 0.98,
           rotation: 0,
           rotationZ: 0,
           rotationX: 0,
@@ -132,11 +133,11 @@ export function CascadeHandScrollSection() {
     >
       {/* Top & bottom obsidian dissolves blending smoothly with adjacent sections */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-28 bg-gradient-to-b from-black via-black/75 to-transparent sm:h-40"
+        className="pointer-events-none absolute inset-x-0 top-0 z-30 h-28 bg-gradient-to-b from-black via-black/75 to-transparent sm:h-40"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-t from-black via-black/80 to-transparent sm:h-40"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] h-40 bg-gradient-to-t from-black via-black/80 to-transparent sm:h-52"
         aria-hidden="true"
       />
 
@@ -167,7 +168,7 @@ export function CascadeHandScrollSection() {
       {/* 2. Top Header Text */}
       <SectionReveal
         y={18}
-        className="pointer-events-none relative z-30 max-w-3xl space-y-2.5 px-4 pt-16 text-center sm:pt-20"
+        className="pointer-events-none relative z-40 max-w-3xl space-y-2.5 px-4 pt-14 text-center sm:pt-16"
       >
         <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur-xl">
           <Smartphone className="h-3.5 w-3.5 text-white/75" />
@@ -179,20 +180,20 @@ export function CascadeHandScrollSection() {
         </h2>
       </SectionReveal>
 
-      {/* 3. Full Hand + Video Composite: Visible whole hand that glides down the screen on scroll */}
-      <div className="pointer-events-none relative z-30 my-auto flex w-full max-w-4xl flex-1 items-center justify-center">
+      {/* 3. Full Hand + Video Composite anchored below the bottom edge so the PNG base never shows */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center overflow-visible">
         <div
           ref={handContainerRef}
-          className="relative flex items-center justify-center will-change-transform"
+          className="relative flex origin-bottom items-end justify-center will-change-transform"
         >
           {/* Ambient depth shadow behind phone */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-x-10 bottom-2 top-6 -z-10 bg-[radial-gradient(ellipse_at_50%_45%,rgba(0,0,0,0.85)_0%,transparent_72%)]"
+            className="pointer-events-none absolute -inset-x-12 bottom-6 top-4 -z-10 bg-[radial-gradient(ellipse_at_45%_36%,rgba(0,0,0,0.85)_0%,transparent_68%)]"
           />
 
-          {/* Viewport-locked container (1024x1536 = 2:3 aspect ratio) keeping the whole hand visible */}
-          <div className="relative aspect-[1024/1536] w-[min(70vw,34dvh)] max-w-[420px] drop-shadow-[0_30px_60px_rgba(0,0,0,0.95)] sm:w-[min(50vw,40dvh)] md:w-[min(38vw,43dvh)] lg:w-[min(32vw,45dvh)]">
+          {/* Oversized viewport-locked container (1024x1536 = 2:3 aspect ratio) */}
+          <div className="relative aspect-[1024/1536] w-[min(110vw,64dvh)] max-w-[740px] drop-shadow-[0_32px_70px_rgba(0,0,0,0.95)]">
             {/* LAYER 1 (UNDERNEATH): Video aligned inside bezel with proportional corner radius */}
             <div
               className="absolute z-0 overflow-hidden bg-black shadow-inner"
@@ -224,15 +225,15 @@ export function CascadeHandScrollSection() {
               alt="3D Hand Scroll"
               fill
               priority
-              sizes="(max-width: 640px) 74vw, (max-width: 1024px) 56vw, 460px"
-              className="pointer-events-none relative z-10 object-contain"
+              sizes="(max-width: 640px) 110vw, 740px"
+              className="pointer-events-none relative z-10 object-contain object-bottom"
             />
           </div>
         </div>
       </div>
 
       {/* 4. Bottom Solid Wall Indicator & Dock Settle Bar */}
-      <div className="pointer-events-none relative z-30 flex w-full max-w-5xl flex-col items-center gap-3 px-6 pb-8">
+      <div className="pointer-events-none relative z-40 mt-auto flex w-full max-w-5xl flex-col items-center gap-3 px-6 pb-8">
         {/* Wall Hit Impact Flare */}
         <div
           ref={wallGlowRef}
