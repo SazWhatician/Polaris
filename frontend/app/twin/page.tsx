@@ -2,14 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Brain,
-  CheckCircle2,
-  AlertTriangle,
-  TrendingUp,
-  Search,
-  RefreshCw,
-} from "lucide-react";
+import { Brain, CheckCircle2, AlertTriangle, TrendingUp, Search, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { SiteHeader } from "@/components/site-header";
