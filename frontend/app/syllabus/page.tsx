@@ -38,6 +38,7 @@ import { CourseDocsSelector } from "@/components/syllabus/course-docs-selector";
 import { CoverageInspectorDrawer } from "@/components/syllabus/coverage-inspector-drawer";
 import { InlineTopicEditor } from "@/components/syllabus/inline-topic-editor";
 import { Button } from "@/components/ui/button";
+import { HowToUse } from "@/components/ui/how-to-use";
 import { ApiError } from "@/lib/api/client";
 import { listDocuments, type DocumentResponse } from "@/lib/api/documents";
 import {
@@ -1277,6 +1278,28 @@ export default function SyllabusPage() {
           </section>
         ) : (
           <>
+            <HowToUse
+              id="syllabus"
+              className="gsap-syllabus mt-5"
+              steps={[
+                {
+                  title: "Select your course notes",
+                  description:
+                    "Pick which uploaded documents belong to this syllabus before scanning coverage.",
+                },
+                {
+                  title: "Scan per-module coverage",
+                  description:
+                    "Run a coverage scan to compute exact topic scores, citations, and missing concepts.",
+                },
+                {
+                  title: "Drill into weak topics",
+                  description:
+                    "Click any topic row to edit status, inspect note citations, or open lecture videos.",
+                },
+              ]}
+            />
+
             {/* Single Hairline Telemetry Ribbon (Replaces 3 generic StatCard boxes) */}
             <section className="gsap-syllabus mt-5 grid grid-cols-1 divide-y divide-border/60 rounded-xl border border-border/70 bg-card/40 md:grid-cols-12 md:divide-x md:divide-y-0">
               <div className="flex flex-col justify-between gap-3 p-4 md:col-span-6">
