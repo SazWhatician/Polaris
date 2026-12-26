@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { SiteHeader } from "@/components/site-header";
+import { HowToUse } from "@/components/ui/how-to-use";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -456,15 +457,14 @@ export default function GapsPage() {
   return (
     <div className="relative min-h-screen overflow-x-hidden pb-28 pt-14 text-foreground selection:bg-primary/20 selection:text-foreground sm:pt-16">
       <SiteHeader />
-      <main className="relative z-10 mx-auto max-w-7xl space-y-6 px-3 py-5 sm:px-6 lg:px-8">
-        {/* Standardized Page Header */}
+      <main className="relative z-10 mx-auto max-w-[1360px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+        {/* Editorial Masthead */}
         <PageHeader
           category="Gap Detector"
-          title="Learning Gaps & Coverage Scoring"
-          description="Analyze class notes and vector chunks against your course syllabus to target weak concepts and get recommended YouTube resources."
+          title="Learning Gaps & Coverage"
+          description="Score your notes against any course syllabus to spot weak or missing concepts and pull targeted lecture resources."
           icon={Target}
           badgeText="Syllabus Evaluator"
-          badgeVariant="purple"
           actions={
             <div className="flex items-center gap-2">
               <Button
