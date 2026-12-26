@@ -75,24 +75,24 @@ function SculptureReliefMesh({ url, pointerRef, onLoaded }: SculptureMeshProps) 
     const py = pointerRef.current.y;
 
     if (pivotRef.current) {
-      // Very subtle, heavily damped 2.5D parallax response
-      const targetRotY = px * 0.03;
-      const targetRotX = -py * 0.02;
+      // Smooth, tactile 2.5D parallax response
+      const targetRotY = px * 0.11;
+      const targetRotX = -py * 0.07;
 
       pivotRef.current.rotation.y = THREE.MathUtils.lerp(
         pivotRef.current.rotation.y,
         targetRotY,
-        0.02,
+        0.055,
       );
       pivotRef.current.rotation.x = THREE.MathUtils.lerp(
         pivotRef.current.rotation.x,
         targetRotX,
-        0.02,
+        0.055,
       );
     }
 
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, -px * 0.025, 0.02);
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, py * 0.015, 0.02);
+    camera.position.x = THREE.MathUtils.lerp(camera.position.x, -px * 0.09, 0.055);
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, py * 0.06, 0.055);
     camera.lookAt(0, 0, 0);
   });
 
