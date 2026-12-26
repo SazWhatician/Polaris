@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Youtube, ExternalLink, Clock, Play, ListVideo, X } from "lucide-react";
 
 import { SiteHeader } from "@/components/site-header";
+import { HowToUse } from "@/components/ui/how-to-use";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { useGsapEntrance } from "@/lib/use-animation-system";
@@ -139,16 +140,41 @@ export default function ResourcesPage() {
   return (
     <div className="min-h-screen pb-32 pt-14 text-foreground selection:bg-primary/30 selection:text-foreground sm:pt-16">
       <SiteHeader />
-      <main ref={containerRef} className="mx-auto max-w-7xl space-y-6 px-3 py-4 sm:px-6 lg:px-8">
+      <main
+        ref={containerRef}
+        className="mx-auto max-w-[1360px] space-y-5 px-4 py-6 sm:px-6 lg:px-8"
+      >
         <div className="gsap-resources">
           <PageHeader
             category="Video Resources"
-            title="Educational Video Discovery"
-            description="Find curated YouTube lectures, prerequisite explainers, and full course playlists."
+            title="Lecture & Playlist Discovery"
+            description="Search ranked YouTube lectures, prerequisite explainers, and full course playlists for any syllabus topic."
             icon={ListVideo}
-            badgeText="Curated Lectures"
+            badgeText="Curated Media"
           />
         </div>
+
+        <HowToUse
+          id="resources"
+          className="gsap-resources"
+          steps={[
+            {
+              title: "Enter a topic or unit",
+              description:
+                "Type an exact concept like Dynamic Programming, Dijkstra, or Fourier Transform.",
+            },
+            {
+              title: "Browse playlists & clips",
+              description:
+                "Compare full-course playlists against focused explanations ranked for clarity.",
+            },
+            {
+              title: "Watch directly inline",
+              description:
+                "Open any video inside Polaris to stay focused without leaving your workspace.",
+            },
+          ]}
+        />
 
         {/* Search Card */}
         <Card className="gsap-resources bento-card p-4 sm:p-5">
