@@ -29,6 +29,7 @@ import { FriendsTab } from "@/components/community/friends-tab";
 import { PostsTab } from "@/components/community/posts-tab";
 import { TrendingTab } from "@/components/community/trending-tab";
 import { Button } from "@/components/ui/button";
+import { HowToUse } from "@/components/ui/how-to-use";
 import { useAuth } from "@/lib/auth-context";
 import { useCommunityStore } from "@/lib/community-store";
 import { cn } from "@/lib/utils";
@@ -247,6 +248,27 @@ export default function CommunityPage() {
                   </Link>
                 </div>
               )}
+
+              <HowToUse
+                id="community"
+                steps={[
+                  {
+                    title: "Join or create a Study Circle",
+                    description:
+                      "Use the left rail to filter discussions by subject or launch a circle you moderate.",
+                  },
+                  {
+                    title: "Share grounded threads",
+                    description:
+                      "Start discussions, attach study notes or syllabus links, and endorse helpful answers.",
+                  },
+                  {
+                    title: "Study live together",
+                    description:
+                      "Use the focus bar below for co-study sessions and switch to Chat for quick threads.",
+                  },
+                ]}
+              />
 
               {/* Silent Study Room Focus Strip */}
               <CoStudyBar
