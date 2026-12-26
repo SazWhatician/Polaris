@@ -17,7 +17,10 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { HowToUse } from "@/components/ui/how-to-use";
 import { Input } from "@/components/ui/input";
+import { TelemetryRibbon } from "@/components/ui/telemetry-ribbon";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/lib/auth-context";
 import { listAdminUsers, banAdminUser, unbanAdminUser, type AdminUserRecord } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
@@ -118,9 +121,10 @@ export default function AdminPortalPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Workspace</span>
@@ -183,27 +187,44 @@ export default function AdminPortalPage() {
           </div>
         ) : (
           <>
-            {/* Summary Metrics */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="rounded-2xl border border-border bg-card p-5">
-                <span className="text-xs font-medium text-muted-foreground">Total accounts</span>
-                <p className="mt-1 font-mono text-2xl font-bold text-foreground">{counts.total}</p>
-              </div>
-              <div className="rounded-2xl border border-border bg-card p-5">
-                <span className="text-xs font-medium text-muted-foreground">Active users</span>
-                <p className="mt-1 font-mono text-2xl font-bold text-emerald-500">
-                  {counts.active}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-card p-5">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Suspended / banned
-                </span>
-                <p className="mt-1 font-mono text-2xl font-bold text-destructive">
-                  {counts.banned}
-                </p>
-              </div>
-            </div>
+            <HowToUse
+              id="admin"
+              steps={[
+                {
+                  title: "Review account health",
+                  description:
+                    "Check live totals for registered, active, and suspended users below.",
+                },
+                {
+                  title: "Filter or search users",
+                  description:
+                    "Search by email, handle, or UID and switch between Active and Banned tabs.",
+                },
+                {
+                  title: "Moderate safely",
+                  description: "Suspend or restore accounts directly; admin self-bans are blocked.",
+                },
+              ]}
+            />
+
+            {/* Hairline Telemetry Strip */}
+            <TelemetryRibbon
+              items={[
+                {
+                  label: "Total Accounts",
+                  value: counts.total,
+                  hint: "registered",
+                  tone: "primary",
+                },
+                {
+                  label: "Active Users",
+                  value: counts.active,
+                  hint: "in good standing",
+                  tone: "emerald",
+                },
+                { label: "Suspended", value: counts.banned, hint: "blocked", tone: "rose" },
+              ]}
+            />
 
             {/* Filter Toolbar */}
             <div className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center">
