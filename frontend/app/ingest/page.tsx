@@ -2,22 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useMemo } from "react";
-import {
-  FileText,
-  Clock,
-  Layers,
-  RefreshCw,
-  MessageSquare,
-  Search,
-  Eye,
-  Trash2,
-  Database,
-} from "lucide-react";
+import { Clock, FileText, RefreshCw, MessageSquare, Search, Eye, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { SiteHeader } from "@/components/site-header";
+import { HowToUse } from "@/components/ui/how-to-use";
 import { PageHeader } from "@/components/ui/page-header";
-import { StatCard } from "@/components/ui/stat-card";
+import { TelemetryRibbon } from "@/components/ui/telemetry-ribbon";
 import { UploadCard } from "@/components/upload-card";
 import { PagesViewer } from "@/components/pages-viewer";
 import { Button } from "@/components/ui/button";
@@ -168,24 +159,23 @@ export default function IngestPage() {
 
       <main
         ref={containerRef}
-        className="relative z-10 mx-auto max-w-7xl space-y-6 px-3 py-5 sm:px-6 lg:px-8"
+        className="relative z-10 mx-auto max-w-[1360px] space-y-5 px-4 py-6 sm:px-6 lg:px-8"
       >
-        {/* Page Header */}
+        {/* Editorial Masthead */}
         <div className="gsap-ingest">
           <PageHeader
             category="Course Materials"
-            title="Course Notes & Document Ingestion Studio"
-            description="Upload lecture slides, textbooks, and syllabus PDFs for GPU OCR extraction, vector chunking, and semantic indexation."
+            title="Ingestion Studio"
+            description="Upload lecture slides, PDFs, and photos for OCR extraction, chunking, and semantic vector indexing."
             icon={FileText}
-            badgeText="Qdrant Vector Engine"
-            badgeVariant="indigo"
+            badgeText="OCR & Vector Index"
             actions={
               <Button
                 variant="outline"
                 size="sm"
                 onClick={loadDocs}
                 disabled={fetching}
-                className="gap-2 rounded-2xl border-white/20 bg-white/10 text-xs font-bold backdrop-blur-xl hover:bg-white/15 dark:bg-white/5"
+                className="h-9 gap-1.5 rounded-lg border-border/80 px-3.5 text-xs font-semibold"
               >
                 <RefreshCw className={cn("h-3.5 w-3.5", fetching && "animate-spin text-primary")} />
                 <span>{fetching ? "Refreshing..." : "Sync Index"}</span>
@@ -194,56 +184,58 @@ export default function IngestPage() {
           />
         </div>
 
-        {/* Telemetry Stats Matrix */}
-        <div className="gsap-ingest grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            label="Ingested Course Files"
-            numericValue={totalDocs}
-            value={totalDocs.toString()}
-            icon={FileText}
-            colorScheme="primary"
-            trend={inFlightDocs > 0 ? `${inFlightDocs} OCR in flight` : "Index Up to Date"}
-            trendPositive={inFlightDocs === 0}
-            tag="Vector Indexed"
-          />
+        <HowToUse
+          id="ingest"
+          className="gsap-ingest"
+          steps={[
+            {
+              title: "Upload PDFs or images",
+              description: "Drop lecture slides, textbooks, or photos into the upload zone below.",
+            },
+            {
+              title: "Wait for OCR & indexing",
+              description:
+                "Pages are extracted and vectorized automatically into your course library.",
+            },
+            {
+              title: "Query with citations",
+              description:
+                "Open RAG Chat or Syllabus Coverage to cite exact pages from ready docs.",
+            },
+          ]}
+        />
 
-          <StatCard
-            label="Indexed Pages"
-            numericValue={totalPages}
-            value={totalPages.toString()}
-            icon={Layers}
-            colorScheme="purple"
-            trend={
-              totalDocs > 0
-                ? `${(totalPages / Math.max(1, totalDocs)).toFixed(1)} avg/doc`
-                : "0 pages"
-            }
-            trendPositive
-            tag="OCR OCRv2"
-          />
-
-          <StatCard
-            label="Vector Embeddings"
-            numericValue={vectorEstimatedChunks}
-            value={vectorEstimatedChunks > 0 ? vectorEstimatedChunks.toLocaleString() : "0"}
-            icon={Database}
-            colorScheme="emerald"
-            trend="Dense Semantic Chunks"
-            trendPositive
-            tag="bge-large"
-          />
-
-          <StatCard
-            label="Storage Ingested"
-            numericValue={parseFloat(totalMb) || 0}
-            value={`${totalMb} MB`}
-            icon={Clock}
-            colorScheme="amber"
-            trend="Encrypted Store"
-            trendPositive
-            tag="Direct Cloud"
-          />
-        </div>
+        {/* Hairline Telemetry Strip */}
+        <TelemetryRibbon
+          className="gsap-ingest"
+          items={[
+            {
+              label: "Course Files",
+              value: totalDocs,
+              hint: inFlightDocs > 0 ? `${inFlightDocs} processing` : "synced",
+              tone: "primary",
+            },
+            {
+              label: "Indexed Pages",
+              value: totalPages,
+              hint:
+                totalDocs > 0
+                  ? `${(totalPages / Math.max(1, totalDocs)).toFixed(1)} avg/doc`
+                  : "0 pages",
+            },
+            {
+              label: "Vector Chunks",
+              value: vectorEstimatedChunks > 0 ? vectorEstimatedChunks.toLocaleString() : "0",
+              hint: "searchable",
+              tone: "emerald",
+            },
+            {
+              label: "Storage",
+              value: `${totalMb} MB`,
+              hint: "uploaded",
+            },
+          ]}
+        />
 
         {/* Document Upload */}
         <div className="gsap-ingest space-y-3">
