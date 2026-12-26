@@ -71,6 +71,20 @@ export function CrystalGlow({
         glare: "rgba(254, 243, 199, 0.90)",
       };
     }
+    if (activeTheme === "theme-ivory") {
+      return {
+        text: "#1E1812",
+        shadow: "#9A6D28",
+        glare: "rgba(201, 162, 91, 0.85)",
+      };
+    }
+    if (activeTheme === "theme-emerald") {
+      return {
+        text: "#ECFDF5",
+        shadow: "#C9A84C",
+        glare: "rgba(212, 175, 55, 0.85)",
+      };
+    }
     // Default Cosmic Obsidian dark
     return {
       text: "#FFFFFF",
