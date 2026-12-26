@@ -17,6 +17,8 @@ import {
 import { toast } from "sonner";
 
 import { SiteHeader } from "@/components/site-header";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { HowToUse } from "@/components/ui/how-to-use";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth-context";
@@ -73,8 +75,39 @@ export default function DashboardPage() {
 
       <main
         ref={containerRef}
-        className="relative z-10 mx-auto max-w-7xl space-y-5 px-3 py-5 sm:px-6 lg:px-8"
+        className="relative z-10 mx-auto max-w-[1360px] space-y-5 px-4 py-6 sm:px-6 lg:px-8"
       >
+        <div className="gsap-dash flex flex-col justify-between gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end">
+          <div className="space-y-1">
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+              Workspace Home / {totalDocs} files · {totalPages} pages
+            </span>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              Welcome back, {user.displayName || "Scholar"}
+            </h1>
+          </div>
+          <ThemeToggle />
+        </div>
+
+        <HowToUse
+          id="dashboard"
+          className="gsap-dash"
+          steps={[
+            {
+              title: "Upload your materials",
+              description: "Start in Ingest to add PDFs, slides, or photos of handwritten notes.",
+            },
+            {
+              title: "Map syllabus & gaps",
+              description: "Add a course syllabus to scan note coverage and prioritize weak units.",
+            },
+            {
+              title: "Study & switch themes",
+              description: "Use RAG Chat, Planner, and Commons—or pick any of 5 themes above.",
+            },
+          ]}
+        />
+
         {/* Row 1: Visual Image Slider + Workspace Overview */}
         <div className="gsap-dash grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="lg:col-span-7">
