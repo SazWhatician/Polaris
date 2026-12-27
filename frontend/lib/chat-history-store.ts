@@ -98,7 +98,7 @@ export async function fetchChatSessions(uid?: string, isDemo = false): Promise<C
   } catch (err) {
     console.warn("Could not fetch server chat sessions; using local cache", err);
     return cached;
-  }
+  } //DF
 }
 
 export function saveChatSession(session: ChatSession, options?: { isDemo?: boolean }): void {
